@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LOT 관리대장 대시보드</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", "Malgun Gothic", sans-serif;
+    }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .kpi-card.active { ring: 2px; border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.18); }
+
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #ffffff !important; }
+      #detailModal { position: static !important; background: transparent !important; padding: 0 !important; }
+      #detailCard { box-shadow: none !important; border: 1.5px solid #0f172a !important; max-width: 100% !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen">
+  <div class="no-print max-w-7xl mx-auto p-3 sm:p-5 space-y-4">
+    <!-- 상단 헤더 -->
+    <header class="bg-slate-900 text-white rounded-2xl p-4 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <h1 class="text-xl font-black">LOT 관리대장 (이력 추적 현황판)</h1>
+          <span id="headerProcessBadge" class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-blue-500 text-white">핀홀 → 면삭 → 출하</span>
+        </div>
+        <p id="headerSubText" class="text-xs text-slate-300 mt-1">구글 시트 <code>LOT_관리대장</code> 실시간 연동 · 박스 줄을 클릭하면 상세 이력서 조회 및 인쇄 가능</p>
+      </div>
+      <div class="flex flex-wrap gap-2 items-center">
+        <div class="inline-flex bg-slate-800 p-1 rounded-xl border border-slate-700">
+          <button id="tabSkirt" type="button" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-blue-600 text-white transition">SKIRT · LVD</button>
+          <button id="tabWb" type="button" class="px-3 py-1.5 rounded-lg text-xs font-extrabold text-slate-300 hover:text-white transition">WING BUSH</button>
+          <button id="tabTop" type="button" class="px-3 py-1.5 rounded-lg text-xs font-extrabold text-slate-300 hover:text-white transition">TOP</button>
+          <button id="tabOutsource" type="button" class="px-3 py-1.5 rounded-lg text-xs font-extrabold text-slate-300 hover:text-white transition">가공외주</button>
+        </div>
+        <button id="btnSample" type="button" class="px-4 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-xs sm:text-sm font-extrabold transition">
+          샘플 보기
+        </button>
+        <button id="btnRefresh" type="button" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-black shadow transition">
+          🔄 시트 새로고침
+        </button>
+      </div>
+    </header>
+
+    <!-- 원클릭 요약 카드 (신호등 현황판) -->
+    <section class="grid grid-cols-2 lg:grid-cols-5 gap-3">
+      <button type="button" data-filter="all" class="kpi-card active bg-white rounded-2xl border-2 border-slate-200 p-3.5 text-left shadow-sm transition hover:border-slate-400">
+        <div class="text-xs font-extrabold text-slate-500">📦 총 관리 박스</div>
+        <div id="kpiTotal" class="text-2xl font-black text-slate-900 mt-1 tabular">0</div>
+      </button>
+      <button type="button" data-filter="가공중" class="kpi-card bg-white rounded-2xl border-2 border-amber-200 p-3.5 text-left shadow-sm transition hover:border-amber-400">
+        <div class="text-xs font-extrabold text-amber-700">🟡 가공중</div>
+        <div id="kpiProgress" class="text-2xl font-black text-amber-600 mt-1 tabular">0</div>
+      </button>
+      <button type="button" data-filter="출하대기" class="kpi-card bg-white rounded-2xl border-2 border-blue-200 p-3.5 text-left shadow-sm transition hover:border-blue-400">
+        <div class="text-xs font-extrabold text-blue-700">🔵 출하대기</div>
+        <div id="kpiWait" class="text-2xl font-black text-blue-600 mt-1 tabular">0</div>
+      </button>
+      <button type="button" data-filter="출하완료" class="kpi-card bg-white rounded-2xl border-2 border-emerald-200 p-3.5 text-left shadow-sm transition hover:border-emerald-400">
+        <div class="text-xs font-extrabold text-emerald-700">🟢 출하완료</div>
+        <div id="kpiDone" class="text-2xl font-black text-emerald-600 mt-1 tabular">0</div>
+      </button>
+      <button type="button" data-filter="issue" class="kpi-card col-span-2 lg:col-span-1 bg-white rounded-2xl border-2 border-rose-200 p-3.5 text-left shadow-sm transition hover:border-rose-400">
+        <div class="text-xs font-extrabold text-rose-700">🔴 불량·수량차이</div>
+        <div id="kpiIssue" class="text-2xl font-black text-rose-600 mt-1 tabular">0</div>
+      </button>
+    </section>
+
+    <!-- 통합 검색 & 품번 필터 -->
+    <section class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm flex flex-col sm:flex-row gap-2.5">
+      <input id="searchInput" type="text" class="flex-1 h-11 px-4 rounded-xl border-2 border-slate-300 focus:border-blue-500 focus:outline-none text-sm font-bold" placeholder="🔍 검색 (예: 661~664 / 661,664,669 / FZBW4 FZBW5 / 품번 등 다중 검색)" />
+      <select id="partFilter" class="h-11 px-3 rounded-xl border border-slate-300 bg-slate-50 text-sm font-extrabold text-slate-800 sm:w-52">
+        <option value="">전체 품번 보기</option>
+      </select>
+    </section>
+
+    <!-- 가로형 공정 타임라인 목록 -->
+    <section class="space-y-2.5" id="listContainer"></section>
+  </div>
+
+  <!-- 박스 상세 이력 추적 카드 (클레임 대응용 모달) -->
+  <div id="detailModal" class="hidden fixed inset-0 bg-slate-900/50 items-center justify-center p-4 z-50">
+    <div id="detailCard" class="bg-white rounded-2xl max-w-xl w-full p-5 shadow-2xl space-y-4">
+      <div class="flex items-start justify-between border-b border-slate-200 pb-3">
+        <div>
+          <span id="detStatusBadge" class="inline-block px-2.5 py-0.5 rounded-full text-xs font-black mb-1">-</span>
+          <h2 class="text-lg font-black text-slate-900" id="detTitle">-</h2>
+          <p class="text-xs text-slate-500 font-bold" id="detSubtitle">-</p>
+        </div>
+        <button id="btnCloseModal" type="button" class="no-print px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-extrabold">닫기</button>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs bg-slate-50 p-3 rounded-xl border border-slate-200">
+        <div><span class="text-slate-400 font-bold block">입고일</span><strong id="detReceipt" class="text-slate-900">-</strong></div>
+        <div><span class="text-slate-400 font-bold block">계근수량</span><strong id="detWeighed" class="text-slate-900 tabular">-</strong></div>
+        <div><span class="text-slate-400 font-bold block">실출하수량</span><strong id="detShipQty" class="text-blue-700 tabular">-</strong></div>
+        <div><span class="text-slate-400 font-bold block">수량차이</span><strong id="detDiff" class="tabular">-</strong></div>
+      </div>
+
+      <div class="space-y-2 text-xs">
+        <div class="p-3 rounded-xl border border-slate-200">
+          <div class="font-black text-slate-700 mb-1">1공정 · 핀홀 이력</div>
+          <div id="detPinhole" class="font-bold text-slate-900">-</div>
+        </div>
+        <div class="p-3 rounded-xl border border-slate-200">
+          <div class="font-black text-slate-700 mb-1">2공정 · 면삭 이력</div>
+          <div id="detFacing" class="font-bold text-slate-900">-</div>
+        </div>
+        <div class="p-3 rounded-xl border border-slate-200 flex justify-between items-center">
+          <div>
+            <div class="font-black text-slate-700">출하 정보</div>
+            <div id="detShipInfo" class="font-bold text-slate-900 mt-0.5">-</div>
+          </div>
+          <div class="text-right">
+            <div class="font-black text-rose-700">총 불량</div>
+            <div id="detDefect" class="text-base font-black text-rose-600 tabular">0개</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="no-print flex justify-end gap-2 pt-2">
+        <button id="btnPrintDetail" type="button" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black transition">
+          🖨️ 이력서 인쇄
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 토스트 메시지 -->
+  <div id="toast" class="no-print fixed bottom-6 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-5 py-2.5 rounded-full text-sm font-bold shadow-lg opacity-0 pointer-events-none transition-opacity duration-200 z-50"></div>
+
+  <script>
+    (function () {
+      const GOOGLE_SHEET_URL = 'https://script.google.com/macros/s/AKfycbxuJ_5DnbLc4sFoU_wkjVOLKZY1jpf5_fq_CnoszyJKvMjQBHWpZQiIRxFYJlhtHm1LBw/exec';
+
+      let allItems = [];
+      let activeFilter = 'all';
+      let currentTab = 'skirt';
+
+      const SAMPLE_ITEMS = [
+        { receiptDate: '20261218', partName: 'Navistar 13L', partNo: '09543632A', lot: 'FZBW4', boxNo: '661', weighedQty: 214, pinholeText: '12/18 핀홀1 · 양215 · 불0', facingText: '12/18 면삭1 · 양215 · 불0', totalDefect: 0, shipDate: '2026-12-19', docNo: '20261219-01', shipQty: 215, diff: 1, status: '출하완료' },
+        { receiptDate: '20261218', partName: 'Navistar 13L', partNo: '09543632A', lot: 'FZBW4', boxNo: '662', weighedQty: 210, pinholeText: '12/18 핀홀2 · 양214 · 불1', facingText: '12/19 면삭2 · 양213 · 불1', totalDefect: 2, shipDate: '2026-12-19', docNo: '20261219-01', shipQty: 213, diff: 3, status: '출하완료' },
+        { receiptDate: '20261219', partName: 'Navistar 13L', partNo: '09543632A', lot: 'FZBW6', boxNo: '671', weighedQty: 205, pinholeText: '(미진행)', facingText: '(미진행)', totalDefect: 0, shipDate: '', docNo: '', shipQty: null, diff: null, status: '입고대기' },
+        { receiptDate: '20261218', partName: 'M9R', partNo: '09543201', lot: 'STPW4', boxNo: '소재LOT 합산', weighedQty: 2480, pinholeText: '12/18 자동1 · 양2478 · 불2', facingText: '(해당없음)', totalDefect: 2, shipDate: '2026-12-20', docNo: '20261220-01', shipQty: 2478, diff: -2, status: '출하완료' },
+        { receiptDate: '20261219', partName: 'K9K', partNo: '09542264', lot: 'K9K24A', boxNo: '소재LOT 합산', weighedQty: 2048, pinholeText: '12/19 자동2 · 양2045 · 불3', facingText: '(해당없음)', totalDefect: 3, shipDate: '', docNo: '', shipQty: null, diff: null, status: '출하대기' },
+        { receiptDate: '20261219', partName: 'TOYOTA', partNo: '3070-21002283', lot: 'TY24B', boxNo: '소재LOT 합산', weighedQty: 1024, pinholeText: '12/20 MCT24 · 양1022 · 불2', facingText: '(해당없음)', totalDefect: 2, shipDate: '', docNo: '', shipQty: null, diff: null, status: '출하대기' },
+        { receiptDate: '20261220', partName: 'TOYOTA 2.8L', partNo: '3070-21036164-000', lot: 'T28C', boxNo: '소재LOT 합산', weighedQty: 1500, pinholeText: '12/21 MCT19 · 양1498 · 불2', facingText: '(해당없음)', totalDefect: 2, shipDate: '', docNo: '', shipQty: null, diff: null, status: '출하대기' },
+        { receiptDate: '20261221', partName: 'MAZDA', partNo: '3070-21014037-000', lot: 'MZ21D', boxNo: '소재LOT 합산', weighedQty: 1200, pinholeText: '12/21 MCT20 · 양1199 · 불1', facingText: '(해당없음)', totalDefect: 1, shipDate: '', docNo: '', shipQty: null, diff: null, status: '출하대기' },
+        { receiptDate: '20261222', partName: 'Ford Scorpion', partNo: '09356882', lot: 'FS22E', boxNo: '소재LOT 합산', weighedQty: 1024, pinholeText: '(미진행)', facingText: '(해당없음)', totalDefect: 0, shipDate: '', docNo: '', shipQty: null, diff: null, status: '입고대기' }
+      ];
+
+      const SAMPLE_WB_ITEMS = [
+        { receiptDate: '20261220', partName: 'WING BUSH', partNo: '20W4-8', lot: '3A', boxNo: 'D355-1', weighedQty: 0, wbMarking: '12/20 마킹1 · 양1680 · 불0', wbMct: '12/20 MCT통합 · 양1675 · 불5', wbGrind: '12/21 연마통합 · 양1673 · 불2', wbFace: '12/21 WB면삭1 · 양1673 · 불0', wbPack: '12/21 포장 · 양1673 · 불0', totalDefect: 7, shipDate: '2026-12-24', docNo: '20261224-01', shipQty: 1673, diff: null, status: '출하완료' },
+        { receiptDate: '20261220', partName: 'WING BUSH', partNo: '20W4-8', lot: '7K', boxNo: 'D355-2', weighedQty: 0, wbMarking: '12/20 마킹2 · 양1620 · 불0', wbMct: '12/20 MCT통합 · 양1618 · 불2', wbGrind: '(미진행)', wbFace: '(미진행)', wbPack: '(미진행)', totalDefect: 2, shipDate: '', docNo: '', shipQty: null, diff: null, status: '가공중' }
+      ];
+
+      const SAMPLE_TOP_ITEMS = [
+        { receiptDate: '20261222', partName: 'TOP', partNo: 'P6148T11', lot: 'T261222A', boxNo: '101', weighedQty: 450, pinholeText: '12/22 선삭_CNC · 양448 · 불2', facingText: '(해당없음)', totalDefect: 2, shipDate: '2026-12-24', docNo: '20261224-02', shipQty: 448, diff: 0, status: '출하완료' },
+        { receiptDate: '20261223', partName: 'TOP', partNo: 'P6249T00', lot: 'T261223B', boxNo: '102', weighedQty: 320, pinholeText: '12/23 선삭_CNC · 양319 · 불1', facingText: '(해당없음)', totalDefect: 1, shipDate: '', docNo: '', shipQty: null, diff: null, status: '출하대기' },
+        { receiptDate: '20261224', partName: 'TOP', partNo: 'P6153T01', lot: 'T261224C', boxNo: '103', weighedQty: 250, pinholeText: '(미진행)', facingText: '(해당없음)', totalDefect: 0, shipDate: '', docNo: '', shipQty: null, diff: null, status: '입고대기' }
+      ];
+
+      const SAMPLE_OUTSOURCE_ITEMS = [
+        { receiptDate: '2026-12-20', partName: '4.5INNER', partNo: '9382B270', lot: 'PL261220A', boxNo: '성철엠텍', vendor: '성철엠텍', weighedQty: 1000, outSentQty: 1000, outDoneQty: 998, buyPrice: 350, totalDefect: 0, shipDate: '2026-12-24', docNo: '', shipQty: 998, diff: -2, status: '출하완료' },
+        { receiptDate: '2026-12-22', partName: '4.0OUTER', partNo: '9385B460', lot: 'PL261222B', boxNo: '성철엠텍', vendor: '성철엠텍', weighedQty: 1200, outSentQty: 1200, outDoneQty: 0, buyPrice: 300, totalDefect: 0, shipDate: '', docNo: '', shipQty: null, diff: null, status: '가공중' },
+        { receiptDate: '2026-12-23', partName: 'STEEL BUSHING', partNo: 'A167331563-S', lot: 'SB261223A', boxNo: '성철엠텍', vendor: '성철엠텍', weighedQty: 500, outSentQty: 0, outDoneQty: 0, buyPrice: 0, totalDefect: 0, shipDate: '', docNo: '', shipQty: null, diff: null, status: '입고대기' },
+        { receiptDate: '2026-12-23', partName: 'TIE ROD', partNo: '62923F', lot: 'TR261223A', boxNo: '대산ENG', vendor: '대산ENG', weighedQty: 400, outSentQty: 400, outDoneQty: 400, buyPrice: 600, totalDefect: 0, shipDate: '2026-12-24', docNo: '', shipQty: 400, diff: 0, status: '출하완료' }
+      ];
+
+      function escapeHtml(str) {
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+
+      let toastTimer = null;
+      function showToast(msg, type) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.className = 'no-print fixed bottom-6 left-1/2 -translate-x-1/2 px-5 py-2.5 rounded-full text-sm font-bold shadow-lg transition-opacity duration-200 z-50 text-white ' +
+          (type === 'error' ? 'bg-rose-600 opacity-100' : 'bg-slate-900 opacity-100');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { el.classList.remove('opacity-100'); el.classList.add('opacity-0'); }, 2200);
+      }
+
+      function statusBadgeClass(status) {
+        if (status === '출하완료') return 'bg-emerald-100 text-emerald-800 border-emerald-200';
+        if (status === '출하대기') return 'bg-blue-100 text-blue-800 border-blue-200';
+        if (status === '가공중') return 'bg-amber-100 text-amber-800 border-amber-200';
+        return 'bg-slate-100 text-slate-600 border-slate-200';
+      }
+
+      function populatePartFilter() {
+        const sel = document.getElementById('partFilter');
+        const prev = sel.value;
+        const parts = Array.from(new Set(allItems.map(i => i.partNo).filter(Boolean))).sort();
+        sel.innerHTML = '<option value="">전체 품번 보기</option>' +
+          parts.map(p => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join('');
+        if (parts.includes(prev)) sel.value = prev;
+      }
+
+      function updateKpis() {
+        document.getElementById('kpiTotal').textContent = allItems.length.toLocaleString();
+        document.getElementById('kpiProgress').textContent = allItems.filter(i => i.status === '가공중').length.toLocaleString();
+        document.getElementById('kpiWait').textContent = allItems.filter(i => i.status === '출하대기').length.toLocaleString();
+        document.getElementById('kpiDone').textContent = allItems.filter(i => i.status === '출하완료').length.toLocaleString();
+        document.getElementById('kpiIssue').textContent = allItems.filter(i => i.totalDefect > 0 || (i.diff !== null && i.diff !== 0)).length.toLocaleString();
+      }
+
+      function expandSearchTokens(raw) {
+        const tokens = String(raw || '').split(/[,\s]+/).map(s => s.trim()).filter(Boolean);
+        const out = [];
+        tokens.forEach(tok => {
+          const rangeMatch = tok.match(/^(\d+)\s*[~-]\s*(\d+)$/);
+          if (rangeMatch) {
+            const start = Number(rangeMatch[1]);
+            const end = Number(rangeMatch[2]);
+            if (start <= end && (end - start) <= 200) {
+              for (let n = start; n <= end; n++) out.push(String(n));
+            } else {
+              out.push(tok.toLowerCase());
+            }
+          } else {
+            out.push(tok.toLowerCase());
+          }
+        });
+        return Array.from(new Set(out));
+      }
+
+      function renderList() {
+        const q = document.getElementById('searchInput').value.trim();
+        const tokens = expandSearchTokens(q);
+        const partSel = document.getElementById('partFilter').value;
+        const container = document.getElementById('listContainer');
+
+        const filtered = allItems.filter(item => {
+          if (activeFilter === 'issue') {
+            if (!(item.totalDefect > 0 || (item.diff !== null && item.diff !== 0))) return false;
+          } else if (activeFilter !== 'all' && item.status !== activeFilter) {
+            return false;
+          }
+          if (partSel && item.partNo !== partSel) return false;
+          if (tokens.length > 0) {
+            const hay = `${item.partNo} ${item.partName} ${item.lot} ${item.boxNo} ${item.docNo} ${item.receiptDate}`.toLowerCase();
+            const boxStr = String(item.boxNo || '').trim().toLowerCase();
+            const matched = tokens.some(tok => {
+              if (/^\d+$/.test(tok) && boxStr === tok) return true;
+              return hay.includes(tok);
+            });
+            if (!matched) return false;
+          }
+          return true;
+        });
+
+        if (filtered.length === 0) {
+          container.innerHTML = '<div class="bg-white rounded-2xl border border-slate-200 p-10 text-center text-slate-400 font-bold">조건에 맞는 박스가 없습니다.</div>';
+          return;
+        }
+
+        container.innerHTML = filtered.map((item, idx) => {
+          const shipDone = item.status === '출하완료';
+          const diffText = item.diff === null ? '' : (item.diff > 0 ? `+${item.diff}` : `${item.diff}`);
+
+          if (currentTab === 'wb') {
+            const mkDone = item.wbMarking && item.wbMarking !== '(미진행)';
+            const mctDone = item.wbMct && item.wbMct !== '(미진행)';
+            const grdDone = item.wbGrind && item.wbGrind !== '(미진행)';
+            const facDone = item.wbFace && item.wbFace !== '(미진행)';
+            const pkDone = item.wbPack && item.wbPack !== '(미진행)';
+            return `
+              <div data-idx="${idx}" class="lot-row cursor-pointer bg-white rounded-2xl border border-slate-200 hover:border-indigo-400 p-4 shadow-sm transition">
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="px-2.5 py-0.5 rounded-full text-xs font-black border ${statusBadgeClass(item.status)}">${escapeHtml(item.status)}</span>
+                    <span class="text-sm font-black text-indigo-700">${escapeHtml(item.partNo)}</span>
+                    <span class="text-sm font-bold text-slate-800">${escapeHtml(item.partName)}</span>
+                    <span class="px-2 py-0.5 rounded-md bg-slate-100 text-xs font-black text-slate-700">소재: ${escapeHtml(item.lot)}</span>
+                    <span class="px-2 py-0.5 rounded-md bg-indigo-50 text-xs font-black text-indigo-700">사내: ${escapeHtml(item.boxNo)}</span>
+                    ${item.totalDefect > 0 ? `<span class="px-2 py-0.5 rounded-md bg-rose-100 text-xs font-black text-rose-700">불량 ${item.totalDefect}개</span>` : ''}
+                  </div>
+                  <div class="flex flex-wrap items-center gap-1 text-[11px] font-extrabold">
+                    <span class="px-2 py-1 rounded-lg border ${mkDone ? 'bg-indigo-50 text-indigo-800 border-indigo-200' : 'bg-slate-50 text-slate-400 border-slate-200'}">마킹</span>
+                    <span class="text-slate-300">▶</span>
+                    <span class="px-2 py-1 rounded-lg border ${mctDone ? 'bg-blue-50 text-blue-800 border-blue-200' : 'bg-slate-50 text-slate-400 border-slate-200'}">KEY.DR</span>
+                    <span class="text-slate-300">▶</span>
+                    <span class="px-2 py-1 rounded-lg border ${grdDone ? 'bg-sky-50 text-sky-800 border-sky-200' : 'bg-slate-50 text-slate-400 border-slate-200'}">연마</span>
+                    <span class="text-slate-300">▶</span>
+                    <span class="px-2 py-1 rounded-lg border ${facDone ? 'bg-cyan-50 text-cyan-800 border-cyan-200' : 'bg-slate-50 text-slate-400 border-slate-200'}">면삭</span>
+                    <span class="text-slate-300">▶</span>
+                    <span class="px-2 py-1 rounded-lg border ${pkDone ? 'bg-teal-50 text-teal-800 border-teal-200' : 'bg-slate-50 text-slate-400 border-slate-200'}">포장</span>
+                    <span class="text-slate-300">▶</span>
+                    <span class="px-2 py-1 rounded-lg border ${shipDone ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-slate-50 text-slate-400 border-slate-200'}">${shipDone ? `출하 ${item.shipQty}` : '미출하'}</span>
+                  </div>
+                </div>
+              </div>
+            `;
+          }
+
+          if (currentTab === 'top') {
+            const turnDone = item.pinholeText && item.pinholeText !== '(미진행)';
+            return `
+              <div data-idx="${idx}" class="lot-row cursor-pointer bg-white rounded-2xl border border-slate-200 hover:border-emerald-400 p-4 shadow-sm transition">
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="px-2.5 py-0.5 rounded-full text-xs font-black border ${statusBadgeClass(item.status)}">${escapeHtml(item.status)}</span>
+                    <span class="text-sm font-black text-emerald-700">${escapeHtml(item.partNo)}</span>
+                    <span class="text-sm font-bold text-slate-800">${escapeHtml(item.partName)}</span>
+                    <span class="px-2 py-0.5 rounded-md bg-slate-100 text-xs font-black text-slate-700">LOT: ${escapeHtml(item.lot)}</span>
+                    <span class="px-2 py-0.5 rounded-md text-xs font-black ${item.boxNo === '소재LOT 합산' ? 'bg-purple-100 text-purple-800 border border-purple-200' : 'bg-indigo-50 text-indigo-700'}">${item.boxNo === '소재LOT 합산' ? '소재LOT 합산' : '쇼트 ' + escapeHtml(item.boxNo)}</span>
+                    ${item.totalDefect > 0 ? `<span class="px-2 py-0.5 rounded-md bg-rose-100 text-xs font-black text-rose-700">불량 ${item.totalDefect}개</span>` : ''}
+                    ${diffText && item.diff !== 0 ? `<span class="px-2 py-0.5 rounded-md bg-amber-100 text-xs font-black text-amber-800 tabular">차이 ${diffText}</span>` : ''}
+                  </div>
+                  <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-extrabold">
+                    <div class="px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-700 border border-slate-200">
+                      입고 ${item.weighedQty ? item.weighedQty + '개' : '-'}
+                    </div>
+                    <span class="text-slate-300">▶</span>
+                    <div class="px-2.5 py-1.5 rounded-lg border ${turnDone ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-slate-50 text-slate-400 border-slate-200'}">
+                      ${turnDone ? '✔ 선삭 완료' : '선삭 대기'}
+                    </div>
+                    <span class="text-slate-300">▶</span>
+                    <div class="px-2.5 py-1.5 rounded-lg border ${shipDone ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-slate-50 text-slate-400 border-slate-200'}">
+                      ${shipDone ? `🚚 출하 ${item.shipQty}개` : '미출하'}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            `;
+          }
+
+          if (currentTab === 'outsource') {
+            const sentDone = (item.outSentQty || 0) > 0;
+            const recvDone = (item.outDoneQty || 0) > 0;
+            return `
+              <div data-idx="${idx}" class="lot-row cursor-pointer bg-white rounded-2xl border border-slate-200 hover:border-purple-400 p-4 shadow-sm transition">
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="px-2.5 py-0.5 rounded-full text-xs font-black border ${statusBadgeClass(item.status)}">${escapeHtml(item.status)}</span>
+                    <span class="text-sm font-black text-purple-700">${escapeHtml(item.partNo)}</span>
+                    <span class="text-sm font-bold text-slate-800">${escapeHtml(item.partName)}</span>
+                    <span class="px-2 py-0.5 rounded-md bg-slate-100 text-xs font-black text-slate-700">소재LOT: ${escapeHtml(item.lot)}</span>
+                    <span class="px-2 py-0.5 rounded-md bg-purple-50 text-xs font-black text-purple-800 border border-purple-200">${escapeHtml(item.vendor || item.boxNo || '외주')}</span>
+                    ${item.buyPrice > 0 ? `<span class="px-2 py-0.5 rounded-md bg-amber-50 text-xs font-black text-amber-800 tabular">매입 ${Number(item.buyPrice).toLocaleString()}원</span>` : ''}
+                  </div>
+                  <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-extrabold">
+                    <div class="px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-700 border border-slate-200">
+                      소재입고 ${item.weighedQty ? item.weighedQty + '개' : '-'}
+                    </div>
+                    <span class="text-slate-300">▶</span>
+                    <div class="px-2.5 py-1.5 rounded-lg border ${sentDone ? 'bg-purple-50 text-purple-800 border-purple-200' : 'bg-slate-50 text-slate-400 border-slate-200'}">
+                      ${sentDone ? `외주출고 ${item.outSentQty}개` : '출고 대기'}
+                    </div>
+                    <span class="text-slate-300">▶</span>
+                    <div class="px-2.5 py-1.5 rounded-lg border ${recvDone ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-slate-50 text-slate-400 border-slate-200'}">
+                      ${recvDone ? `✔ 완성입고 ${item.outDoneQty}개` : '입고 대기'}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            `;
+          }
+
+          const isLvdRow = item.boxNo === '소재LOT 합산';
+          const pinDone = item.pinholeText && item.pinholeText !== '(미진행)';
+          const faceDone = item.facingText && item.facingText !== '(미진행)' && item.facingText !== '(해당없음)';
+
+          return `
+            <div data-idx="${idx}" class="lot-row cursor-pointer bg-white rounded-2xl border border-slate-200 hover:border-blue-400 p-4 shadow-sm transition">
+              <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="px-2.5 py-0.5 rounded-full text-xs font-black border ${statusBadgeClass(item.status)}">${escapeHtml(item.status)}</span>
+                  <span class="text-sm font-black text-blue-700">${escapeHtml(item.partNo)}</span>
+                  <span class="text-sm font-bold text-slate-800">${escapeHtml(item.partName)}</span>
+                  <span class="px-2 py-0.5 rounded-md bg-slate-100 text-xs font-black text-slate-700">LOT: ${escapeHtml(item.lot)}</span>
+                  <span class="px-2 py-0.5 rounded-md text-xs font-black ${isLvdRow ? 'bg-purple-100 text-purple-800 border border-purple-200' : 'bg-indigo-50 text-indigo-700'}">${isLvdRow ? '소재LOT 합산' : '쇼트 ' + escapeHtml(item.boxNo)}</span>
+                  ${item.totalDefect > 0 ? `<span class="px-2 py-0.5 rounded-md bg-rose-100 text-xs font-black text-rose-700">불량 ${item.totalDefect}개</span>` : ''}
+                  ${diffText && item.diff !== 0 ? `<span class="px-2 py-0.5 rounded-md bg-amber-100 text-xs font-black text-amber-800 tabular">차이 ${diffText}</span>` : ''}
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-extrabold">
+                  <div class="px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-700 border border-slate-200">
+                    입고 ${item.weighedQty ? item.weighedQty + '개' : '-'}
+                  </div>
+                  <span class="text-slate-300">▶</span>
+                  <div class="px-2.5 py-1.5 rounded-lg border ${pinDone ? 'bg-indigo-50 text-indigo-800 border-indigo-200' : 'bg-slate-50 text-slate-400 border-slate-200'}">
+                    ${pinDone ? '✔ 핀홀 완료' : '핀홀 대기'}
+                  </div>
+                  ${isLvdRow ? '' : `
+                  <span class="text-slate-300">▶</span>
+                  <div class="px-2.5 py-1.5 rounded-lg border ${faceDone ? 'bg-sky-50 text-sky-800 border-sky-200' : 'bg-slate-50 text-slate-400 border-slate-200'}">
+                    ${faceDone ? '✔ 면삭 완료' : '면삭 대기'}
+                  </div>
+                  `}
+                  <span class="text-slate-300">▶</span>
+                  <div class="px-2.5 py-1.5 rounded-lg border ${shipDone ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-slate-50 text-slate-400 border-slate-200'}">
+                    ${shipDone ? `🚚 출하 ${item.shipQty}개` : '미출하'}
+                  </div>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        container.querySelectorAll('.lot-row').forEach(row => {
+          row.addEventListener('click', () => openDetail(filtered[Number(row.dataset.idx)]));
+        });
+      }
+
+      function openDetail(item) {
+        if (!item) return;
+        const badge = document.getElementById('detStatusBadge');
+        badge.textContent = item.status;
+        badge.className = `inline-block px-2.5 py-0.5 rounded-full text-xs font-black border mb-1 ${statusBadgeClass(item.status)}`;
+        document.getElementById('detTitle').textContent = `${item.partName} (${item.partNo})`;
+        document.getElementById('detSubtitle').textContent = `LOT: ${item.lot}  |  쇼트번호: ${item.boxNo}`;
+        document.getElementById('detReceipt').textContent = item.receiptDate || '-';
+        document.getElementById('detWeighed').textContent = item.weighedQty ? `${item.weighedQty} EA` : '-';
+        document.getElementById('detShipQty').textContent = item.shipQty !== null ? `${item.shipQty} EA` : '-';
+        const diffEl = document.getElementById('detDiff');
+        if (item.diff === null) {
+          diffEl.textContent = '-';
+          diffEl.className = 'text-slate-400 tabular';
+        } else {
+          diffEl.textContent = `${item.diff > 0 ? '+' : ''}${item.diff} EA`;
+          diffEl.className = item.diff === 0 ? 'text-emerald-700 tabular font-black' : 'text-amber-700 tabular font-black';
+        }
+        document.getElementById('detPinhole').textContent = item.pinholeText || '(미진행)';
+        document.getElementById('detFacing').textContent = item.facingText || '(미진행)';
+        document.getElementById('detShipInfo').textContent = item.shipDate ? `${item.shipDate} (명세서: ${item.docNo || '-'})` : '아직 출하되지 않음';
+        document.getElementById('detDefect').textContent = `${item.totalDefect || 0}개`;
+
+        const modal = document.getElementById('detailModal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+
+      async function loadFromSheet() {
+        try {
+          const action = currentTab === 'wb' ? 'wbLotLedger' : (currentTab === 'outsource' ? 'outsourceLedger' : 'lotLedger');
+          const res = await fetch(`${GOOGLE_SHEET_URL}?action=${action}`);
+          const data = await res.json();
+          if (data && data.ok && Array.isArray(data.items)) {
+            allItems = data.items;
+            populatePartFilter();
+            updateKpis();
+            renderList();
+            const tabLabel = currentTab === 'wb' ? 'WING BUSH' : (currentTab === 'top' ? 'TOP' : (currentTab === 'outsource' ? '가공외주' : 'SKIRT·LVD'));
+            showToast(`${tabLabel} LOT 관리대장 ${allItems.length}건을 불러왔습니다.`);
+          } else {
+            showToast('시트 데이터를 불러오지 못했습니다. Code.gs 재배포를 확인하세요.', 'error');
+          }
+        } catch (err) {
+          showToast('네트워크 또는 재배포 오류 — 샘플 보기로 확인 가능합니다.', 'error');
+        }
+      }
+
+      function switchTab(tab) {
+        currentTab = tab;
+        const isWb = tab === 'wb';
+        const isTop = tab === 'top';
+        const isOs = tab === 'outsource';
+        const baseInactive = 'px-3 py-1.5 rounded-lg text-xs font-extrabold text-slate-300 hover:text-white transition';
+        document.getElementById('tabSkirt').className = (!isWb && !isTop && !isOs)
+          ? 'px-3 py-1.5 rounded-lg text-xs font-extrabold bg-blue-600 text-white transition' : baseInactive;
+        document.getElementById('tabWb').className = isWb
+          ? 'px-3 py-1.5 rounded-lg text-xs font-extrabold bg-indigo-600 text-white transition' : baseInactive;
+        document.getElementById('tabTop').className = isTop
+          ? 'px-3 py-1.5 rounded-lg text-xs font-extrabold bg-emerald-600 text-white transition' : baseInactive;
+        document.getElementById('tabOutsource').className = isOs
+          ? 'px-3 py-1.5 rounded-lg text-xs font-extrabold bg-purple-600 text-white transition' : baseInactive;
+
+        document.getElementById('headerProcessBadge').textContent = isWb
+          ? '마킹 → KEY.DR → 연마 → 면삭 → 포장 → 출하'
+          : (isTop ? '선삭 → 출하' : (isOs ? '소재입고 → 외주가공출고 → 외주완성품입고' : '핀홀 → 면삭 → 출하'));
+        document.getElementById('headerSubText').innerHTML = isWb
+          ? '구글 시트 <code>WB_LOT_관리대장</code> 연동 · 소재LOT / 사내LOT 기준 5공정 이력 추적'
+          : (isTop
+            ? '구글 시트 <code>LOT_관리대장</code> 연동 · TOP(P6148T11 · P6249T00 · P6153T01) 선삭 이력 추적'
+            : (isOs
+              ? '구글 시트 <code>가공외주_원장</code> 연동 · PLATE / STEEL BUSHING / SEAT REAR SPRING / TIE ROD (외주가공 매입)'
+              : '구글 시트 <code>LOT_관리대장</code> 실시간 연동 · 박스 줄을 클릭하면 상세 이력서 조회 및 인쇄 가능'));
+
+        const searchEl = document.getElementById('searchInput');
+        if (searchEl) {
+          searchEl.placeholder = isWb
+            ? '🔍 검색 (예: 소재LOT 3A, 7K / 사내LOT D355-1 / 품번 20W4-8 등 다중 검색)'
+            : (isTop
+              ? '🔍 검색 (예: 소재LOT T261222A, T261223B / 품번 P6148T11, P6249T00 등 다중 검색)'
+              : (isOs
+                ? '🔍 검색 (예: 소재LOT PL261220A / 품번 9382B270, 62923F / 성철엠텍, 대산ENG)'
+                : '🔍 검색 (예: 661~664 / 661,664,669 / FZBW4 FZBW5 / 품번 등 다중 검색)'));
+        }
+
+        allItems = isWb ? SAMPLE_WB_ITEMS : (isTop ? SAMPLE_TOP_ITEMS : (isOs ? SAMPLE_OUTSOURCE_ITEMS : SAMPLE_ITEMS));
+        populatePartFilter();
+        updateKpis();
+        renderList();
+      }
+
+      document.getElementById('tabSkirt').addEventListener('click', () => switchTab('skirt'));
+      document.getElementById('tabWb').addEventListener('click', () => switchTab('wb'));
+      document.getElementById('tabTop').addEventListener('click', () => switchTab('top'));
+      document.getElementById('tabOutsource').addEventListener('click', () => switchTab('outsource'));
+      document.querySelectorAll('.kpi-card').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.kpi-card').forEach(c => c.classList.remove('active'));
+          btn.classList.add('active');
+          activeFilter = btn.dataset.filter;
+          renderList();
+        });
+      });
+      document.getElementById('searchInput').addEventListener('input', renderList);
+      document.getElementById('partFilter').addEventListener('change', renderList);
+      document.getElementById('btnRefresh').addEventListener('click', loadFromSheet);
+      document.getElementById('btnSample').addEventListener('click', () => {
+        allItems = currentTab === 'wb' ? SAMPLE_WB_ITEMS : (currentTab === 'top' ? SAMPLE_TOP_ITEMS : (currentTab === 'outsource' ? SAMPLE_OUTSOURCE_ITEMS : SAMPLE_ITEMS));
+        populatePartFilter();
+        updateKpis();
+        renderList();
+        const tabLabel = currentTab === 'wb' ? 'WING BUSH' : (currentTab === 'top' ? 'TOP' : (currentTab === 'outsource' ? '가공외주' : 'SKIRT·LVD'));
+        showToast(`${tabLabel} 샘플 데이터를 불러왔습니다.`);
+      });
+      document.getElementById('btnCloseModal').addEventListener('click', () => {
+        document.getElementById('detailModal').classList.add('hidden');
+        document.getElementById('detailModal').classList.remove('flex');
+      });
+      document.getElementById('btnPrintDetail').addEventListener('click', () => window.print());
+
+      allItems = SAMPLE_ITEMS;
+      populatePartFilter();
+      updateKpis();
+      renderList();
+    })();
+  </script>
+</body>
+</html>

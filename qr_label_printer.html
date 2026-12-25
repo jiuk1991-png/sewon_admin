@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QR 라벨 출력기 (Zebra GT800 / 일반 인쇄)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", "Malgun Gothic", sans-serif;
+    }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .label-card {
+      width: 320px;
+      border: 2px solid #0f172a;
+      border-radius: 10px;
+      padding: 12px;
+      background: #ffffff;
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #ffffff !important; padding: 0 !important; margin: 0 !important; }
+      #previewArea {
+        display: grid !important;
+        grid-template-columns: repeat(2, 1fr) !important;
+        gap: 10px !important;
+        padding: 8px !important;
+      }
+      .label-card { width: 100% !important; box-shadow: none !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen p-3 sm:p-5">
+  <div class="max-w-7xl mx-auto space-y-4">
+    <header class="no-print bg-slate-900 text-white rounded-2xl p-4 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div>
+        <h1 class="text-xl font-black">🖨️ QR 라벨 출력기</h1>
+        <p class="text-xs text-slate-300 mt-1">SKIRT·LVD 6단 QR 및 WING BUSH(소재LOT / 사내LOT) 대차 라벨 생성 · 인쇄</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <div class="inline-flex bg-slate-800 p-1 rounded-xl border border-slate-700">
+          <button id="modeSkirtBtn" type="button" class="px-3.5 py-1.5 rounded-lg text-xs font-extrabold bg-blue-600 text-white transition">SKIRT · LVD</button>
+          <button id="modeWbBtn" type="button" class="px-3.5 py-1.5 rounded-lg text-xs font-extrabold text-slate-300 hover:text-white transition">WING BUSH</button>
+        </div>
+        <button id="btnPrint" type="button" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-black shadow transition">
+          🖨️ 라벨 인쇄
+        </button>
+      </div>
+    </header>
+
+    <section class="no-print bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <div class="space-y-3">
+        <h2 class="text-base font-black text-slate-900">1. 단건 / 범위 라벨 생성</h2>
+        <div class="grid grid-cols-2 gap-2.5 text-xs">
+          <label class="block"><span class="font-bold text-slate-600">입고일 (YYYYMMDD)</span><input id="inReceiptDate" type="text" class="w-full mt-1 h-10 px-3 rounded-lg border border-slate-300 font-bold" /></label>
+          <label class="block"><span class="font-bold text-slate-600">고객사</span><input id="inCustomer" type="text" value="세원금속" class="w-full mt-1 h-10 px-3 rounded-lg border border-slate-300 font-bold" /></label>
+          <label class="block"><span class="font-bold text-slate-600">품번</span><input id="inPartNo" type="text" value="09543632A" class="w-full mt-1 h-10 px-3 rounded-lg border border-slate-300 font-black text-blue-700" /></label>
+          <label class="block"><span class="font-bold text-slate-600">품명</span><input id="inPartName" type="text" value="Navistar 13L" class="w-full mt-1 h-10 px-3 rounded-lg border border-slate-300 font-bold" /></label>
+          <label class="block"><span id="lblLotField" class="font-bold text-slate-600">LOT NO</span><input id="inLot" type="text" value="FZBW4" class="w-full mt-1 h-10 px-3 rounded-lg border border-slate-300 font-black" /></label>
+          <label id="wrapWeighedQty" class="block"><span class="font-bold text-slate-600">계근수량 (EA)</span><input id="inWeighedQty" type="number" value="214" min="0" class="w-full mt-1 h-10 px-3 rounded-lg border border-slate-300 font-black tabular" /></label>
+          <div id="wrapBoxRange" class="col-span-2 grid grid-cols-2 gap-2.5">
+            <label class="block"><span class="font-bold text-slate-600">시작 쇼트번호 (S/N)</span><input id="inBoxStart" type="number" value="661" min="1" class="w-full mt-1 h-10 px-3 rounded-lg border border-slate-300 font-black tabular" /></label>
+            <label class="block"><span class="font-bold text-slate-600">종료 쇼트번호 (S/N)</span><input id="inBoxEnd" type="number" value="662" min="1" class="w-full mt-1 h-10 px-3 rounded-lg border border-slate-300 font-black tabular" /></label>
+          </div>
+          <label id="wrapWbInternalLot" class="hidden block"><span class="font-bold text-indigo-700">사내 LOT (예: D355-1)</span><input id="inWbInternalLot" type="text" value="D355-1" class="w-full mt-1 h-10 px-3 rounded-lg border border-indigo-300 font-black text-indigo-800" /></label>
+          <label id="wrapWbCopies" class="hidden block"><span class="font-bold text-indigo-700">출력 장수</span><input id="inWbCopies" type="number" value="1" min="1" max="50" class="w-full mt-1 h-10 px-3 rounded-lg border border-indigo-300 font-black tabular" /></label>
+        </div>
+        <div class="flex gap-2 pt-1">
+          <button id="btnGenerate" type="button" class="flex-1 h-11 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-black shadow transition">라벨 미리보기 생성</button>
+          <button id="btnRegisterSheet" type="button" class="h-11 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs sm:text-sm font-extrabold transition">시트 입고기록 전송</button>
+        </div>
+      </div>
+
+      <div class="space-y-2.5 flex flex-col">
+        <h2 class="text-base font-black text-slate-900">2. 대량 붙여넣기 (엑셀/CSV)</h2>
+        <p class="text-[11px] text-slate-500 font-bold">
+          입력 순서: <code id="bulkOrderText" class="bg-slate-100 px-1.5 py-0.5 rounded text-slate-800">입고일시 | 고객사 | 품번 | 품명 | LOT | 쇼트번호 | 계근수량</code>
+        </p>
+        <textarea id="bulkInput" rows="6" class="w-full flex-1 p-3 rounded-xl border border-slate-300 text-xs font-mono bg-slate-50 focus:bg-white focus:border-blue-500 focus:outline-none" placeholder="20261224|세원금속|09543632A|Navistar 13L|FZBW4|661|214"></textarea>
+        <button id="btnGenerateBulk" type="button" class="h-11 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-black transition">붙여넣은 내역으로 일괄 생성</button>
+      </div>
+    </section>
+
+    <section class="space-y-2">
+      <div class="no-print flex items-center justify-between px-1">
+        <h2 class="text-sm font-black text-slate-700">미리보기 <span id="labelCountBadge" class="ml-1 px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 text-xs tabular">0장</span></h2>
+        <button id="btnClearPreview" type="button" class="text-xs font-extrabold text-rose-600 hover:underline">전체 비우기</button>
+      </div>
+      <div id="previewArea" class="flex flex-wrap gap-3"></div>
+    </section>
+  </div>
+
+  <div id="toast" class="no-print fixed bottom-6 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-5 py-2.5 rounded-full text-sm font-bold shadow-lg opacity-0 pointer-events-none transition-opacity duration-200 z-50"></div>
+
+  <script>
+    (function () {
+      const GOOGLE_SHEET_URL = 'https://script.google.com/macros/s/AKfycbxuJ_5DnbLc4sFoU_wkjVOLKZY1jpf5_fq_CnoszyJKvMjQBHWpZQiIRxFYJlhtHm1LBw/exec';
+      let mode = 'skirt';
+      let currentLabels = [];
+      const pad = (n) => String(n).padStart(2, '0');
+      const getTodayKey = () => {
+        const d = new Date();
+        return d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate());
+      };
+
+      let toastTimer = null;
+      function showToast(msg, type) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.className = 'no-print fixed bottom-6 left-1/2 -translate-x-1/2 px-5 py-2.5 rounded-full text-sm font-bold shadow-lg transition-opacity duration-200 z-50 text-white ' +
+          (type === 'error' ? 'bg-rose-600 opacity-100' : 'bg-slate-900 opacity-100');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { el.classList.remove('opacity-100'); el.classList.add('opacity-0'); }, 2200);
+      }
+
+      function setMode(nextMode) {
+        mode = nextMode;
+        const isWb = mode === 'wb';
+        document.getElementById('modeSkirtBtn').className = isWb ? 'px-3.5 py-1.5 rounded-lg text-xs font-extrabold text-slate-300 hover:text-white transition' : 'px-3.5 py-1.5 rounded-lg text-xs font-extrabold bg-blue-600 text-white transition';
+        document.getElementById('modeWbBtn').className = isWb ? 'px-3.5 py-1.5 rounded-lg text-xs font-extrabold bg-indigo-600 text-white transition' : 'px-3.5 py-1.5 rounded-lg text-xs font-extrabold text-slate-300 hover:text-white transition';
+        document.getElementById('lblLotField').textContent = isWb ? '소재 LOT (2자리)' : 'LOT NO';
+        document.getElementById('wrapBoxRange').classList.toggle('hidden', isWb);
+        document.getElementById('wrapWeighedQty').classList.toggle('hidden', isWb);
+        document.getElementById('wrapWbInternalLot').classList.toggle('hidden', !isWb);
+        document.getElementById('wrapWbCopies').classList.toggle('hidden', !isWb);
+        const bulkOrderEl = document.getElementById('bulkOrderText');
+        const bulkInputEl = document.getElementById('bulkInput');
+        if (isWb) {
+          document.getElementById('inPartNo').value = '20W4-8';
+          document.getElementById('inPartName').value = 'WING BUSH';
+          document.getElementById('inLot').value = '3A';
+          if (bulkOrderEl) bulkOrderEl.textContent = '입고일시 | 고객사 | 품번 | 품명 | 소재LOT | 사내LOT | 출력장수';
+          if (bulkInputEl) bulkInputEl.placeholder = `${getTodayKey()}|세원금속|20W4-8|WING BUSH|3A|D355-1|2`;
+        } else {
+          document.getElementById('inPartNo').value = '09543632A';
+          document.getElementById('inPartName').value = 'Navistar 13L';
+          document.getElementById('inLot').value = 'FZBW4';
+          if (bulkOrderEl) bulkOrderEl.textContent = '입고일시 | 고객사 | 품번 | 품명 | LOT | 쇼트번호 | 계근수량';
+          if (bulkInputEl) bulkInputEl.placeholder = `${getTodayKey()}|세원금속|09543632A|Navistar 13L|FZBW4|661|214`;
+        }
+      }
+
+      function renderLabels(list) {
+        currentLabels = list;
+        const area = document.getElementById('previewArea');
+        document.getElementById('labelCountBadge').textContent = `${list.length}장`;
+        area.innerHTML = '';
+        list.forEach((item, idx) => {
+          const isWb = item.isWb;
+          const row5Key = isWb ? '소재 LOT' : 'LOT NO';
+          const row6Key = isWb ? '사내 LOT' : '쇼트 NO';
+          const card = document.createElement('div');
+          card.className = 'label-card shadow-sm';
+          card.innerHTML = `
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex-1 min-w-0 space-y-1 text-[11px]">
+                <div class="text-xs font-black text-slate-900 border-b border-slate-900 pb-0.5 truncate">${item.partName} (${item.partNo})</div>
+                <div class="flex justify-between"><span class="text-slate-500 font-bold">입고일</span><strong class="tabular">${item.receiptDate}</strong></div>
+                <div class="flex justify-between"><span class="text-slate-500 font-bold">고객사</span><strong>${item.customer}</strong></div>
+                <div class="flex justify-between"><span class="text-slate-500 font-bold">${row5Key}</span><strong class="font-black text-slate-900">${item.lot}</strong></div>
+                <div class="flex justify-between"><span class="text-slate-500 font-bold">${row6Key}</span><strong class="font-black text-indigo-700">${item.boxNo}</strong></div>
+                ${isWb ? '' : `<div class="flex justify-between"><span class="text-slate-500 font-bold">계근수량</span><strong class="font-black text-emerald-700 tabular">${item.weighedQty} EA</strong></div>`}
+              </div>
+              <div id="qr-${idx}" class="shrink-0 p-1 bg-white border border-slate-200 rounded"></div>
+            </div>
+            <div class="mt-1.5 pt-1 border-t border-dashed border-slate-300 text-[9px] font-mono text-slate-400 truncate">${item.rawQR}</div>
+          `;
+          area.appendChild(card);
+          if (typeof QRCode !== 'undefined') {
+            new QRCode(document.getElementById(`qr-${idx}`), { text: item.rawQR, width: 82, height: 82, correctLevel: QRCode.CorrectLevel.M });
+          }
+        });
+      }
+
+      document.getElementById('btnGenerate').addEventListener('click', () => {
+        const receiptDate = document.getElementById('inReceiptDate').value.trim() || getTodayKey();
+        const customer = document.getElementById('inCustomer').value.trim() || '세원금속';
+        const partNo = document.getElementById('inPartNo').value.trim();
+        const partName = document.getElementById('inPartName').value.trim() || partNo;
+        const lot = document.getElementById('inLot').value.trim();
+        if (!partNo || !lot) { showToast('품번과 LOT를 입력해주세요.', 'error'); return; }
+        const list = [];
+        if (mode === 'wb') {
+          const internalLot = document.getElementById('inWbInternalLot').value.trim();
+          const copies = Math.max(1, Math.min(50, Number(document.getElementById('inWbCopies').value) || 1));
+          const rawQR = `${receiptDate}|${partName}|${partNo}|${lot}|${internalLot}|`;
+          for (let i = 0; i < copies; i++) list.push({ isWb: true, receiptDate, customer, partNo, partName, lot, boxNo: internalLot, weighedQty: '', rawQR });
+        } else {
+          const start = Number(document.getElementById('inBoxStart').value) || 1;
+          const end = Math.max(start, Number(document.getElementById('inBoxEnd').value) || start);
+          const weighedQty = Number(document.getElementById('inWeighedQty').value) || 0;
+          for (let sn = start; sn <= end; sn++) {
+            list.push({ isWb: false, receiptDate, customer, partNo, partName, lot, boxNo: String(sn), weighedQty, rawQR: `${receiptDate}|${partName}|${partNo}|${lot}|${sn}|${weighedQty}` });
+          }
+        }
+        renderLabels(list);
+        showToast(`${list.length}장의 라벨을 생성했습니다.`);
+      });
+
+      document.getElementById('btnGenerateBulk').addEventListener('click', () => {
+        const text = document.getElementById('bulkInput').value.trim();
+        if (!text) { showToast('붙여넣을 내역을 입력해주세요.', 'error'); return; }
+        const list = [];
+        text.split(/\r?\n/).forEach(line => {
+          const cols = line.split(/[|\t,]/).map(s => s.trim());
+          if (cols.length < 5) return;
+          const [receiptDate, customer, partNo, partName, lot, col6, col7] = cols;
+          if (mode === 'wb') {
+            const copies = Math.max(1, Math.min(50, Number(col7) || 1));
+            const rawQR = `${receiptDate}|${partName}|${partNo}|${lot}|${col6}|`;
+            for (let i = 0; i < copies; i++) list.push({ isWb: true, receiptDate, customer, partNo, partName, lot, boxNo: col6, weighedQty: '', rawQR });
+          } else {
+            const wQty = Number(col7) || 0;
+            list.push({ isWb: false, receiptDate, customer, partNo, partName, lot, boxNo: col6, weighedQty: wQty, rawQR: `${receiptDate}|${partName}|${partNo}|${lot}|${col6}|${wQty}` });
+          }
+        });
+        renderLabels(list);
+        showToast(`일괄 ${list.length}장 생성 완료!`);
+      });
+
+      document.getElementById('btnRegisterSheet').addEventListener('click', () => {
+        if (currentLabels.length === 0) { showToast('먼저 라벨을 생성해주세요.', 'error'); return; }
+        const now = new Date().toLocaleString('ko-KR');
+        const rows = currentLabels.map(it => ({ receivedAt: now, receiptDate: it.receiptDate, customer: it.customer, partNo: it.partNo, partName: it.partName, lot: it.lot, boxNo: it.boxNo, weighedQty: it.weighedQty, rawQR: it.rawQR }));
+        fetch(GOOGLE_SHEET_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ type: 'receipt', dayKey: getTodayKey(), rows }) })
+          .then(() => showToast(`${rows.length}건 입고기록 시트 전송 완료!`))
+          .catch(() => showToast('전송 오류 발생', 'error'));
+      });
+
+      document.getElementById('btnPrint').addEventListener('click', () => window.print());
+      document.getElementById('btnClearPreview').addEventListener('click', () => renderLabels([]));
+      document.getElementById('modeSkirtBtn').addEventListener('click', () => setMode('skirt'));
+      document.getElementById('modeWbBtn').addEventListener('click', () => setMode('wb'));
+      document.getElementById('inReceiptDate').value = getTodayKey();
+      setMode('skirt');
+    })();
+  </script>
+</body>
+</html>

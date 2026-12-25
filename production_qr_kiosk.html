@@ -1,0 +1,1785 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>생산 QR 작업일보 키오스크</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", "Malgun Gothic", sans-serif;
+    }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .active-shift-day { background-color: #f59e0b !important; color: #ffffff !important; border-color: #d97706 !important; }
+    .active-shift-night { background-color: #312e81 !important; color: #ffffff !important; border-color: #1e1b4b !important; }
+    .pill-btn.active { background-color: #2563eb !important; color: #ffffff !important; border-color: #1d4ed8 !important; }
+    .lang-btn.active { background-color: #0f172a !important; color: #ffffff !important; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+    .empty-row td { text-align: center; padding: 2rem; color: #94a3b8; font-weight: 600; }
+    #logTableBody td { padding: 0.5rem 0.6rem; border-bottom: 1px solid #f1f5f9; white-space: nowrap; font-size: 0.8rem; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen">
+  <div class="max-w-7xl mx-auto p-3 sm:p-5 space-y-4">
+    <!-- 상단 헤더 -->
+    <header class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-3">
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 id="titleText" class="text-xl font-black text-slate-900">생산 QR 작업일보</h1>
+            <span id="currentPadBadge" class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-indigo-100 text-indigo-800">MCT 23·24호기 (2대 1인)</span>
+          </div>
+          <p id="subtitleText" class="text-xs text-slate-500 mt-0.5">출근 시 작업 시작 → QR 스캔/수량 입력 → 퇴근 시 작업 종료</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- 실시간 현재 시간 표시 (작업자 가독성 확대) -->
+        <div class="px-4 py-2 rounded-xl bg-slate-100 border-2 border-slate-300 flex items-center gap-2">
+          <span id="lblLiveClock" class="px-2 py-0.5 rounded-md bg-slate-800 text-white text-xs font-extrabold whitespace-nowrap">현재 시간</span>
+          <span id="liveClock" class="text-base sm:text-xl font-black text-slate-900 tabular tracking-tight">0000-00-00 00:00:00</span>
+        </div>
+
+        <!-- 언어 선택 탭 -->
+        <div class="inline-flex bg-slate-100 p-1 rounded-xl border border-slate-200">
+          <button type="button" data-lang="ko" class="lang-btn active px-3 py-1.5 rounded-lg text-xs font-extrabold transition">한국어</button>
+          <button type="button" data-lang="en" class="lang-btn px-3 py-1.5 rounded-lg text-xs font-extrabold transition">English</button>
+          <button type="button" data-lang="ru" class="lang-btn px-3 py-1.5 rounded-lg text-xs font-extrabold transition">Русский</button>
+        </div>
+
+        <!-- 관리자 패드 설정 버튼 -->
+        <button type="button" id="openSettingsBtn" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-extrabold transition">
+          ⚙️ 설정
+        </button>
+      </div>
+    </header>
+
+    <!-- 근무 상태 & 작업 시작/종료 바 -->
+    <section class="bg-slate-900 text-white rounded-2xl p-4 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <span id="workStatusDot" class="w-3.5 h-3.5 rounded-full bg-slate-400"></span>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <div id="workStatusText" class="text-sm sm:text-base font-black text-white">대기 중 (작업 시작 버튼을 눌러주세요)</div>
+            <span id="elapsedTimeBadge" class="hidden px-2.5 py-0.5 rounded-full bg-emerald-600/90 text-white text-xs sm:text-sm font-black tabular">⏱ 경과: 0시간 0분</span>
+          </div>
+          <div id="workTimeDetail" class="text-xs text-slate-300 mt-0.5 tabular">자동 종료 기준: 주간 19:55 / 야간 07:55</div>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" id="openDowntimeBtn" class="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-sm font-black shadow transition flex items-center gap-1.5">
+          <span id="lblDowntimeBtn">⏱ 비가동 기록</span>
+          <span id="downtimeBadge" class="hidden px-2 py-0.5 rounded-full bg-amber-800 text-white text-xs font-black tabular">0분</span>
+        </button>
+        <button type="button" id="workStartBtn" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-black shadow transition">
+          ▶ 작업 시작
+        </button>
+        <button type="button" id="workEndBtn" class="px-5 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-sm font-black shadow transition">
+          ■ 작업 종료
+        </button>
+      </div>
+    </section>
+
+    <!-- 선택 영역 (주/야, 조, 설비, 공정) -->
+    <section class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div>
+        <div id="lblShift" class="text-xs font-extrabold text-slate-500 mb-2">주 / 야간</div>
+        <div id="shiftAutoBadge" class="h-11 px-4 rounded-xl border text-sm font-black flex items-center justify-center">
+          -
+        </div>
+      </div>
+
+      <div>
+        <div id="lblTeam" class="text-xs font-extrabold text-slate-500 mb-2">조 선택</div>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" data-team="A조" class="pill-btn active h-11 rounded-xl border border-slate-300 text-sm font-extrabold bg-slate-50 transition">A조</button>
+          <button type="button" data-team="B조" class="pill-btn h-11 rounded-xl border border-slate-300 text-sm font-extrabold bg-slate-50 transition">B조</button>
+        </div>
+      </div>
+
+      <div>
+        <div id="lblMachine" class="text-xs font-extrabold text-slate-500 mb-2">설비 선택</div>
+        <div id="machineButtons" class="flex flex-wrap gap-2"></div>
+      </div>
+
+      <div>
+        <div id="lblProcess" class="text-xs font-extrabold text-slate-500 mb-2">공정</div>
+        <div id="processButtons" class="flex flex-wrap gap-2"></div>
+      </div>
+    </section>
+
+    <!-- QR 스캔 & 수량 입력 -->
+    <section class="bg-white rounded-2xl border-2 border-blue-200 p-4 sm:p-5 shadow-sm space-y-4">
+      <!-- 윙부싱(WING BUSH) QR 없는 LOT 빠른 선택 바 (wb_* 전용) -->
+      <div id="wbLotBar" class="hidden bg-indigo-50 border border-indigo-200 rounded-xl p-2.5 flex flex-wrap items-center gap-2">
+        <span id="wbLotBarLabel" class="text-xs font-black text-indigo-900 whitespace-nowrap">🔩 WING BUSH LOT 선택</span>
+        <button type="button" id="btnLoadWbLots" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black transition">LOT 불러오기</button>
+        <div id="wbLotButtons" class="flex flex-wrap items-center gap-1.5 ml-1"></div>
+      </div>
+
+      <!-- 호성단조 외주단조 예외 3종 빠른 선택 바 (핀홀 1~12호기, 면삭 1~6호기 전용) -->
+      <div id="forgingBar" class="hidden bg-orange-50 border border-orange-200 rounded-xl p-2.5 flex flex-wrap items-center gap-2">
+        <span class="text-xs font-black text-orange-800 whitespace-nowrap">🏭 호성단조 (P5875: 250 / P5982·P6120: 200EA)</span>
+        <button type="button" data-fg-part="P5875E00" class="fg-part-btn px-3 py-1.5 rounded-lg bg-white border border-orange-300 text-orange-900 hover:bg-orange-600 hover:text-white text-xs font-black transition">P5875E00</button>
+        <button type="button" data-fg-part="P5982E00" class="fg-part-btn px-3 py-1.5 rounded-lg bg-white border border-orange-300 text-orange-900 hover:bg-orange-600 hover:text-white text-xs font-black transition">P5982E00</button>
+        <button type="button" data-fg-part="P6120E00" class="fg-part-btn px-3 py-1.5 rounded-lg bg-white border border-orange-300 text-orange-900 hover:bg-orange-600 hover:text-white text-xs font-black transition">P6120E00</button>
+        <div id="fgLotButtons" class="flex flex-wrap items-center gap-1.5 ml-1"></div>
+      </div>
+
+      <div class="flex flex-col sm:flex-row gap-2.5">
+        <input
+          type="text"
+          id="qrInput"
+          class="flex-1 h-14 px-4 rounded-xl border-2 border-blue-400 text-base sm:text-lg font-bold bg-blue-50/40 focus:outline-none focus:ring-4 focus:ring-blue-200 focus:bg-white"
+          placeholder="쇼트번호(S/N) 숫자 입력 후 Enter 또는 QR 스캔"
+          autocomplete="off"
+          autofocus
+          lang="en"
+          inputmode="latin"
+          style="ime-mode: disabled;"
+          autocapitalize="off"
+          autocorrect="off"
+          spellcheck="false"
+        />
+        <button type="button" id="sampleQrBtn" class="h-14 px-5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-sm font-extrabold text-slate-700 whitespace-nowrap transition">
+          샘플 QR
+        </button>
+      </div>
+
+      <!-- 파싱된 QR 정보 -->
+      <div id="parsedBox" class="hidden grid grid-cols-2 sm:grid-cols-6 gap-2 bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs">
+        <div><span class="text-slate-400 font-bold block">입고일</span><strong id="pReceipt" class="text-slate-800">-</strong></div>
+        <div><span class="text-slate-400 font-bold block">품명</span><strong id="pPartName" class="text-slate-800">-</strong></div>
+        <div><span class="text-slate-400 font-bold block">품번</span><strong id="pPartNo" class="text-blue-700">-</strong></div>
+        <div><span id="pLblLot" class="text-slate-400 font-bold block">LOT</span><strong id="pLot" class="text-slate-800">-</strong></div>
+        <div><span id="pLblBox" class="text-slate-400 font-bold block">쇼트번호</span><strong id="pBox" class="text-indigo-700">-</strong></div>
+        <div id="pWeighedWrap"><span class="text-slate-400 font-bold block">계근수량</span><strong id="pWeighed" class="text-emerald-700 tabular">-</strong></div>
+      </div>
+
+      <!-- 실시간 계근수량 vs 실가공수량 차이 배너 -->
+      <div id="diffAlertBanner" class="hidden px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm font-extrabold flex items-center justify-between">
+        <span id="diffAlertText">-</span>
+        <span id="diffAlertValue" class="tabular text-base font-black">-</span>
+      </div>
+
+      <!-- 수량 입력 -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label id="lblGoodQty" for="goodQtyInput" class="block text-sm font-extrabold text-emerald-700 mb-1.5">양품 수량</label>
+          <input type="number" id="goodQtyInput" inputmode="numeric" min="0" value="0" class="w-full h-14 px-4 rounded-xl border-2 border-emerald-400 text-2xl font-black text-emerald-800 bg-emerald-50/30 tabular focus:outline-none focus:ring-4 focus:ring-emerald-200" />
+        </div>
+        <div>
+          <label id="lblDefectQty" for="defectQtyInput" class="block text-sm font-extrabold text-rose-700 mb-1.5">불량 수량</label>
+          <input type="number" id="defectQtyInput" inputmode="numeric" min="0" value="0" class="w-full h-14 px-4 rounded-xl border-2 border-rose-300 text-2xl font-black text-rose-800 bg-rose-50/30 tabular focus:outline-none focus:ring-4 focus:ring-rose-200" />
+        </div>
+      </div>
+
+      <button type="button" id="submitBtn" class="w-full h-14 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-lg font-black shadow-md transition">
+        [MCT23호기] 제출 / 기록 저장
+      </button>
+    </section>
+
+    <!-- 생산 기록 테이블 -->
+    <section class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <h2 id="lblLogTitle" class="text-base font-extrabold text-slate-900">생산 기록</h2>
+          <span id="logCountBadge" class="px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800 text-xs font-extrabold tabular">0건</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" id="deleteSelectedBtn" class="px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-800 text-xs sm:text-sm font-extrabold transition">선택 삭제</button>
+          <button type="button" id="clearLogsBtn" class="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs sm:text-sm font-extrabold transition">기록 삭제</button>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto border border-slate-200 rounded-xl">
+        <table class="w-full border-collapse min-w-[1060px]">
+          <thead>
+            <tr class="bg-slate-50 text-slate-600 text-xs border-b border-slate-200">
+              <th class="text-center py-2.5 px-2 w-10"><input type="checkbox" id="selectAllLogs" class="w-4 h-4 accent-blue-600 cursor-pointer" title="전체 선택" /></th>
+              <th id="thTimestamp" class="text-left py-2.5 px-2">입력시각</th>
+              <th id="thDayKey" class="text-left py-2.5 px-2">작업일</th>
+              <th id="thShift" class="text-left py-2.5 px-2">주/야</th>
+              <th id="thMachine" class="text-left py-2.5 px-2">설비(수정가능)</th>
+              <th id="thProcess" class="text-left py-2.5 px-2">공정</th>
+              <th id="thTeam" class="text-left py-2.5 px-2">조</th>
+              <th id="thReceipt" class="text-left py-2.5 px-2">입고일</th>
+              <th id="thPartName" class="text-left py-2.5 px-2">품명</th>
+              <th id="thPartNo" class="text-left py-2.5 px-2">품번</th>
+              <th id="thLot" class="text-left py-2.5 px-2">LOT</th>
+              <th id="thBox" class="text-left py-2.5 px-2">쇼트NO</th>
+              <th id="thWeighed" class="text-right py-2.5 px-2">계근</th>
+              <th id="thGood" class="text-right py-2.5 px-2">양품(수정)</th>
+              <th id="thDefect" class="text-right py-2.5 px-2">불량(수정)</th>
+              <th id="thDiff" class="text-right py-2.5 px-2">차이</th>
+              <th id="thRawQR" class="text-left py-2.5 px-2">원본QR</th>
+            </tr>
+          </thead>
+          <tbody id="logTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- 관리자 패드 설정 모달 -->
+  <div id="settingsModal" class="hidden fixed inset-0 bg-slate-900/50 items-center justify-center p-4 z-50 overflow-y-auto">
+    <div class="bg-white rounded-2xl p-5 max-w-md w-full max-h-[85vh] flex flex-col shadow-2xl space-y-4">
+      <div class="flex items-center justify-between shrink-0">
+        <h3 class="text-lg font-black text-slate-900">⚙️ 패드 설비 그룹 설정</h3>
+        <button type="button" id="closeSettingsBtn" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 font-bold text-sm">닫기</button>
+      </div>
+      <p class="text-xs text-slate-500 shrink-0">이 패드가 현장에서 담당하는 설비 그룹을 선택하세요. 주소 뒤에 <code>?pad=ms_1_4</code> 처럼 붙여 고정할 수도 있습니다.</p>
+      <div id="presetGroupTabs" class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200 shrink-0">
+        <button type="button" data-group-tab="skirt_lvd" class="py-2 rounded-lg text-xs font-extrabold transition">SKIRT · LVD</button>
+        <button type="button" data-group-tab="wing_bush" class="py-2 rounded-lg text-xs font-extrabold transition">WING BUSH</button>
+      </div>
+      <div id="presetList" class="space-y-2 overflow-y-auto pr-1 flex-1 min-h-0"></div>
+      <div class="pt-3 border-t border-slate-200 space-y-2 shrink-0">
+        <div class="text-xs font-extrabold text-slate-500">관리자 비상 백업</div>
+        <button type="button" id="csvBtn" class="w-full h-11 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-extrabold transition">
+          CSV 다운로드
+        </button>
+        <p class="text-[11px] text-slate-400">평소에는 구글 시트로 자동 전송됩니다. 네트워크 장애 시에만 사용하세요.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 비가동 상시 기록 모달 (현장관리자용) -->
+  <div id="downtimeModal" class="hidden fixed inset-0 bg-slate-900/50 items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl p-5 max-w-md w-full shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-black text-slate-900">⏱ 비가동 기록 (설비별 입력)</h3>
+        <button type="button" id="closeDowntimeBtn" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 font-bold text-sm">닫기</button>
+      </div>
+      <p class="text-xs text-slate-500">아래에서 <strong>설비를 선택</strong>해 각 설비별로 비가동을 따로 저장하세요. 퇴근 시 <strong>작업 종료</strong>를 누르면 설비별로 분리 전송됩니다.</p>
+
+      <!-- 설비별 선택 탭 -->
+      <div id="downtimeMachineTabs" class="flex flex-wrap gap-1.5 bg-slate-100 p-1.5 rounded-xl border border-slate-200"></div>
+
+      <div class="grid grid-cols-2 gap-2.5 text-xs bg-amber-50/70 border border-amber-200 rounded-xl p-3">
+        <label class="block"><span class="font-bold text-slate-700">공구교체/세팅(분)</span><input type="number" id="liveDtR1" value="0" min="0" inputmode="numeric" class="w-full mt-1 h-10 px-2.5 rounded-lg border border-slate-300 font-black text-sm tabular" /></label>
+        <label class="block"><span class="font-bold text-slate-700">치수수정(분)</span><input type="number" id="liveDtR2" value="0" min="0" inputmode="numeric" class="w-full mt-1 h-10 px-2.5 rounded-lg border border-slate-300 font-black text-sm tabular" /></label>
+        <label class="block"><span class="font-bold text-slate-700">설비점검/고장(분)</span><input type="number" id="liveDtR3" value="0" min="0" inputmode="numeric" class="w-full mt-1 h-10 px-2.5 rounded-lg border border-slate-300 font-black text-sm tabular" /></label>
+        <label class="block"><span class="font-bold text-slate-700">청소/정리(분)</span><input type="number" id="liveDtR4" value="0" min="0" inputmode="numeric" class="w-full mt-1 h-10 px-2.5 rounded-lg border border-slate-300 font-black text-sm tabular" /></label>
+        <label class="block col-span-2"><span class="font-bold text-slate-700">기타 비가동(분)</span><input type="number" id="liveDtR5" value="0" min="0" inputmode="numeric" class="w-full mt-1 h-10 px-2.5 rounded-lg border border-slate-300 font-black text-sm tabular" /></label>
+      </div>
+
+      <div class="flex items-center justify-between text-xs font-extrabold text-slate-700 px-1">
+        <span id="liveDtTotalLabel">선택 설비 누적 비가동 합계</span>
+        <span id="liveDtTotalText" class="text-base font-black text-amber-700 tabular">0분</span>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" id="resetLiveDtBtn" class="h-11 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-sm transition">
+          0분 초기화
+        </button>
+        <button type="button" id="saveLiveDtBtn" class="h-11 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-black text-sm transition">
+          선택 설비 저장
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 근무 마감 모달 -->
+  <div id="closingModal" class="hidden fixed inset-0 bg-slate-900/50 items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl p-5 max-w-md w-full shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-black text-slate-900">■ 근무 마감 확인</h3>
+        <button type="button" id="closeModalCancelBtn" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 font-bold text-sm">취소</button>
+      </div>
+
+      <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs space-y-1">
+        <div class="flex justify-between"><span class="text-slate-500 font-bold">담당 설비 그룹</span><strong id="closingGroupName" class="text-slate-800">-</strong></div>
+        <div class="flex justify-between"><span class="text-slate-500 font-bold">오늘 작업 설비</span><strong id="closingMachinesText" class="text-blue-700">-</strong></div>
+        <div class="flex justify-between"><span class="text-slate-500 font-bold">총 경과 시간</span><strong id="closingElapsedText" class="text-emerald-700 tabular">0분</strong></div>
+      </div>
+
+      <!-- 마감 전 설비별 비가동 요약 -->
+      <div id="closingDowntimeSummary" class="bg-amber-50/70 border border-amber-200 rounded-xl p-3 text-xs space-y-1"></div>
+
+      <!-- 통합 설비(윙부싱 MCT/연마) 가동 대수 입력 -->
+      <div id="closingUnitsWrap" class="hidden bg-blue-50/70 border border-blue-200 rounded-xl p-3 text-xs flex items-center justify-between gap-2">
+        <div>
+          <div class="font-black text-blue-900">오늘 가동 설비 수</div>
+          <div id="closingUnitsDesc" class="text-[11px] font-bold text-blue-700 mt-0.5">총 경과시간 × 가동 대수로 효율 계산</div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <input type="number" id="closingActiveUnits" min="1" max="20" value="1" inputmode="numeric" class="w-16 h-10 px-2 rounded-lg border-2 border-blue-400 bg-white text-center text-base font-black text-blue-900 tabular" />
+          <span class="font-black text-blue-900">대</span>
+        </div>
+      </div>
+
+      <button type="button" id="closeModalSaveBtn" class="w-full h-12 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-black text-base transition">
+        마감 저장 (구글 시트 전송)
+      </button>
+    </div>
+  </div>
+
+  <!-- 토스트 메시지 -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-5 py-2.5 rounded-full text-sm font-bold shadow-lg opacity-0 pointer-events-none transition-opacity duration-200 z-50"></div>
+
+  <script>
+    (function () {
+      const GOOGLE_SHEET_URL = 'https://script.google.com/macros/s/AKfycbxuJ_5DnbLc4sFoU_wkjVOLKZY1jpf5_fq_CnoszyJKvMjQBHWpZQiIRxFYJlhtHm1LBw/exec';
+      const STORAGE_LOGS = 'production_qr_kiosk_logs_v3';
+      const STORAGE_CLOSINGS = 'production_qr_kiosk_closings_v3';
+      const STORAGE_PRESET = 'production_qr_kiosk_preset_v1';
+      const STORAGE_SESSION = 'production_qr_kiosk_session_v1';
+      const STORAGE_DOWNTIME = 'production_qr_kiosk_downtime_v2';
+
+      const PAD_PRESETS = {
+        mct_23_24: {
+          key: 'mct_23_24',
+          label: 'MCT 23·24호기 (2대 1인)',
+          machines: ['MCT23호기', 'MCT24호기'],
+          processes: ['핀홀']
+        },
+        mct_9_14: {
+          key: 'mct_9_14',
+          label: 'MCT 9·14호기 (2대 1인)',
+          machines: ['MCT9호기', 'MCT14호기'],
+          processes: ['면삭']
+        },
+        ms_1_4: {
+          key: 'ms_1_4',
+          label: '면삭 1~4호기 (4대 1인)',
+          machines: ['면삭1호기', '면삭2호기', '면삭3호기', '면삭4호기'],
+          processes: ['면삭']
+        },
+        ms_5_6: {
+          key: 'ms_5_6',
+          label: '면삭 5·6호기 (2대 1인)',
+          machines: ['면삭5호기', '면삭6호기'],
+          processes: ['면삭']
+        },
+        milling_ms_7: {
+          key: 'milling_ms_7',
+          label: '밀링면삭 7호기 (1대 1인)',
+          machines: ['밀링면삭7호기'],
+          processes: ['면삭']
+        },
+        auto_1_2: {
+          key: 'auto_1_2',
+          label: '자동 1·2호기 (2대 1인)',
+          machines: ['자동1호기', '자동2호기'],
+          processes: ['핀홀']
+        },
+        pinhole_1_2: {
+          key: 'pinhole_1_2',
+          label: '핀홀 1·2호기 (2대 1인)',
+          machines: ['핀홀1호기', '핀홀2호기'],
+          processes: ['핀홀']
+        },
+        pinhole_3_4: {
+          key: 'pinhole_3_4',
+          label: '핀홀 3·4호기 (2대 1인)',
+          machines: ['핀홀3호기', '핀홀4호기'],
+          processes: ['핀홀']
+        },
+        pinhole_5_6: {
+          key: 'pinhole_5_6',
+          label: '핀홀 5·6호기 (2대 1인)',
+          machines: ['핀홀5호기', '핀홀6호기'],
+          processes: ['핀홀']
+        },
+        pinhole_7_8: {
+          key: 'pinhole_7_8',
+          label: '핀홀 7·8호기 (2대 1인)',
+          machines: ['핀홀7호기', '핀홀8호기'],
+          processes: ['핀홀']
+        },
+        pinhole_9_10: {
+          key: 'pinhole_9_10',
+          label: '핀홀 9·10호기 (2대 1인)',
+          machines: ['핀홀9호기', '핀홀10호기'],
+          processes: ['핀홀']
+        },
+        pinhole_11_12: {
+          key: 'pinhole_11_12',
+          label: '핀홀 11·12호기 (2대 1인)',
+          machines: ['핀홀11호기', '핀홀12호기'],
+          processes: ['핀홀']
+        },
+        wb_marking: {
+          key: 'wb_marking',
+          label: '[윙부싱] 마킹 1·2호기',
+          machines: ['마킹1호기', '마킹2호기'],
+          processes: ['마킹']
+        },
+        wb_mct_1_8: {
+          key: 'wb_mct_1_8',
+          label: '[윙부싱] MCT 통합 (1~8호기 · KEY.DR.SPOTFACE)',
+          machines: ['WB_MCT통합'],
+          processes: ['KEY.DR.SPOTFACE'],
+          maxUnits: 8
+        },
+        wb_grind_1_5: {
+          key: 'wb_grind_1_5',
+          label: '[윙부싱] 연마 통합 (1~5호기 · 내경연마)',
+          machines: ['WB_연마통합'],
+          processes: ['내경연마'],
+          maxUnits: 5
+        },
+        wb_ms_1_2: {
+          key: 'wb_ms_1_2',
+          label: '[윙부싱] 단면면삭 1·2호기',
+          machines: ['WB면삭1호기', 'WB면삭2호기'],
+          processes: ['단면면삭']
+        },
+        wb_packing: {
+          key: 'wb_packing',
+          label: '[윙부싱] 포장 (수작업)',
+          machines: ['포장작업대'],
+          processes: ['포장']
+        }
+      };
+
+      const I18N = {
+        ko: {
+          title: '생산 QR 작업일보',
+          subtitle: '출근 시 작업 시작 → 쇼트번호(S/N) 입력 / 수량 입력 → 퇴근 시 작업 종료',
+          settingsBtn: '⚙️ 설정',
+          downtimeBtn: '⏱ 비가동 기록',
+          liveClockLabel: '현재 시간',
+          elapsedPrefix: '⏱ 경과: ',
+          hourUnit: '시간',
+          minUnit: '분',
+          autoEndRule: '자동 종료 기준: 주간 19:55 / 야간 07:55',
+          startedAt: '시작 시각: ',
+          qrPlaceholder: '쇼트번호(S/N) 숫자 입력 후 Enter 또는 QR 스캔',
+          sampleQrBtn: '샘플 QR',
+          deleteSelectedBtn: '선택 삭제',
+          shift: '주 / 야간',
+          shiftDay: '주간',
+          shiftNight: '야간',
+          team: '조 선택',
+          machine: '설비 선택',
+          process: '공정',
+          goodQty: '양품 수량',
+          defectQty: '불량 수량',
+          submit: '제출 / 기록 저장',
+          logTitle: '생산 기록',
+          csvBtn: 'CSV 다운로드',
+          clearBtn: '기록 삭제',
+          workStart: '▶ 작업 시작',
+          workEnd: '■ 작업 종료',
+          running: '작업 진행 중',
+          idle: '대기 중 (작업 시작 버튼을 눌러주세요)',
+          emptyLogs: '저장된 생산 기록이 없습니다.',
+          countSuffix: '건',
+          minSuffix: '분',
+          thTimestamp: '입력시각',
+          thDayKey: '작업일',
+          thShift: '주/야',
+          thMachine: '설비(수정가능)',
+          thProcess: '공정',
+          thTeam: '조',
+          thReceipt: '입고일',
+          thPartName: '품명',
+          thPartNo: '품번',
+          thLot: 'LOT',
+          thBox: '쇼트NO',
+          thWeighed: '계근',
+          thGood: '양품(수정)',
+          thDefect: '불량(수정)',
+          thDiff: '차이',
+          thRawQR: '원본QR'
+        },
+        en: {
+          title: 'Production QR Log',
+          subtitle: 'Start Shift → Enter S/N No. / Qty → End Shift',
+          settingsBtn: '⚙️ Settings',
+          downtimeBtn: '⏱ Downtime',
+          liveClockLabel: 'Current Time',
+          elapsedPrefix: '⏱ Elapsed: ',
+          hourUnit: 'h',
+          minUnit: 'm',
+          autoEndRule: 'Auto-end: Day 19:55 / Night 07:55',
+          startedAt: 'Started: ',
+          qrPlaceholder: 'Enter S/N No. & press Enter (or Scan QR)',
+          sampleQrBtn: 'Sample QR',
+          deleteSelectedBtn: 'Delete Selected',
+          shift: 'Day / Night',
+          shiftDay: 'Day',
+          shiftNight: 'Night',
+          team: 'Team',
+          machine: 'Machine',
+          process: 'Process',
+          goodQty: 'Good Qty',
+          defectQty: 'Defect Qty',
+          submit: 'Submit / Save',
+          logTitle: 'Production Logs',
+          csvBtn: 'Download CSV',
+          clearBtn: 'Clear All',
+          workStart: '▶ Start Work',
+          workEnd: '■ End Work',
+          running: 'Work in Progress',
+          idle: 'Idle (Press Start Work)',
+          emptyLogs: 'No production logs yet.',
+          countSuffix: '',
+          minSuffix: 'm',
+          thTimestamp: 'Time',
+          thDayKey: 'Work Date',
+          thShift: 'Shift',
+          thMachine: 'Machine (Edit)',
+          thProcess: 'Process',
+          thTeam: 'Team',
+          thReceipt: 'Receipt',
+          thPartName: 'Part Name',
+          thPartNo: 'Part No',
+          thLot: 'LOT',
+          thBox: 'Shot No',
+          thWeighed: 'In Qty',
+          thGood: 'Good (Edit)',
+          thDefect: 'Defect (Edit)',
+          thDiff: 'Diff',
+          thRawQR: 'Raw QR'
+        },
+        ru: {
+          title: 'QR Журнал производства',
+          subtitle: 'Начало смены → Ввод № S/N / Кол-во → Конец смены',
+          settingsBtn: '⚙️ Настройки',
+          downtimeBtn: '⏱ Простой',
+          liveClockLabel: 'Текущее время',
+          elapsedPrefix: '⏱ Прошло: ',
+          hourUnit: 'ч',
+          minUnit: 'м',
+          autoEndRule: 'Авто-конец: День 19:55 / Ночь 07:55',
+          startedAt: 'Начало: ',
+          qrPlaceholder: 'Введите № S/N и Enter (или Скан QR)',
+          shift: 'День / Ночь',
+          shiftDay: 'День',
+          shiftNight: 'Ночь',
+          team: 'Бригада',
+          machine: 'Станок',
+          process: 'Операция',
+          goodQty: 'Годные',
+          defectQty: 'Брак',
+          submit: 'Сохранить',
+          logTitle: 'Записи',
+          csvBtn: 'Скачать CSV',
+          clearBtn: 'Очистить',
+          workStart: '▶ Начать',
+          workEnd: '■ Завершить',
+          running: 'В работе',
+          idle: 'Ожидание (Нажмите Начать)',
+          emptyLogs: 'Записей пока нет.',
+          countSuffix: '',
+          minSuffix: 'м',
+          thTimestamp: 'Время',
+          thDayKey: 'Дата смены',
+          thShift: 'Смена',
+          thMachine: 'Станок (ред.)',
+          thProcess: 'Операция',
+          thTeam: 'Бригада',
+          thReceipt: 'Приход',
+          thPartName: 'Название',
+          thPartNo: 'Код детали',
+          thLot: 'LOT',
+          thBox: '№ Дроб',
+          thWeighed: 'Приход',
+          thGood: 'Годные (ред.)',
+          thDefect: 'Брак (ред.)',
+          thDiff: 'Разн.',
+          thRawQR: 'Исх. QR'
+        }
+      };
+      function formatTeamLabel(team, lang) {
+        const letter = String(team || '').replace('조', '').trim();
+        if (lang === 'en') return 'Team ' + letter;
+        if (lang === 'ru') return 'Бригада ' + letter;
+        return team;
+      }
+
+      function formatPresetLabel(preset, lang) {
+        if (!preset) return '';
+        if (lang === 'ko') return preset.label;
+        const mCount = preset.machines.length;
+        const nameEn = preset.label
+          .replace(/호기/g, '')
+          .replace(/면삭/g, 'Facing ')
+          .replace(/밀링/g, 'Milling ')
+          .replace(/자동/g, 'Auto ')
+          .replace(/핀홀/g, 'Pin-hole ')
+          .replace(/\s*\(\d+대\s*1인\)/g, '');
+        if (lang === 'en') return nameEn.trim() + ' (' + mCount + 'M/1P)';
+        const nameRu = preset.label
+          .replace(/호기/g, '')
+          .replace(/면삭/g, 'Торц. ')
+          .replace(/밀링/g, 'Фрез. ')
+          .replace(/자동/g, 'Авто ')
+          .replace(/핀홀/g, 'Отв. ')
+          .replace(/\s*\(\d+대\s*1인\)/g, '');
+        return nameRu.trim() + ' (' + mCount + ' ст./1 чел.)';
+      }
+
+      function getTodayKey() {
+        const d = new Date();
+        return d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate());
+      }
+
+      function pad(n) {
+        return String(n).padStart(2, '0');
+      }
+
+      function getNowFormatted() {
+        const d = new Date();
+        return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) +
+          ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+      }
+
+      function detectShiftByTime() {
+        const h = new Date().getHours();
+        return (h >= 8 && h < 20) ? 'day' : 'night';
+      }
+
+      function escapeHtml(str) {
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      let toastTimer = null;
+      function showToast(msg, type) {
+        const el = document.getElementById('toast');
+        if (!el) return;
+        el.textContent = msg;
+        el.className = 'fixed bottom-6 left-1/2 -translate-x-1/2 px-5 py-2.5 rounded-full text-sm font-bold shadow-lg transition-opacity duration-200 z-50 text-white ' +
+          (type === 'error' ? 'bg-rose-600 opacity-100' : 'bg-slate-900 opacity-100');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.classList.remove('opacity-100');
+          el.classList.add('opacity-0');
+        }, 2300);
+      }
+
+      function loadLogs() {
+        try {
+          const arr = JSON.parse(localStorage.getItem(STORAGE_LOGS) || '[]');
+          return Array.isArray(arr) ? arr : [];
+        } catch (e) {
+          return [];
+        }
+      }
+
+      function saveLogs(logs) {
+        try {
+          localStorage.setItem(STORAGE_LOGS, JSON.stringify(logs));
+        } catch (e) {}
+      }
+
+      function loadClosings() {
+        try {
+          const arr = JSON.parse(localStorage.getItem(STORAGE_CLOSINGS) || '[]');
+          return Array.isArray(arr) ? arr : [];
+        } catch (e) {
+          return [];
+        }
+      }
+
+      function saveClosings(list) {
+        try {
+          localStorage.setItem(STORAGE_CLOSINGS, JSON.stringify(list));
+        } catch (e) {}
+      }
+
+      function loadSession() {
+        try {
+          return JSON.parse(localStorage.getItem(STORAGE_SESSION) || 'null');
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function saveSession(session) {
+        try {
+          if (session) localStorage.setItem(STORAGE_SESSION, JSON.stringify(session));
+          else localStorage.removeItem(STORAGE_SESSION);
+        } catch (e) {}
+      }
+
+      function emptyDt() {
+        return { dtR1: 0, dtR2: 0, dtR3: 0, dtR4: 0, dtR5: 0 };
+      }
+
+      function normalizeDt(obj) {
+        if (obj && typeof obj === 'object') {
+          return {
+            dtR1: Math.max(0, Number(obj.dtR1) || 0),
+            dtR2: Math.max(0, Number(obj.dtR2) || 0),
+            dtR3: Math.max(0, Number(obj.dtR3) || 0),
+            dtR4: Math.max(0, Number(obj.dtR4) || 0),
+            dtR5: Math.max(0, Number(obj.dtR5) || 0)
+          };
+        }
+        return emptyDt();
+      }
+
+      function loadAllDowntimeMap() {
+        try {
+          const obj = JSON.parse(localStorage.getItem(STORAGE_DOWNTIME) || 'null');
+          if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
+            return obj;
+          }
+        } catch (e) {}
+        return {};
+      }
+
+      function saveAllDowntimeMap(map) {
+        try {
+          localStorage.setItem(STORAGE_DOWNTIME, JSON.stringify(map));
+        } catch (e) {}
+        renderDowntimeBadge();
+      }
+
+      function loadPendingDowntime(machineName) {
+        const map = loadAllDowntimeMap();
+        const key = machineName || currentMachine;
+        return normalizeDt(map[key]);
+      }
+
+      function savePendingDowntime(machineName, dt) {
+        const map = loadAllDowntimeMap();
+        map[machineName || currentMachine] = normalizeDt(dt);
+        saveAllDowntimeMap(map);
+      }
+
+      function clearGroupDowntime() {
+        const map = loadAllDowntimeMap();
+        const preset = PAD_PRESETS[currentPresetKey];
+        if (preset && Array.isArray(preset.machines)) {
+          preset.machines.forEach(m => { delete map[m]; });
+        }
+        saveAllDowntimeMap(map);
+      }
+
+      function getPendingDowntimeTotal(dt) {
+        const d = normalizeDt(dt);
+        return d.dtR1 + d.dtR2 + d.dtR3 + d.dtR4 + d.dtR5;
+      }
+
+      function renderDowntimeBadge() {
+        const preset = PAD_PRESETS[currentPresetKey];
+        const map = loadAllDowntimeMap();
+        const total = (preset && preset.machines)
+          ? preset.machines.reduce((sum, m) => sum + getPendingDowntimeTotal(map[m]), 0)
+          : 0;
+        const badge = document.getElementById('downtimeBadge');
+        if (!badge) return;
+        const t = I18N[currentLang] || I18N.ko;
+        if (total > 0) {
+          badge.textContent = total + t.minSuffix;
+          badge.classList.remove('hidden');
+        } else {
+          badge.classList.add('hidden');
+        }
+      }
+
+      function formatMachineLabel(m, lang) {
+        if (lang === 'en') {
+          return String(m)
+            .replace('호기', '')
+            .replace('WB면삭', 'WB Face ')
+            .replace('면삭', 'Face ')
+            .replace('마킹', 'Marking ')
+            .replace('연마', 'Grind ')
+            .replace('포장작업대', 'Packing');
+        }
+        if (lang === 'ru') {
+          return String(m)
+            .replace('호기', '')
+            .replace('WB면삭', 'WB Торц. ')
+            .replace('면삭', 'Торц. ')
+            .replace('마킹', 'Маркир. ')
+            .replace('연마', 'Шлиф. ')
+            .replace('포장작업대', 'Упаковка');
+        }
+        return m;
+      }
+
+      function formatProcessLabel(proc, lang) {
+        if (lang === 'en') {
+          if (proc === '핀홀') return 'Pin-hole';
+          if (proc === '면삭') return 'Facing';
+          if (proc === '가공') return 'Machining';
+          if (proc === '마킹') return 'Marking';
+          if (proc === 'KEY.DR.SPOTFACE') return 'KEY.DR.SPOTFACE';
+          if (proc === '내경연마') return 'ID Grinding';
+          if (proc === '단면면삭') return 'End Facing';
+          if (proc === '포장') return 'Packing';
+        }
+        if (lang === 'ru') {
+          if (proc === '핀홀') return 'Отверстие';
+          if (proc === '면삭') return 'Торцовка';
+          if (proc === '가공') return 'Обработка';
+          if (proc === '마킹') return 'Маркировка';
+          if (proc === 'KEY.DR.SPOTFACE') return 'KEY.DR.SPOTFACE';
+          if (proc === '내경연마') return 'Внутр. шлиф.';
+          if (proc === '단면면삭') return 'Торцовка';
+          if (proc === '포장') return 'Упаковка';
+        }
+        return proc;
+      }
+
+      // 초기 상태
+      const urlPad = new URLSearchParams(window.location.search).get('pad');
+      const savedPreset = localStorage.getItem(STORAGE_PRESET);
+      let currentPresetKey = (urlPad && PAD_PRESETS[urlPad]) ? urlPad
+        : ((savedPreset && PAD_PRESETS[savedPreset]) ? savedPreset : 'mct_23_24');
+      let currentPresetTab = currentPresetKey.startsWith('wb_') ? 'wing_bush' : 'skirt_lvd';
+      let currentLang = 'ko';
+      let currentShift = detectShiftByTime();
+      let currentTeam = 'A조';
+      let currentMachine = PAD_PRESETS[currentPresetKey].machines[0];
+      let currentProcess = PAD_PRESETS[currentPresetKey].processes[0];
+      let currentDtMachine = currentMachine;
+      let parsedQR = null;
+
+      function sendToGoogleSheet(payload) {
+        if (!GOOGLE_SHEET_URL) return;
+        try {
+          fetch(GOOGLE_SHEET_URL, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(payload)
+          }).catch(() => {});
+        } catch (e) {}
+      }
+
+      function updateSubmitBtnLabel() {
+        const t = I18N[currentLang];
+        const btn = document.getElementById('submitBtn');
+        if (btn) {
+          btn.textContent = '[' + formatMachineLabel(currentMachine, currentLang) + '] ' + t.submit;
+        }
+      }
+
+      function renderMachineButtons() {
+        const preset = PAD_PRESETS[currentPresetKey];
+        const mWrap = document.getElementById('machineButtons');
+        mWrap.innerHTML = preset.machines.map(m =>
+          '<button type="button" data-machine="' + escapeHtml(m) + '" class="pill-btn h-11 px-3.5 rounded-xl border border-slate-300 text-sm font-extrabold bg-slate-50 transition ' + (m === currentMachine ? 'active' : '') + '">' +
+          escapeHtml(formatMachineLabel(m, currentLang)) + '</button>'
+        ).join('');
+        mWrap.querySelectorAll('[data-machine]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            currentMachine = btn.dataset.machine;
+            renderMachineButtons();
+            updateSubmitBtnLabel();
+          });
+        });
+
+        const pWrap = document.getElementById('processButtons');
+        pWrap.innerHTML = preset.processes.map(p =>
+          '<button type="button" data-process="' + escapeHtml(p) + '" class="pill-btn h-11 px-4 rounded-xl border border-slate-300 text-sm font-extrabold bg-slate-50 transition ' + (p === currentProcess ? 'active' : '') + '">' +
+          escapeHtml(formatProcessLabel(p, currentLang)) + '</button>'
+        ).join('');
+        pWrap.querySelectorAll('[data-process]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            currentProcess = btn.dataset.process;
+            renderMachineButtons();
+          });
+        });
+      }
+
+      const FORGING_ALLOWED_PADS = new Set([
+        'ms_1_4', 'ms_5_6',
+        'pinhole_1_2', 'pinhole_3_4', 'pinhole_5_6',
+        'pinhole_7_8', 'pinhole_9_10', 'pinhole_11_12'
+      ]);
+
+      function syncSelectors() {
+        const preset = PAD_PRESETS[currentPresetKey];
+        const t = I18N[currentLang];
+        const isWb = currentPresetKey.startsWith('wb_');
+        document.getElementById('currentPadBadge').textContent = formatPresetLabel(preset, currentLang);
+
+        // 호성단조 바는 핀홀전용기 1~12호기 및 면삭기 1~6호기에서만 표시
+        const fgBar = document.getElementById('forgingBar');
+        if (fgBar) {
+          fgBar.classList.toggle('hidden', !FORGING_ALLOWED_PADS.has(currentPresetKey));
+        }
+
+        // 윙부싱 바는 wb_* 패드에서만 표시
+        const wbBar = document.getElementById('wbLotBar');
+        if (wbBar) {
+          wbBar.classList.toggle('hidden', !isWb);
+          const wbLabel = document.getElementById('wbLotBarLabel');
+          if (wbLabel) {
+            wbLabel.textContent = currentPresetKey === 'wb_marking'
+              ? '🔩 WING BUSH 마킹 (소재LOT 터치 → 당일 사내LOT 자동생성)'
+              : '🔩 WING BUSH 진행중 LOT 선택';
+          }
+        }
+
+        // 윙부싱 모드일 때 QR 입력 안내 및 라벨 자동 전환 (계근수량 숨김)
+        const qrInputEl = document.getElementById('qrInput');
+        if (qrInputEl) {
+          qrInputEl.placeholder = isWb
+            ? 'QR 스캔 (입고일|품명|품번|소재LOT|사내LOT|)'
+            : t.qrPlaceholder;
+        }
+        const pLblLot = document.getElementById('pLblLot');
+        const pLblBox = document.getElementById('pLblBox');
+        const pWeighedWrap = document.getElementById('pWeighedWrap');
+        if (pLblLot) pLblLot.textContent = isWb ? '소재LOT' : 'LOT';
+        if (pLblBox) pLblBox.textContent = isWb ? '사내LOT' : '쇼트번호';
+        if (pWeighedWrap) pWeighedWrap.classList.toggle('hidden', isWb);
+
+        const thLot = document.getElementById('thLot');
+        const thBox = document.getElementById('thBox');
+        if (thLot) thLot.textContent = isWb ? '소재LOT' : t.thLot;
+        if (thBox) thBox.textContent = isWb ? '사내LOT' : t.thBox;
+
+        const shiftBadge = document.getElementById('shiftAutoBadge');
+        if (currentShift === 'day') {
+          shiftBadge.textContent = t.shiftDay;
+          shiftBadge.className = 'h-11 px-4 rounded-xl border text-sm font-black flex items-center justify-center active-shift-day';
+        } else {
+          shiftBadge.textContent = t.shiftNight;
+          shiftBadge.className = 'h-11 px-4 rounded-xl border text-sm font-black flex items-center justify-center active-shift-night';
+        }
+
+        document.querySelectorAll('[data-team]').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.team === currentTeam);
+          btn.textContent = formatTeamLabel(btn.dataset.team, currentLang);
+        });
+
+        renderMachineButtons();
+        updateSubmitBtnLabel();
+      }
+
+      function applyLanguage(lang) {
+        currentLang = I18N[lang] ? lang : 'ko';
+        const t = I18N[currentLang];
+        document.querySelectorAll('.lang-btn').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.lang === currentLang);
+        });
+        document.getElementById('titleText').textContent = t.title;
+        document.getElementById('subtitleText').textContent = t.subtitle;
+        document.getElementById('openSettingsBtn').textContent = t.settingsBtn;
+        document.getElementById('lblDowntimeBtn').textContent = t.downtimeBtn;
+        const clockLbl = document.getElementById('lblLiveClock');
+        if (clockLbl) clockLbl.textContent = t.liveClockLabel;
+        document.getElementById('qrInput').placeholder = t.qrPlaceholder;
+        document.getElementById('sampleQrBtn').textContent = t.sampleQrBtn;
+        document.getElementById('deleteSelectedBtn').textContent = t.deleteSelectedBtn;
+        document.getElementById('lblShift').textContent = t.shift;
+        document.getElementById('lblTeam').textContent = t.team;
+        document.getElementById('lblMachine').textContent = t.machine;
+        document.getElementById('lblProcess').textContent = t.process;
+        document.getElementById('lblGoodQty').textContent = t.goodQty;
+        document.getElementById('lblDefectQty').textContent = t.defectQty;
+        document.getElementById('lblLogTitle').textContent = t.logTitle;
+        document.getElementById('csvBtn').textContent = t.csvBtn;
+        document.getElementById('clearLogsBtn').textContent = t.clearBtn;
+        document.getElementById('workStartBtn').textContent = t.workStart;
+        document.getElementById('workEndBtn').textContent = t.workEnd;
+
+        ['thTimestamp', 'thDayKey', 'thShift', 'thMachine', 'thProcess', 'thTeam', 'thReceipt', 'thPartName', 'thPartNo', 'thLot', 'thBox', 'thWeighed', 'thGood', 'thDefect', 'thDiff', 'thRawQR'].forEach(id => {
+          const el = document.getElementById(id);
+          if (el && t[id]) el.textContent = t[id];
+        });
+
+        renderDowntimeBadge();
+        syncSelectors();
+        renderWorkStatus();
+        updateLiveClock();
+        renderLogs();
+      }
+
+      function renderWorkStatus() {
+        const t = I18N[currentLang];
+        const session = loadSession();
+        const dot = document.getElementById('workStatusDot');
+        const txt = document.getElementById('workStatusText');
+        const detail = document.getElementById('workTimeDetail');
+        if (session && session.startAt) {
+          dot.className = 'w-3.5 h-3.5 rounded-full bg-emerald-400 animate-pulse';
+          txt.textContent = t.running + ' (' + formatTeamLabel(session.team, currentLang) + ' / ' + (session.shiftKey === 'night' ? t.shiftNight : t.shiftDay) + ')';
+          detail.textContent = t.startedAt + session.startLabel + ' | ' + t.autoEndRule;
+        } else {
+          dot.className = 'w-3.5 h-3.5 rounded-full bg-slate-400';
+          txt.textContent = t.idle;
+          detail.textContent = t.autoEndRule;
+        }
+      }
+
+      function parseQR(raw) {
+        const parts = String(raw || '').trim().split('|').map(s => s.trim());
+        if (parts.length < 3 || !parts[2]) return null;
+        const weighedRaw = parts[5] !== undefined ? parts[5].replace(/\D/g, '') : '';
+        return {
+          receiptDate: parts[0] || '',
+          partName: parts[1] || '',
+          partNo: parts[2] || '',
+          lot: parts[3] || '',
+          boxNo: parts[4] || '',
+          weighedQty: weighedRaw ? Number(weighedRaw) : 0,
+          rawQR: raw.trim()
+        };
+      }
+
+      function updateLiveDiffBanner() {
+        const banner = document.getElementById('diffAlertBanner');
+        const txt = document.getElementById('diffAlertText');
+        const val = document.getElementById('diffAlertValue');
+        if (!banner || !parsedQR || !parsedQR.weighedQty) {
+          if (banner) banner.classList.add('hidden');
+          return;
+        }
+        const goodQty = Number(document.getElementById('goodQtyInput').value) || 0;
+        const defectQty = Number(document.getElementById('defectQtyInput').value) || 0;
+        const actualTotal = goodQty + defectQty;
+        const diff = actualTotal - parsedQR.weighedQty;
+        const sign = diff > 0 ? '+' : '';
+        banner.classList.remove('hidden');
+        txt.textContent = `계근 ${parsedQR.weighedQty}개 vs 실가공 ${actualTotal}개 (양품 ${goodQty} + 불량 ${defectQty})`;
+        val.textContent = `차이: ${sign}${diff}개`;
+        if (diff === 0) {
+          banner.className = 'px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm font-extrabold flex items-center justify-between bg-emerald-50 border-emerald-300 text-emerald-800';
+        } else if (Math.abs(diff) >= 10) {
+          banner.className = 'px-3.5 py-2.5 rounded-xl border-2 text-xs sm:text-sm font-extrabold flex items-center justify-between bg-rose-50 border-rose-400 text-rose-800';
+        } else {
+          banner.className = 'px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm font-extrabold flex items-center justify-between bg-amber-50 border-amber-300 text-amber-900';
+        }
+      }
+
+      function renderParsedQR() {
+        const box = document.getElementById('parsedBox');
+        if (!parsedQR) {
+          box.classList.add('hidden');
+          updateLiveDiffBanner();
+          return;
+        }
+        box.classList.remove('hidden');
+        document.getElementById('pReceipt').textContent = parsedQR.receiptDate || '-';
+        document.getElementById('pPartName').textContent = parsedQR.partName || '-';
+        document.getElementById('pPartNo').textContent = parsedQR.partNo || '-';
+        document.getElementById('pLot').textContent = parsedQR.lot || '-';
+        document.getElementById('pBox').textContent = parsedQR.boxNo || '-';
+        document.getElementById('pWeighed').textContent = parsedQR.weighedQty > 0 ? `${parsedQR.weighedQty} EA` : '-';
+        updateLiveDiffBanner();
+      }
+
+      function renderLogs() {
+        const t = I18N[currentLang];
+        const logs = loadLogs();
+        document.getElementById('logCountBadge').textContent = logs.length + t.countSuffix;
+        const tbody = document.getElementById('logTableBody');
+        const selectAllEl = document.getElementById('selectAllLogs');
+        if (selectAllEl) selectAllEl.checked = false;
+
+        if (logs.length === 0) {
+          tbody.innerHTML = '<tr class="empty-row"><td colspan="17">' + escapeHtml(t.emptyLogs) + '</td></tr>';
+          return;
+        }
+
+        const preset = PAD_PRESETS[currentPresetKey];
+        tbody.innerHTML = logs.slice().reverse().map(r => {
+          const shiftLabel = r.shiftKey === 'night' ? t.shiftNight : t.shiftDay;
+          const options = preset.machines.includes(r.machine) ? preset.machines : [r.machine].concat(preset.machines);
+          const machineSelectHtml = '<select class="row-machine-select" data-id="' + escapeHtml(r.id) + '" style="font-weight:800; border:1px solid #cbd5e1; border-radius:6px; padding:3px 6px; background:#f8fafc; color:#0f172a; font-size:0.8rem;">' +
+            options.map(m => '<option value="' + escapeHtml(m) + '"' + (m === r.machine ? ' selected' : '') + '>' + escapeHtml(formatMachineLabel(m, currentLang)) + '</option>').join('') +
+            '</select>';
+          const goodInputHtml = '<input type="number" min="0" inputmode="numeric" class="row-qty-input" data-field="goodQty" data-id="' + escapeHtml(r.id) + '" value="' + (Number(r.goodQty) || 0) + '" style="width:72px; text-align:right; font-weight:800; color:#047857; border:1px solid #a7f3d0; border-radius:6px; padding:3px 6px; background:#ecfdf5; font-size:0.8rem;" />';
+          const defectInputHtml = '<input type="number" min="0" inputmode="numeric" class="row-qty-input" data-field="defectQty" data-id="' + escapeHtml(r.id) + '" value="' + (Number(r.defectQty) || 0) + '" style="width:72px; text-align:right; font-weight:800; color:#be123c; border:1px solid #fecdd3; border-radius:6px; padding:3px 6px; background:#fff1f2; font-size:0.8rem;" />';
+          const wQty = Number(r.weighedQty) || 0;
+          const diff = wQty > 0 ? ((Number(r.goodQty) || 0) + (Number(r.defectQty) || 0)) - wQty : null;
+          const diffStr = diff === null ? '-' : (diff > 0 ? `+${diff}` : `${diff}`);
+          const diffClass = diff === null ? 'text-slate-400' : (diff === 0 ? 'text-emerald-700 font-bold' : (Math.abs(diff) >= 10 ? 'text-rose-700 font-black' : 'text-amber-700 font-bold'));
+          return '<tr>' +
+            '<td class="text-center"><input type="checkbox" class="row-select-cb w-4 h-4 accent-blue-600 cursor-pointer" data-id="' + escapeHtml(r.id) + '" /></td>' +
+            '<td>' + escapeHtml(r.timestamp) + '</td>' +
+            '<td>' + escapeHtml(r.dayKey) + '</td>' +
+            '<td>' + escapeHtml(shiftLabel) + '</td>' +
+            '<td>' + machineSelectHtml + '</td>' +
+            '<td>' + escapeHtml(formatProcessLabel(r.process || '핀홀', currentLang)) + '</td>' +
+            '<td>' + escapeHtml(formatTeamLabel(r.team, currentLang)) + '</td>' +
+            '<td>' + escapeHtml(r.receiptDate) + '</td>' +
+            '<td>' + escapeHtml(r.partName) + '</td>' +
+            '<td class="font-bold text-blue-700">' + escapeHtml(r.partNo) + '</td>' +
+            '<td>' + escapeHtml(r.lot) + '</td>' +
+            '<td class="font-bold text-indigo-700">' + escapeHtml(r.boxNo) + '</td>' +
+            '<td class="num font-bold text-slate-700">' + (wQty > 0 ? wQty : '-') + '</td>' +
+            '<td class="num">' + goodInputHtml + '</td>' +
+            '<td class="num">' + defectInputHtml + '</td>' +
+            '<td class="num ' + diffClass + '">' + diffStr + '</td>' +
+            '<td class="text-slate-400">' + escapeHtml(r.rawQR) + '</td>' +
+            '</tr>';
+        }).join('');
+
+        tbody.querySelectorAll('.row-machine-select').forEach(sel => {
+          sel.addEventListener('change', () => {
+            const targetId = sel.dataset.id;
+            const newMachine = sel.value;
+            const allLogs = loadLogs();
+            const idx = allLogs.findIndex(item => item.id === targetId);
+            if (idx !== -1) {
+              allLogs[idx].machine = newMachine;
+              saveLogs(allLogs);
+              showToast(formatMachineLabel(newMachine, currentLang) + ' 으로 변경되었습니다.');
+            }
+          });
+        });
+
+        tbody.querySelectorAll('.row-qty-input').forEach(inp => {
+          inp.addEventListener('change', () => {
+            const targetId = inp.dataset.id;
+            const field = inp.dataset.field;
+            const val = Math.max(0, Number(inp.value) || 0);
+            inp.value = val;
+            const allLogs = loadLogs();
+            const idx = allLogs.findIndex(item => item.id === targetId);
+            if (idx !== -1) {
+              allLogs[idx][field] = val;
+              saveLogs(allLogs);
+              showToast((field === 'goodQty' ? '양품' : '불량') + ' 수량이 ' + val.toLocaleString() + '개로 수정되었습니다.');
+            }
+          });
+        });
+      }
+
+      function saveClosingRecord(elapsedMin, isAuto) {
+        const preset = PAD_PRESETS[currentPresetKey];
+        const toHours = (m) => Number((m / 60).toFixed(2));
+        const unitsEl = document.getElementById('closingActiveUnits');
+        const activeUnits = (preset && preset.maxUnits > 1 && unitsEl)
+          ? Math.max(1, Math.min(preset.maxUnits, Number(unitsEl.value) || preset.maxUnits))
+          : 1;
+
+        const todayLogs = loadLogs().filter(r => r.dayKey === getTodayKey() && r.shiftKey === currentShift);
+        const list = loadClosings();
+        const closedAt = getNowFormatted();
+        const dayKey = getTodayKey();
+        const shiftLabel = currentShift === 'night' ? '야간' : '주간';
+
+        // 요일/주야/설비구분(자동 vs 수동) 표준 가동시간(시간) 계산
+        const getStandardHours = (machineName, shiftKey) => {
+          const isAutoMachine = /^(자동[12]호기|WB_연마통합|연마[1-5]호기)$/.test(String(machineName || '').trim());
+          const dow = new Date().getDay(); // 0=일, 3=수, 6=토
+          if (dow === 6) return 7.34; // 토요일 맞교대: 주/야 모두 7.34h
+          if (dow === 3 && shiftKey === 'day') return isAutoMachine ? 7.66 : 7.34; // 수요일 주간
+          return isAutoMachine ? 10.17 : 9.83; // 평일 및 수요일 야간
+        };
+
+        // 그룹 내 각 설비별로 저장된 개별 비가동 시간을 따로 분리하여 전송
+        const closingRows = [];
+        preset.machines.forEach(machineName => {
+          const stdHr = getStandardHours(machineName, currentShift);
+          const effectiveElapsedHr = Number((stdHr * activeUnits).toFixed(2));
+          const effectiveElapsedMin = Math.round(effectiveElapsedHr * 60);
+
+          const dt = loadPendingDowntime(machineName);
+          const dtR1 = dt.dtR1;
+          const dtR2 = dt.dtR2;
+          const dtR3 = dt.dtR3;
+          const dtR4 = dt.dtR4;
+          const dtR5 = dt.dtR5;
+          const dtTotalMin = dtR1 + dtR2 + dtR3 + dtR4 + dtR5;
+          const netRunMin = Math.max(0, effectiveElapsedMin - dtTotalMin);
+
+          const mLogs = todayLogs.filter(r => r.machine === machineName);
+          let status = '정상(비가동입력대기)';
+          if (isAuto) status = '자동종료(확인필요)';
+          else if (mLogs.length === 0) status = '확인필요(실적없음)';
+          else if (elapsedMin < 60) status = '확인필요(너무짧음)';
+
+          const row = {
+            closedAt,
+            dayKey,
+            shiftKey: currentShift,
+            shift: shiftLabel,
+            group: preset.label,
+            machine: machineName,
+            team: currentTeam,
+            activeUnits,
+            elapsedMin: effectiveElapsedMin,
+            elapsedHr: effectiveElapsedHr,
+            dtR1, dtR2, dtR3, dtR4, dtR5,
+            dtTotalMin,
+            dtTotalHr: toHours(dtTotalMin),
+            netRunMin,
+            netRunHr: toHours(netRunMin),
+            status
+          };
+          list.push(row);
+          closingRows.push(row);
+        });
+
+        saveClosings(list);
+        sendToGoogleSheet({ type: 'closing', rows: closingRows });
+        clearGroupDowntime();
+        saveSession(null);
+        renderWorkStatus();
+      }
+
+      function checkAutoEnd() {
+        const session = loadSession();
+        if (!session || !session.startAt) return;
+        const now = new Date();
+        const dow = now.getDay(); // 6=토요일
+        const hm = now.getHours() * 60 + now.getMinutes();
+        const isDayAuto = (session.shiftKey === 'day' && hm === (dow === 6 ? 17 * 60 : 19 * 60 + 55));
+        const isNightAuto = (session.shiftKey === 'night' && hm === (dow === 6 ? 1 * 60 : 7 * 60 + 55));
+        if (isDayAuto || isNightAuto) {
+          const elapsedMin = Math.max(1, Math.round((Date.now() - session.startAt) / 60000));
+          saveClosingRecord(elapsedMin, true);
+          showToast('교대 정각 기준 자동 종료되었습니다.');
+        }
+      }
+
+      function syncAutoShift() {
+        const autoShift = detectShiftByTime();
+        if (currentShift !== autoShift) {
+          currentShift = autoShift;
+          syncSelectors();
+        }
+      }
+
+      // 언어 선택
+      document.querySelectorAll('.lang-btn').forEach(btn => {
+        btn.addEventListener('click', () => applyLanguage(btn.dataset.lang));
+      });
+
+      // 조 선택
+      document.querySelectorAll('[data-team]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          currentTeam = btn.dataset.team;
+          syncSelectors();
+        });
+      });
+
+      // QR 스캔 또는 쇼트번호(S/N) 입력 처리
+      document.getElementById('qrInput').addEventListener('input', (e) => {
+        const val = e.target.value.trim();
+        if (val.includes('|')) {
+          parsedQR = parseQR(val);
+          renderParsedQR();
+        }
+      });
+      document.getElementById('qrInput').addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        const raw = e.target.value.trim();
+        if (!raw) return;
+        if (raw.includes('|')) {
+          parsedQR = parseQR(raw);
+          renderParsedQR();
+          document.getElementById('goodQtyInput').focus();
+          return;
+        }
+        // '|' 없는 쇼트번호(S/N)만 입력 시 세원금속_입고DB 자동 조회
+        if (!GOOGLE_SHEET_URL) return;
+        fetch(`${GOOGLE_SHEET_URL}?action=sewonLookup&sn=${encodeURIComponent(raw)}`)
+          .then(r => r.json())
+          .then(res => {
+            if (res && res.ok && res.found) {
+              const f = res.found;
+              const built = `${getTodayKey()}|${f.partName}|${f.partNo}|${f.lot}|${f.boxNo}|${f.weighedQty}`;
+              document.getElementById('qrInput').value = built;
+              parsedQR = parseQR(built);
+              renderParsedQR();
+              document.getElementById('goodQtyInput').value = f.weighedQty || 0;
+              updateLiveDiffBanner();
+              showToast(`S/N [${raw}] 자동 조회 완료!`);
+              document.getElementById('goodQtyInput').focus();
+            } else {
+              showToast(`S/N [${raw}] 데이터를 세원금속_입고DB에서 찾지 못했습니다.`, 'error');
+            }
+          })
+          .catch(() => showToast('세원금속_입고DB 조회 오류', 'error'));
+      });
+
+      // 호성단조 외주단조 예외 3종 진행중 LOT 버튼 로드
+      document.querySelectorAll('.fg-part-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const partNo = btn.dataset.fgPart;
+          const wrap = document.getElementById('fgLotButtons');
+          wrap.innerHTML = '<span class="text-xs font-bold text-orange-600">LOT 조회 중...</span>';
+          fetch(`${GOOGLE_SHEET_URL}?action=forgingLots`)
+            .then(r => r.json())
+            .then(res => {
+              const list = (res && res.ok && Array.isArray(res.lots))
+                ? res.lots.filter(x => x.partNo === partNo)
+                : [];
+              if (list.length === 0) {
+                wrap.innerHTML = `<span class="text-xs font-bold text-rose-600">[${partNo}] 진행중 LOT 없음 (시트 확인)</span>`;
+                return;
+              }
+              wrap.innerHTML = list.map(item =>
+                `<button type="button" data-fg-lot="${escapeHtml(item.lot)}" data-fg-qty="${item.qtyPerBox || (partNo === 'P5875E00' ? 250 : 200)}" data-fg-name="${escapeHtml(item.partName || partNo)}" class="px-3 py-1.5 rounded-lg bg-orange-600 hover:bg-orange-700 text-white text-xs font-black shadow-sm transition">LOT: ${escapeHtml(item.lot)} (${item.qtyPerBox || (partNo === 'P5875E00' ? 250 : 200)}EA)</button>`
+              ).join('');
+              wrap.querySelectorAll('[data-fg-lot]').forEach(lBtn => {
+                lBtn.addEventListener('click', () => {
+                  const lot = lBtn.dataset.fgLot;
+                  const qty = Number(lBtn.dataset.fgQty) || (partNo === 'P5875E00' ? 250 : 200);
+                  const pName = lBtn.dataset.fgName || partNo;
+                  const builtQR = `${getTodayKey()}|${pName}|${partNo}|${lot}|호성단조|${qty}`;
+                  document.getElementById('qrInput').value = builtQR;
+                  parsedQR = parseQR(builtQR);
+                  renderParsedQR();
+                  document.getElementById('goodQtyInput').value = qty;
+                  document.getElementById('defectQtyInput').value = 0;
+                  updateLiveDiffBanner();
+                  showToast(`[호성단조 ${partNo} / LOT ${lot}] ${qty}EA 세팅 (예외 시 수량 수정)`);
+                });
+              });
+            })
+            .catch(() => {
+              wrap.innerHTML = '<span class="text-xs font-bold text-rose-600">LOT 조회 실패</span>';
+            });
+        });
+      });
+
+      // 윙부싱 QR 없는 LOT 버튼 로드 (마킹: 빈 사내LOT 행 → 당일 Dxxx-N 자동생성 / 2~5공정: 확정된 사내LOT 표시)
+      const btnLoadWbLots = document.getElementById('btnLoadWbLots');
+      if (btnLoadWbLots) {
+        btnLoadWbLots.addEventListener('click', () => {
+          const wrap = document.getElementById('wbLotButtons');
+          wrap.innerHTML = '<span class="text-xs font-bold text-indigo-600">LOT 조회 중...</span>';
+          fetch(`${GOOGLE_SHEET_URL}?action=wingBushLots`)
+            .then(r => r.json())
+            .then(res => {
+              if (!res || !res.ok || !Array.isArray(res.lots)) {
+                wrap.innerHTML = '<span class="text-xs font-bold text-rose-600">시트 조회 실패 (Code.gs 재배포 확인)</span>';
+                return;
+              }
+              const isMarking = currentPresetKey === 'wb_marking';
+              const nextInternal = res.nextInternalLot || 'D001-1';
+              const list = isMarking
+                ? res.lots.filter(x => !x.internalLot)
+                : res.lots.filter(x => x.internalLot);
+
+              if (list.length === 0) {
+                wrap.innerHTML = isMarking
+                  ? '<span class="text-xs font-bold text-rose-600">마킹 대기 중인 소재LOT 없음 (시트 확인)</span>'
+                  : '<span class="text-xs font-bold text-rose-600">진행 중인 사내LOT 없음 (마킹 먼저 진행)</span>';
+                return;
+              }
+
+              wrap.innerHTML = list.map(item => {
+                const label = isMarking
+                  ? `소재: ${escapeHtml(item.heatLot)} → ${escapeHtml(nextInternal)} (${item.inQty}EA)`
+                  : `${escapeHtml(item.heatLot)} / ${escapeHtml(item.internalLot)}`;
+                const useInternal = isMarking ? nextInternal : item.internalLot;
+                return `<button type="button" data-wb-heat="${escapeHtml(item.heatLot)}" data-wb-internal="${escapeHtml(useInternal)}" data-wb-qty="${item.inQty || 0}" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black shadow-sm transition">${label}</button>`;
+              }).join('');
+
+              wrap.querySelectorAll('[data-wb-heat]').forEach(lBtn => {
+                lBtn.addEventListener('click', () => {
+                  const heatLot = lBtn.dataset.wbHeat;
+                  const internalLot = lBtn.dataset.wbInternal;
+                  const inQty = Number(lBtn.dataset.wbQty) || 0;
+                  const builtQR = `${getTodayKey()}|WING BUSH|20W4-8|${heatLot}|${internalLot}|`;
+                  document.getElementById('qrInput').value = builtQR;
+                  parsedQR = parseQR(builtQR);
+                  renderParsedQR();
+                  if (inQty > 0) document.getElementById('goodQtyInput').value = inQty;
+                  document.getElementById('defectQtyInput').value = 0;
+                  showToast(isMarking
+                    ? `[마킹] 소재 ${heatLot} → 사내LOT ${internalLot} 자동 세팅`
+                    : `[WING BUSH] ${heatLot} / ${internalLot} 선택 완료`);
+                });
+              });
+            })
+            .catch(() => {
+              wrap.innerHTML = '<span class="text-xs font-bold text-rose-600">LOT 조회 실패</span>';
+            });
+        });
+      }
+
+      document.getElementById('goodQtyInput').addEventListener('input', updateLiveDiffBanner);
+      document.getElementById('defectQtyInput').addEventListener('input', updateLiveDiffBanner);
+      document.getElementById('sampleQrBtn').addEventListener('click', () => {
+        const isWb = currentPresetKey.startsWith('wb_');
+        const sample = isWb
+          ? '20261220|WING BUSH|20W4-8|3A|D355-1|'
+          : '20261210|Navistar 13L|09543632A|FZBW4|661|214';
+        document.getElementById('qrInput').value = sample;
+        parsedQR = parseQR(sample);
+        document.getElementById('goodQtyInput').value = isWb ? 432 : 219;
+        document.getElementById('defectQtyInput').value = 0;
+        renderParsedQR();
+      });
+
+      document.getElementById('submitBtn').addEventListener('click', () => {
+        const raw = document.getElementById('qrInput').value.trim();
+        const p = parseQR(raw);
+        if (!p) {
+          showToast('QR 형식을 확인해주세요.', 'error');
+          return;
+        }
+        const goodQty = Number(document.getElementById('goodQtyInput').value) || 0;
+        const defectQty = Number(document.getElementById('defectQtyInput').value) || 0;
+        const weighedQty = Number(p.weighedQty) || 0;
+        const diffQty = weighedQty > 0 ? (goodQty + defectQty) - weighedQty : '';
+        const logs = loadLogs();
+        const newRow = {
+          id: Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+          timestamp: getNowFormatted(),
+          dayKey: getTodayKey(),
+          shiftKey: currentShift,
+          shift: currentShift === 'night' ? '야간' : '주간',
+          machine: currentMachine,
+          process: currentProcess,
+          team: currentTeam,
+          receiptDate: p.receiptDate,
+          partName: p.partName,
+          partNo: p.partNo,
+          lot: p.lot,
+          boxNo: p.boxNo,
+          weighedQty,
+          goodQty,
+          defectQty,
+          diffQty,
+          rawQR: p.rawQR
+        };
+        logs.push(newRow);
+        saveLogs(logs);
+        sendToGoogleSheet({ type: 'log', row: newRow });
+        renderLogs();
+        document.getElementById('qrInput').value = '';
+        document.getElementById('goodQtyInput').value = 0;
+        document.getElementById('defectQtyInput').value = 0;
+        parsedQR = null;
+        renderParsedQR();
+        showToast('[' + formatMachineLabel(currentMachine, currentLang) + '] 기록이 저장되었습니다.');
+        document.getElementById('qrInput').focus();
+      });
+
+      // 비가동 상시 기록 모달 (설비별 분리 입력)
+      function renderDowntimeMachineTabs() {
+        const tabsEl = document.getElementById('downtimeMachineTabs');
+        if (!tabsEl) return;
+        const preset = PAD_PRESETS[currentPresetKey];
+        const map = loadAllDowntimeMap();
+        tabsEl.innerHTML = preset.machines.map(m => {
+          const isActive = m === currentDtMachine;
+          const mTotal = getPendingDowntimeTotal(map[m]);
+          const badgeHtml = mTotal > 0 ? ' <span class="ml-1 px-1.5 py-0.5 rounded-full bg-amber-600 text-white text-[10px] tabular">' + mTotal + '분</span>' : '';
+          return '<button type="button" data-dt-machine="' + escapeHtml(m) + '" class="px-3 py-1.5 rounded-lg text-xs font-extrabold transition ' +
+            (isActive ? 'bg-amber-500 text-white shadow-sm' : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50') + '">' +
+            escapeHtml(m) + badgeHtml + '</button>';
+        }).join('');
+        tabsEl.querySelectorAll('[data-dt-machine]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            currentDtMachine = btn.dataset.dtMachine;
+            loadDtInputsForMachine(currentDtMachine);
+            renderDowntimeMachineTabs();
+          });
+        });
+      }
+
+      function loadDtInputsForMachine(machineName) {
+        const dt = loadPendingDowntime(machineName);
+        document.getElementById('liveDtR1').value = dt.dtR1;
+        document.getElementById('liveDtR2').value = dt.dtR2;
+        document.getElementById('liveDtR3').value = dt.dtR3;
+        document.getElementById('liveDtR4').value = dt.dtR4;
+        document.getElementById('liveDtR5').value = dt.dtR5;
+        const lbl = document.getElementById('liveDtTotalLabel');
+        if (lbl) lbl.textContent = '[' + machineName + '] 누적 비가동 합계';
+        updateLiveDtTotal();
+      }
+
+      const updateLiveDtTotal = () => {
+        const sum =
+          (Number(document.getElementById('liveDtR1').value) || 0) +
+          (Number(document.getElementById('liveDtR2').value) || 0) +
+          (Number(document.getElementById('liveDtR3').value) || 0) +
+          (Number(document.getElementById('liveDtR4').value) || 0) +
+          (Number(document.getElementById('liveDtR5').value) || 0);
+        document.getElementById('liveDtTotalText').textContent = sum + '분';
+      };
+      ['liveDtR1', 'liveDtR2', 'liveDtR3', 'liveDtR4', 'liveDtR5'].forEach(id => {
+        document.getElementById(id).addEventListener('input', updateLiveDtTotal);
+      });
+      document.getElementById('openDowntimeBtn').addEventListener('click', () => {
+        currentDtMachine = currentMachine;
+        loadDtInputsForMachine(currentDtMachine);
+        renderDowntimeMachineTabs();
+        document.getElementById('downtimeModal').classList.remove('hidden');
+        document.getElementById('downtimeModal').classList.add('flex');
+      });
+      document.getElementById('closeDowntimeBtn').addEventListener('click', () => {
+        document.getElementById('downtimeModal').classList.add('hidden');
+        document.getElementById('downtimeModal').classList.remove('flex');
+      });
+      document.getElementById('resetLiveDtBtn').addEventListener('click', () => {
+        ['liveDtR1', 'liveDtR2', 'liveDtR3', 'liveDtR4', 'liveDtR5'].forEach(id => {
+          document.getElementById(id).value = 0;
+        });
+        updateLiveDtTotal();
+      });
+      document.getElementById('saveLiveDtBtn').addEventListener('click', () => {
+        const dt = {
+          dtR1: Math.max(0, Number(document.getElementById('liveDtR1').value) || 0),
+          dtR2: Math.max(0, Number(document.getElementById('liveDtR2').value) || 0),
+          dtR3: Math.max(0, Number(document.getElementById('liveDtR3').value) || 0),
+          dtR4: Math.max(0, Number(document.getElementById('liveDtR4').value) || 0),
+          dtR5: Math.max(0, Number(document.getElementById('liveDtR5').value) || 0)
+        };
+        savePendingDowntime(currentDtMachine, dt);
+        renderDowntimeMachineTabs();
+        showToast('[' + currentDtMachine + '] 비가동 저장 완료 (총 ' + getPendingDowntimeTotal(dt) + '분)');
+      });
+
+      // 작업 시작/종료
+      document.getElementById('workStartBtn').addEventListener('click', () => {
+        saveLogs([]);
+        renderLogs();
+        saveSession({ startAt: Date.now(), startLabel: getNowFormatted(), shiftKey: currentShift, team: currentTeam });
+        renderWorkStatus();
+        showToast('이전 기록을 비우고 새 작업을 시작했습니다.');
+      });
+      document.getElementById('workEndBtn').addEventListener('click', () => {
+        const session = loadSession();
+        const elapsedMin = session && session.startAt ? Math.max(1, Math.round((Date.now() - session.startAt) / 60000)) : 0;
+        const preset = PAD_PRESETS[currentPresetKey];
+        const todayMachines = Array.from(new Set(loadLogs().filter(r => r.dayKey === getTodayKey()).map(r => r.machine)));
+        document.getElementById('closingGroupName').textContent = preset.label;
+        document.getElementById('closingMachinesText').textContent = todayMachines.length ? todayMachines.join(', ') : currentMachine;
+        document.getElementById('closingElapsedText').textContent = elapsedMin + '분';
+        const summaryEl = document.getElementById('closingDowntimeSummary');
+        if (summaryEl) {
+          summaryEl.innerHTML = preset.machines.map(m => {
+            const mTotal = getPendingDowntimeTotal(loadPendingDowntime(m));
+            return '<div class="flex justify-between font-bold text-amber-900"><span>' + escapeHtml(m) + ' 비가동</span><span class="tabular">' + mTotal + '분</span></div>';
+          }).join('');
+        }
+        const unitsWrap = document.getElementById('closingUnitsWrap');
+        const unitsInp = document.getElementById('closingActiveUnits');
+        const unitsDesc = document.getElementById('closingUnitsDesc');
+        if (unitsWrap && unitsInp) {
+          if (preset.maxUnits && preset.maxUnits > 1) {
+            unitsInp.max = preset.maxUnits;
+            unitsInp.value = preset.maxUnits;
+            if (unitsDesc) unitsDesc.textContent = `최대 ${preset.maxUnits}대 · 경과시간 × 가동대수로 자동 계산`;
+            unitsWrap.classList.remove('hidden');
+          } else {
+            unitsWrap.classList.add('hidden');
+          }
+        }
+        document.getElementById('closingModal').classList.remove('hidden');
+        document.getElementById('closingModal').classList.add('flex');
+      });
+      document.getElementById('closeModalCancelBtn').addEventListener('click', () => {
+        document.getElementById('closingModal').classList.add('hidden');
+        document.getElementById('closingModal').classList.remove('flex');
+      });
+      document.getElementById('closeModalSaveBtn').addEventListener('click', () => {
+        const session = loadSession();
+        const elapsedMin = session && session.startAt ? Math.max(1, Math.round((Date.now() - session.startAt) / 60000)) : 0;
+        saveClosingRecord(elapsedMin, false);
+        document.getElementById('closingModal').classList.add('hidden');
+        document.getElementById('closingModal').classList.remove('flex');
+        showToast('근무 마감이 저장되었습니다.');
+      });
+
+      // CSV 다운로드 (생산기록 / 근무마감 파일 분리)
+      document.getElementById('csvBtn').addEventListener('click', () => {
+        const logs = loadLogs();
+        const closings = loadClosings();
+        const todayKey = getTodayKey();
+        const cell = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+
+        const downloadCsv = (filename, lines) => {
+          const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+        };
+
+        if (logs.length === 0 && closings.length === 0) {
+          showToast('다운로드할 기록이 없습니다.', 'error');
+          return;
+        }
+
+        const downloaded = [];
+
+        if (logs.length > 0) {
+          const logLines = [];
+          logLines.push(['입력시각', '작업일', '주야', '설비', '조', '입고일', '품명', '품번', 'LOT', '박스순번', '양품', '불량', '공정', '원본QR'].map(cell).join(','));
+          logs.forEach(r => {
+            logLines.push([r.timestamp, r.dayKey, r.shift, r.machine, r.team, r.receiptDate, r.partName, r.partNo, r.lot, r.boxNo, r.goodQty, r.defectQty, r.process, r.rawQR].map(cell).join(','));
+          });
+          downloadCsv('production_log_' + todayKey + '.csv', logLines);
+          downloaded.push('생산기록');
+        }
+
+        if (closings.length > 0) {
+          const closeLines = [];
+          const toHours = (m) => Number(((Number(m) || 0) / 60).toFixed(2));
+          closeLines.push([
+            '마감시각', '작업일', '주야', '설비', '조',
+            '총경과(시간)', '공구교체/세팅(분)', '치수수정(분)', '설비점검/고장(분)', '청소/정리(분)', '기타(분)',
+            '총비가동(시간)', '실가동(시간)', '확인상태'
+          ].map(cell).join(','));
+          closings.forEach(c => {
+            const elapsedHr = c.elapsedHr != null ? c.elapsedHr : toHours(c.elapsedMin);
+            const dtTotalHr = c.dtTotalHr != null ? c.dtTotalHr : toHours(c.dtTotalMin);
+            const netRunHr = c.netRunHr != null ? c.netRunHr : toHours(c.netRunMin);
+            closeLines.push([
+              c.closedAt, c.dayKey, c.shift, c.machine, c.team,
+              elapsedHr, c.dtR1, c.dtR2, c.dtR3, c.dtR4, c.dtR5,
+              dtTotalHr, netRunHr, c.status || '정상(비가동입력대기)'
+            ].map(cell).join(','));
+          });
+          setTimeout(() => {
+            downloadCsv('closing_log_' + todayKey + '.csv', closeLines);
+          }, 300);
+          downloaded.push('근무마감');
+        }
+
+        showToast(downloaded.join(' + ') + ' CSV 파일을 다운로드했습니다.');
+      });
+
+      document.getElementById('selectAllLogs').addEventListener('change', (e) => {
+        const checked = e.target.checked;
+        document.querySelectorAll('.row-select-cb').forEach(cb => { cb.checked = checked; });
+      });
+
+      document.getElementById('deleteSelectedBtn').addEventListener('click', () => {
+        const checkedIds = Array.from(document.querySelectorAll('.row-select-cb:checked')).map(cb => cb.dataset.id);
+        if (checkedIds.length === 0) {
+          showToast('삭제할 기록을 먼저 선택해주세요.', 'error');
+          return;
+        }
+        const idSet = new Set(checkedIds);
+        const remaining = loadLogs().filter(r => !idSet.has(r.id));
+        saveLogs(remaining);
+        renderLogs();
+        showToast(checkedIds.length + '건의 기록이 삭제되었습니다.');
+      });
+
+      document.getElementById('clearLogsBtn').addEventListener('click', () => {
+        saveLogs([]);
+        renderLogs();
+        showToast('기록을 초기화했습니다.');
+      });
+
+      // 관리자 패드 설정 모달 열기/닫기 및 설비 그룹 선택
+      function renderPresetList() {
+        const listEl = document.getElementById('presetList');
+        if (!listEl) return;
+
+        // 제품군 탭 활성 스타일 업데이트
+        document.querySelectorAll('#presetGroupTabs [data-group-tab]').forEach(tabBtn => {
+          const isTabActive = tabBtn.dataset.groupTab === currentPresetTab;
+          tabBtn.className = 'py-2 rounded-lg text-xs font-extrabold transition ' +
+            (isTabActive ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:bg-white');
+        });
+
+        const filteredPresets = Object.values(PAD_PRESETS).filter(preset => {
+          const isWb = preset.key.startsWith('wb_');
+          return currentPresetTab === 'wing_bush' ? isWb : !isWb;
+        });
+
+        listEl.innerHTML = filteredPresets.map(preset => {
+          const isActive = preset.key === currentPresetKey;
+          return '<button type="button" data-preset="' + escapeHtml(preset.key) + '" class="w-full text-left px-3.5 py-2.5 rounded-xl border text-sm font-extrabold transition ' +
+            (isActive
+              ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+              : 'bg-slate-50 hover:bg-slate-100 text-slate-800 border-slate-200') + '">' +
+            escapeHtml(preset.label) + '</button>';
+        }).join('');
+        listEl.querySelectorAll('[data-preset]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const key = btn.dataset.preset;
+            if (!PAD_PRESETS[key]) return;
+            currentPresetKey = key;
+            localStorage.setItem(STORAGE_PRESET, key);
+            currentMachine = PAD_PRESETS[key].machines[0];
+            currentProcess = PAD_PRESETS[key].processes[0];
+            renderPresetList();
+            syncSelectors();
+            renderLogs();
+            document.getElementById('settingsModal').classList.add('hidden');
+            document.getElementById('settingsModal').classList.remove('flex');
+            showToast('설비 그룹이 [' + PAD_PRESETS[key].label + '] 로 변경되었습니다.');
+          });
+        });
+      }
+
+      document.querySelectorAll('#presetGroupTabs [data-group-tab]').forEach(tabBtn => {
+        tabBtn.addEventListener('click', () => {
+          currentPresetTab = tabBtn.dataset.groupTab;
+          renderPresetList();
+        });
+      });
+
+      document.getElementById('openSettingsBtn').addEventListener('click', () => {
+        currentPresetTab = currentPresetKey.startsWith('wb_') ? 'wing_bush' : 'skirt_lvd';
+        renderPresetList();
+        document.getElementById('settingsModal').classList.remove('hidden');
+        document.getElementById('settingsModal').classList.add('flex');
+      });
+
+      document.getElementById('closeSettingsBtn').addEventListener('click', () => {
+        document.getElementById('settingsModal').classList.add('hidden');
+        document.getElementById('settingsModal').classList.remove('flex');
+      });
+
+      // 초기 실행
+      function updateLiveClock() {
+        const el = document.getElementById('liveClock');
+        if (el) el.textContent = getNowFormatted();
+
+        const elapsedBadge = document.getElementById('elapsedTimeBadge');
+        if (elapsedBadge) {
+          const session = loadSession();
+          if (session && session.startAt) {
+            const t = I18N[currentLang] || I18N.ko;
+            const totalMin = Math.max(0, Math.floor((Date.now() - session.startAt) / 60000));
+            const hrs = Math.floor(totalMin / 60);
+            const mins = totalMin % 60;
+            elapsedBadge.textContent = t.elapsedPrefix + hrs + t.hourUnit + ' ' + mins + t.minUnit;
+            elapsedBadge.classList.remove('hidden');
+          } else {
+            elapsedBadge.classList.add('hidden');
+          }
+        }
+      }
+      updateLiveClock();
+      setInterval(updateLiveClock, 1000);
+
+      applyLanguage('ko');
+      renderDowntimeBadge();
+      // 페이지 로드 시 QR 입력칸 자동 커서 활성화
+      const focusQrInput = () => {
+        const qrEl = document.getElementById('qrInput');
+        if (!qrEl) return;
+        const active = document.activeElement;
+        const modalOpen = ['settingsModal', 'downtimeModal', 'closingModal'].some(id => {
+          const m = document.getElementById(id);
+          return m && !m.classList.contains('hidden');
+        });
+        if (modalOpen) return;
+        if (!active || active === document.body || active.tagName === 'BUTTON') {
+          qrEl.focus();
+        }
+      };
+      setTimeout(focusQrInput, 150);
+      // 빈 화면이나 버튼 클릭 후에도 자동으로 QR 입력칸에 커서 복귀
+      document.addEventListener('click', (e) => {
+        const tag = e.target && e.target.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+        setTimeout(focusQrInput, 50);
+      });
+      setInterval(() => {
+        checkAutoEnd();
+        syncAutoShift();
+      }, 30000);
+    })();
+  </script>
+</body>
+</html>

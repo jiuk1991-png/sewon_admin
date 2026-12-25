@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>일일 설비 마감·효율·가동률 대시보드</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", "Malgun Gothic", sans-serif;
+    }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .cat-btn.active { background-color: #0f172a; color: #ffffff; border-color: #0f172a; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen p-3 sm:p-5">
+  <div class="max-w-7xl mx-auto space-y-4">
+    <!-- 상단 헤더 -->
+    <header class="bg-slate-900 text-white rounded-2xl p-4 shadow-md flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <h1 class="text-xl font-black">📊 일일 설비 마감 · 생산효율 · 가동률 대시보드</h1>
+          <div class="inline-flex bg-slate-800 p-1 rounded-xl border border-slate-700">
+            <button id="viewDailyBtn" type="button" class="px-3 py-1 rounded-lg text-xs font-black bg-blue-600 text-white transition">일별 현황</button>
+            <button id="viewMonthlyBtn" type="button" class="px-3 py-1 rounded-lg text-xs font-black text-slate-300 hover:text-white transition">월별 요약</button>
+          </div>
+        </div>
+        <p class="text-xs text-slate-300 mt-1">SKIRT · LVD · WING BUSH · TOP 4대 분류 / 설비별 제품 생산수량 및 월별 품번 실적</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <div id="dailyControls" class="flex flex-wrap items-center gap-2">
+          <button id="btnPrevDay" type="button" class="px-3 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-xs font-extrabold transition">◀ 이전 날</button>
+          <input id="dateInput" type="date" class="h-10 px-3 rounded-xl bg-white text-slate-900 text-xs font-black" />
+          <button id="btnNextDay" type="button" class="px-3 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-xs font-extrabold transition">다음 날 ▶</button>
+        </div>
+        <div id="monthlyControls" class="hidden flex items-center gap-2">
+          <input id="monthInput" type="month" class="h-10 px-3 rounded-xl bg-white text-slate-900 text-xs font-black" />
+        </div>
+        <button id="btnSample" type="button" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs sm:text-sm font-black shadow transition">🧪 샘플 보기</button>
+        <button id="btnFetch" type="button" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-black shadow transition">🔄 조회</button>
+      </div>
+    </header>
+
+    <!-- 4대 분류 탭 -->
+    <section class="flex flex-wrap gap-2">
+      <button type="button" data-cat="ALL" class="cat-btn active px-4 py-2 rounded-xl bg-white border border-slate-300 text-xs sm:text-sm font-black transition">전체</button>
+      <button type="button" data-cat="SKIRT" class="cat-btn px-4 py-2 rounded-xl bg-white border border-slate-300 text-xs sm:text-sm font-black transition">SKIRT (21대)</button>
+      <button type="button" data-cat="LVD" class="cat-btn px-4 py-2 rounded-xl bg-white border border-slate-300 text-xs sm:text-sm font-black transition">LVD (6대)</button>
+      <button type="button" data-cat="WING BUSH" class="cat-btn px-4 py-2 rounded-xl bg-white border border-slate-300 text-xs sm:text-sm font-black transition">WING BUSH (마킹기 · 단면면삭_MCT 포함)</button>
+      <button type="button" data-cat="TOP" class="cat-btn px-4 py-2 rounded-xl bg-white border border-slate-300 text-xs sm:text-sm font-black transition">TOP (선삭)</button>
+    </section>
+
+    <!-- 요약 KPI 카드 -->
+    <section id="kpiGrid" class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <div class="text-xs font-bold text-slate-500">총 생산수량 (완성품 · 양품/불량)</div>
+        <div id="kpiQty" class="text-2xl font-black text-slate-900 mt-1 tabular">0 / 0</div>
+      </div>
+      <div class="bg-white rounded-2xl border border-blue-200 p-4 shadow-sm">
+        <div class="text-xs font-bold text-blue-700">평균 생산효율 (%)</div>
+        <div id="kpiEff" class="text-2xl font-black text-blue-700 mt-1 tabular">0.0%</div>
+      </div>
+      <div class="bg-white rounded-2xl border border-emerald-200 p-4 shadow-sm">
+        <div class="text-xs font-bold text-emerald-700">평균 설비가동률 (%)</div>
+        <div id="kpiUtil" class="text-2xl font-black text-emerald-700 mt-1 tabular">0.0%</div>
+      </div>
+      <div id="kpiWarnCard" class="bg-white rounded-2xl border border-rose-200 p-4 shadow-sm">
+        <div class="text-xs font-bold text-rose-700">확인필요 설비</div>
+        <div id="kpiWarn" class="text-2xl font-black text-rose-600 mt-1 tabular">0건</div>
+      </div>
+    </section>
+
+    <!-- 분류별 설비 현황 테이블 (일별) -->
+    <section id="groupsContainer" class="space-y-4"></section>
+
+    <!-- 월별 추이 막대그래프 -->
+    <section id="monthlyTrendSection" class="hidden grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="text-sm font-black text-slate-900">📦 월별 총생산량 (양품 EA)</h3>
+          <span id="trendYearBadge1" class="text-[11px] font-bold text-slate-400">2026년</span>
+        </div>
+        <div class="h-56"><canvas id="chartQty"></canvas></div>
+      </div>
+      <div class="bg-white rounded-2xl border border-blue-200 p-4 shadow-sm">
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="text-sm font-black text-blue-800">⚡ 월별 평균 생산효율 (%)</h3>
+          <span id="trendYearBadge2" class="text-[11px] font-bold text-blue-400">2026년</span>
+        </div>
+        <div class="h-56"><canvas id="chartEff"></canvas></div>
+      </div>
+      <div class="bg-white rounded-2xl border border-emerald-200 p-4 shadow-sm">
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="text-sm font-black text-emerald-800">⏱ 월별 평균 설비가동률 (%)</h3>
+          <span id="trendYearBadge3" class="text-[11px] font-bold text-emerald-400">2026년</span>
+        </div>
+        <div class="h-56"><canvas id="chartUtil"></canvas></div>
+      </div>
+    </section>
+
+    <!-- 월별 추이 상세 수치 표 -->
+    <section id="monthlyTrendTableSection" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="text-sm font-black text-slate-900">📋 월별 추이 상세 수치 표</h3>
+        <span id="trendTableBadge" class="text-[11px] font-bold text-slate-500">2026년 · 전체</span>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-xs min-w-[920px] border-collapse">
+          <thead id="trendTableHead" class="bg-slate-50/70 text-slate-600 font-bold"></thead>
+          <tbody id="trendTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 제품군별 월별 요약 & 품번별 실적 -->
+    <section id="monthlyContainer" class="hidden grid grid-cols-1 lg:grid-cols-2 gap-4"></section>
+  </div>
+
+  <!-- 비가동 / 총경과 수정 모달 -->
+  <div id="editModal" class="hidden fixed inset-0 bg-slate-900/50 items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-3 text-xs">
+      <div class="flex items-center justify-between">
+        <h2 id="editTitle" class="text-base font-black text-slate-900">설비 마감 수정</h2>
+        <button id="btnCloseEdit" type="button" class="px-2.5 py-1 rounded-lg bg-slate-100 font-bold text-slate-600">닫기</button>
+      </div>
+      <div class="grid grid-cols-2 gap-2.5">
+        <label class="block col-span-2"><span class="font-bold text-slate-600">총경과 시간 (h)</span><input id="edElapsed" type="number" step="0.1" class="w-full mt-1 h-9 px-2.5 rounded-lg border border-slate-300 font-black tabular" /></label>
+        <label class="block"><span class="font-bold text-slate-600">공구교체/세팅(분)</span><input id="edDt1" type="number" class="w-full mt-1 h-9 px-2.5 rounded-lg border border-slate-300 font-bold tabular" /></label>
+        <label class="block"><span class="font-bold text-slate-600">치수수정(분)</span><input id="edDt2" type="number" class="w-full mt-1 h-9 px-2.5 rounded-lg border border-slate-300 font-bold tabular" /></label>
+        <label class="block"><span class="font-bold text-slate-600">설비점검/고장(분)</span><input id="edDt3" type="number" class="w-full mt-1 h-9 px-2.5 rounded-lg border border-slate-300 font-bold tabular" /></label>
+        <label class="block"><span class="font-bold text-slate-600">청소/정리(분)</span><input id="edDt4" type="number" class="w-full mt-1 h-9 px-2.5 rounded-lg border border-slate-300 font-bold tabular" /></label>
+        <label class="block col-span-2"><span class="font-bold text-slate-600">기타(분)</span><input id="edDt5" type="number" class="w-full mt-1 h-9 px-2.5 rounded-lg border border-slate-300 font-bold tabular" /></label>
+      </div>
+      <div class="pt-2 border-t border-slate-200 space-y-1.5">
+        <div class="font-black text-slate-700">제품별 생산수량 수정 (양품 / 불량)</div>
+        <div id="editProdLogsWrap" class="max-h-40 overflow-y-auto space-y-1.5 pr-1"></div>
+      </div>
+      <button id="btnSaveEdit" type="button" class="w-full h-11 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black text-sm transition">시트에 수정 저장</button>
+    </div>
+  </div>
+
+  <!-- 토스트 -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-5 py-2.5 rounded-full text-sm font-bold shadow-lg opacity-0 pointer-events-none transition-opacity duration-200 z-50"></div>
+
+  <script>
+    (function () {
+      const GOOGLE_SHEET_URL = 'https://script.google.com/macros/s/AKfycbxuJ_5DnbLc4sFoU_wkjVOLKZY1jpf5_fq_CnoszyJKvMjQBHWpZQiIRxFYJlhtHm1LBw/exec';
+
+      const GROUPS = [
+        {
+          key: 'SKIRT', title: 'SKIRT', badgeClass: 'bg-blue-100 text-blue-800',
+          machines: [
+            '핀홀1호기', '핀홀2호기', '핀홀3호기', '핀홀4호기', '핀홀5호기', '핀홀6호기',
+            '핀홀7호기', '핀홀8호기', '핀홀9호기', '핀홀10호기', '핀홀11호기', '핀홀12호기',
+            '면삭1호기', '면삭2호기', '면삭3호기', '면삭4호기', '면삭5호기', '면삭6호기', '밀링면삭7호기',
+            'MCT9호기', 'MCT14호기'
+          ]
+        },
+        { key: 'LVD', title: 'LVD', badgeClass: 'bg-indigo-100 text-indigo-800', machines: ['자동1호기', '자동2호기', 'MCT19호기', 'MCT20호기', 'MCT23호기', 'MCT24호기'] },
+        { key: 'WING BUSH', title: 'WING BUSH', badgeClass: 'bg-amber-100 text-amber-800', machines: ['마킹기', 'WB_MCT통합', 'WB_연마통합', '단면면삭_MCT'] },
+        { key: 'TOP', title: 'TOP', badgeClass: 'bg-emerald-100 text-emerald-800', machines: ['선삭_CNC'] }
+      ];
+
+      const INTEGRATED_TOTAL_UNITS = { 'WB_MCT통합': 8, 'WB_연마통합': 5 };
+
+      let currentCat = 'ALL';
+      let currentView = 'daily';
+      let currentData = [];
+      let currentProductsMap = {};
+      let currentMonthlySummary = [];
+      let currentYearlyTrend = [];
+      let trendCharts = { qty: null, eff: null, util: null };
+      let editingRow = null;
+
+      const pad = (n) => String(n).padStart(2, '0');
+      const todayIso = () => {
+        const d = new Date();
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+      };
+      const shiftDate = (iso, delta) => {
+        const d = new Date(iso + 'T00:00:00');
+        d.setDate(d.getDate() + delta);
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+      };
+
+      let toastTimer = null;
+      function showToast(msg, type) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.className = 'fixed bottom-6 left-1/2 -translate-x-1/2 px-5 py-2.5 rounded-full text-sm font-bold shadow-lg transition-opacity duration-200 z-50 text-white ' +
+          (type === 'error' ? 'bg-rose-600 opacity-100' : 'bg-slate-900 opacity-100');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { el.classList.remove('opacity-100'); el.classList.add('opacity-0'); }, 2200);
+      }
+
+      function render() {
+        const container = document.getElementById('groupsContainer');
+        const visibleGroups = GROUPS.filter(g => currentCat === 'ALL' || g.key === currentCat);
+        let sumGood = 0, sumDefect = 0, effSum = 0, effCnt = 0, utilSum = 0, utilCnt = 0, warnCnt = 0;
+
+        container.innerHTML = visibleGroups.map(g => {
+          const rowsHtml = g.machines.map(machine => {
+            const matchedClosings = currentData.filter(r => r.machine === machine);
+            const pList = Object.values(currentProductsMap[machine] || {});
+
+            if (matchedClosings.length === 0) {
+              const pBadges = pList.length
+                ? pList.map(p => `<span class="inline-block px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-bold text-[10px]">${p.partNo}(${p.partName}) 양${p.good}/불${p.defect}</span>`).join(' ')
+                : '<span class="text-slate-300">-</span>';
+              return `<tr class="border-t border-slate-100 text-slate-400">
+                <td class="py-2 px-3 font-bold text-slate-700">${machine}</td>
+                <td class="py-2 px-2 text-center">-</td>
+                <td class="py-2 px-2 text-right tabular">-</td>
+                <td class="py-2 px-2 text-right tabular">-</td>
+                <td class="py-2 px-2 text-right tabular">-</td>
+                <td class="py-2 px-3">${pBadges}</td>
+                <td class="py-2 px-2 text-center"><span class="text-[10px] font-bold text-slate-300">미마감</span></td>
+              </tr>`;
+            }
+
+            return matchedClosings.map(c => {
+              const isFinal =
+                (g.key === 'SKIRT' && /^(면삭|밀링면삭|MCT(9|14)호기)/.test(machine)) ||
+                (g.key === 'WING BUSH' && /^단면면삭_MCT/.test(machine)) ||
+                g.key === 'LVD' || g.key === 'TOP';
+              if (isFinal) sumGood += c.goodQty;
+              sumDefect += c.defectQty;
+              if (c.efficiency > 0) { effSum += c.efficiency; effCnt++; }
+              if (c.elapsedHr > 0) { utilSum += c.utilization; utilCnt++; }
+              const isWarn = String(c.status).includes('확인필요');
+              if (isWarn) warnCnt++;
+              const effCls = c.efficiency >= 90 ? 'text-emerald-700' : (c.efficiency >= 70 ? 'text-blue-700' : 'text-rose-600');
+              const utilCls = c.utilization >= 85 ? 'text-emerald-700' : (c.utilization >= 70 ? 'text-amber-700' : 'text-rose-600');
+              const pBadges = (c.products && c.products.length)
+                ? c.products.map(p => `<span class="inline-block px-2 py-0.5 rounded bg-blue-50 text-blue-800 border border-blue-100 font-bold text-[10px]">${p.partNo}(${p.partName}) 양${p.good}/불${p.defect}</span>`).join(' ')
+                : '<span class="text-slate-400 text-[10px]">실적없음</span>';
+
+              const maxUnits = INTEGRATED_TOTAL_UNITS[machine];
+              const unitBadge = maxUnits
+                ? `<div class="mt-0.5"><span class="inline-block px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-black tabular">${c.activeUnits || 1} / ${maxUnits}대 가동</span></div>` : '';
+              const warnBadge = isWarn
+                ? `<div class="mt-0.5"><span class="inline-block px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-black">⚠ ${c.status}</span></div>` : '';
+              const activeUtilNote = (maxUnits && c.activeUtil != null)
+                ? `<div class="text-[10px] font-bold text-slate-400 tabular">(가동호기 ${Number(c.activeUtil).toFixed(1)}%)</div>` : '';
+
+              return `<tr class="border-t border-slate-100 ${isWarn ? 'bg-rose-50/40 hover:bg-rose-50/70' : 'hover:bg-slate-50'}">
+                <td class="py-2 px-3 font-black text-slate-900">${machine}${unitBadge}${warnBadge}</td>
+                <td class="py-2 px-2 text-center font-bold">${c.shift} / ${c.team}</td>
+                <td class="py-2 px-2 text-right tabular font-black">${c.goodQty.toLocaleString()} <span class="text-rose-600 font-bold">(${c.defectQty})</span></td>
+                <td class="py-2 px-2 text-right tabular font-black ${effCls}">${c.efficiency.toFixed(1)}%</td>
+                <td class="py-2 px-2 text-right tabular font-black ${utilCls}">${c.utilization.toFixed(1)}%${activeUtilNote}</td>
+                <td class="py-2 px-3 space-x-1 space-y-1">${pBadges}</td>
+                <td class="py-2 px-2 text-center">
+                  <button type="button" data-row-num="${c.rowNumber}" class="btn-edit px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-[10px] font-extrabold transition">수정</button>
+                </td>
+              </tr>`;
+            }).join('');
+          }).join('');
+
+          return `
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+              <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                  <span class="px-2.5 py-0.5 rounded-full text-xs font-black ${g.badgeClass}">${g.title}</span>
+                  <span class="text-xs font-bold text-slate-500">${g.machines.length}개 설비</span>
+                </div>
+              </div>
+              <div class="overflow-x-auto">
+                <table class="w-full text-xs min-w-[780px]">
+                  <thead class="bg-slate-50/60 text-slate-500 font-bold">
+                    <tr>
+                      <th class="py-2 px-3 text-left w-36">설비명</th>
+                      <th class="py-2 px-2 text-center w-24">주야 / 조</th>
+                      <th class="py-2 px-2 text-right w-28">양품 (불량)</th>
+                      <th class="py-2 px-2 text-right w-24">생산효율(%)</th>
+                      <th class="py-2 px-2 text-right w-28">설비가동률(%)</th>
+                      <th class="py-2 px-3 text-left">제품별 생산수량</th>
+                      <th class="py-2 px-2 text-center w-20">관리</th>
+                    </tr>
+                  </thead>
+                  <tbody>${rowsHtml}</tbody>
+                </table>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        document.getElementById('kpiQty').textContent = `${sumGood.toLocaleString()} / ${sumDefect.toLocaleString()}`;
+        document.getElementById('kpiEff').textContent = `${effCnt ? (effSum / effCnt).toFixed(1) : '0.0'}%`;
+        document.getElementById('kpiUtil').textContent = `${utilCnt ? (utilSum / utilCnt).toFixed(1) : '0.0'}%`;
+        document.getElementById('kpiWarn').textContent = `${warnCnt}건`;
+
+        container.querySelectorAll('.btn-edit').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const rowNum = Number(btn.dataset.rowNum);
+            const target = currentData.find(x => x.rowNumber === rowNum);
+            if (!target) return;
+            editingRow = target;
+            document.getElementById('editTitle').textContent = `${target.machine} (${target.shift}/${target.team}) 수정`;
+            document.getElementById('edElapsed').value = target.elapsedHr;
+            document.getElementById('edDt1').value = target.dtR1;
+            document.getElementById('edDt2').value = target.dtR2;
+            document.getElementById('edDt3').value = target.dtR3;
+            document.getElementById('edDt4').value = target.dtR4;
+            document.getElementById('edDt5').value = target.dtR5;
+            const prodWrap = document.getElementById('editProdLogsWrap');
+            const logs = Array.isArray(target.prodLogs) ? target.prodLogs : [];
+            if (logs.length === 0) {
+              prodWrap.innerHTML = '<div class="text-[11px] text-slate-400 font-bold py-2 text-center bg-slate-50 rounded-lg">수정 가능한 생산기록이 없습니다.</div>';
+            } else {
+              prodWrap.innerHTML = logs.map(lg => `
+                <div class="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5">
+                  <div class="min-w-0 flex-1">
+                    <div class="font-black text-slate-800 truncate">${lg.partNo} (${lg.partName})</div>
+                    <div class="text-[10px] text-slate-400 font-bold">쇼트/LOT: ${lg.boxNo || '-'}</div>
+                  </div>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <label class="text-[10px] font-bold text-emerald-700">양품<input type="number" min="0" data-prod-row="${lg.rowNumber}" data-prod-field="good" value="${lg.good}" class="w-16 ml-1 h-8 px-1.5 rounded border border-emerald-300 bg-white text-right font-black tabular text-emerald-800" /></label>
+                    <label class="text-[10px] font-bold text-rose-700">불량<input type="number" min="0" data-prod-row="${lg.rowNumber}" data-prod-field="defect" value="${lg.defect}" class="w-14 ml-1 h-8 px-1.5 rounded border border-rose-300 bg-white text-right font-black tabular text-rose-800" /></label>
+                  </div>
+                </div>
+              `).join('');
+            }
+            const modal = document.getElementById('editModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+          });
+        });
+      }
+
+      function fetchReview() {
+        const iso = document.getElementById('dateInput').value || todayIso();
+        const dayKey = iso.replace(/-/g, '');
+        showToast(`${iso} 데이터 조회 중...`);
+        fetch(`${GOOGLE_SHEET_URL}?action=closingReview&dayKey=${encodeURIComponent(dayKey)}`)
+          .then(r => r.json())
+          .then(res => {
+            if (res && res.ok) {
+              currentData = Array.isArray(res.rows) ? res.rows : [];
+              currentProductsMap = res.productsByMachine || {};
+              render();
+              showToast(`${iso} 마감 ${currentData.length}건 조회 완료`);
+            } else {
+              showToast('조회 실패 (Code.gs 재배포 확인)', 'error');
+            }
+          })
+          .catch(() => showToast('네트워크 오류 발생', 'error'));
+      }
+
+      function renderMonthly() {
+        const container = document.getElementById('monthlyContainer');
+        const visible = currentMonthlySummary.filter(g => currentCat === 'ALL' || g.group === currentCat);
+        let sumGood = 0, sumDefect = 0, effSum = 0, effCnt = 0, utilSum = 0, utilCnt = 0;
+        visible.forEach(g => {
+          sumGood += g.goodQty; sumDefect += g.defectQty;
+          if (g.avgEfficiency > 0) { effSum += g.avgEfficiency; effCnt++; }
+          if (g.avgUtilization > 0) { utilSum += g.avgUtilization; utilCnt++; }
+        });
+        document.getElementById('kpiQty').textContent = `${sumGood.toLocaleString()} / ${sumDefect.toLocaleString()}`;
+        document.getElementById('kpiEff').textContent = `${effCnt ? (effSum / effCnt).toFixed(1) : '0.0'}%`;
+        document.getElementById('kpiUtil').textContent = `${utilCnt ? (utilSum / utilCnt).toFixed(1) : '0.0'}%`;
+        document.getElementById('kpiWarn').textContent = `-`;
+
+        const badgeMap = { 'SKIRT': 'bg-blue-100 text-blue-800', 'LVD': 'bg-indigo-100 text-indigo-800', 'WING BUSH': 'bg-amber-100 text-amber-800', 'TOP': 'bg-emerald-100 text-emerald-800' };
+        container.innerHTML = visible.map(g => {
+          const partRows = (g.parts && g.parts.length)
+            ? g.parts.map(p => `
+                <tr class="border-t border-slate-100 hover:bg-slate-50">
+                  <td class="py-1.5 px-2.5 font-black text-slate-800">${p.partNo}</td>
+                  <td class="py-1.5 px-2 text-slate-600 font-bold">${p.partName}</td>
+                  <td class="py-1.5 px-2.5 text-right font-black tabular text-slate-900">${p.good.toLocaleString()}</td>
+                  <td class="py-1.5 px-2.5 text-right font-bold tabular text-rose-600">${p.defect.toLocaleString()}</td>
+                </tr>`).join('')
+            : '<tr><td colspan="4" class="py-4 text-center text-slate-400 font-bold">당월 생산 실적 없음</td></tr>';
+
+          return `
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+              <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-black ${badgeMap[g.group] || 'bg-slate-200 text-slate-800'}">${g.group}</span>
+                <div class="flex items-center gap-3 text-xs font-extrabold tabular">
+                  <span class="text-slate-700">총생산: <strong class="text-slate-900">${g.goodQty.toLocaleString()}</strong> <span class="text-rose-600">(${g.defectQty})</span></span>
+                  <span class="text-blue-700">효율: <strong>${g.avgEfficiency.toFixed(1)}%</strong></span>
+                  <span class="text-emerald-700">가동률: <strong>${g.avgUtilization.toFixed(1)}%</strong></span>
+                </div>
+              </div>
+              <table class="w-full text-xs">
+                <thead class="bg-slate-50/50 text-slate-500 font-bold">
+                  <tr>
+                    <th class="py-1.5 px-2.5 text-left">품번</th>
+                    <th class="py-1.5 px-2 text-left">품명</th>
+                    <th class="py-1.5 px-2.5 text-right">양품 합계</th>
+                    <th class="py-1.5 px-2.5 text-right">불량 합계</th>
+                  </tr>
+                </thead>
+                <tbody>${partRows}</tbody>
+              </table>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function renderTrendCharts() {
+        if (typeof Chart === 'undefined') return;
+        const yearStr = (document.getElementById('monthInput').value || todayIso().slice(0, 7)).slice(0, 4);
+        ['trendYearBadge1', 'trendYearBadge2', 'trendYearBadge3'].forEach(id => {
+          const el = document.getElementById(id);
+          if (el) el.textContent = `${yearStr}년 · ${currentCat === 'ALL' ? '전체' : currentCat}`;
+        });
+
+        const labels = currentYearlyTrend.map(m => m.month);
+        const qtyData = currentYearlyTrend.map(m => (m[currentCat] ? m[currentCat].goodQty : 0));
+        const effData = currentYearlyTrend.map(m => (m[currentCat] ? m[currentCat].avgEfficiency : 0));
+        const utilData = currentYearlyTrend.map(m => (m[currentCat] ? m[currentCat].avgUtilization : 0));
+
+        const buildBarChart = (canvasId, key, data, color, unitLabel, maxVal) => {
+          const canvas = document.getElementById(canvasId);
+          if (!canvas) return;
+          if (trendCharts[key]) trendCharts[key].destroy();
+          trendCharts[key] = new Chart(canvas.getContext('2d'), {
+            type: 'bar',
+            data: { labels, datasets: [{ label: unitLabel, data, backgroundColor: color, borderRadius: 6, maxBarThickness: 28 }] },
+            options: {
+              responsive: true, maintainAspectRatio: false,
+              plugins: { legend: { display: false }, tooltip: { callbacks: { label: (ctx) => `${ctx.parsed.y.toLocaleString()}${unitLabel === 'EA' ? ' EA' : '%'}` } } },
+              scales: {
+                y: { beginAtZero: true, max: maxVal, ticks: { font: { size: 10 }, callback: (v) => unitLabel === 'EA' ? Number(v).toLocaleString() : `${v}%` } },
+                x: { ticks: { font: { size: 10, weight: 'bold' } }, grid: { display: false } }
+              }
+            }
+          });
+        };
+
+        buildBarChart('chartQty', 'qty', qtyData, '#0f172a', 'EA');
+        buildBarChart('chartEff', 'eff', effData, '#2563eb', '%', 120);
+        buildBarChart('chartUtil', 'util', utilData, '#059669', '%', 100);
+
+        const tableBadge = document.getElementById('trendTableBadge');
+        if (tableBadge) tableBadge.textContent = `${yearStr}년 · ${currentCat === 'ALL' ? '전체' : currentCat}`;
+        const tHead = document.getElementById('trendTableHead');
+        const tBody = document.getElementById('trendTableBody');
+        if (tHead && tBody) {
+          tHead.innerHTML = `<tr class="border-b border-slate-200"><th class="py-2 px-3 text-left w-36 bg-slate-100">구분</th>${labels.map(m => `<th class="py-2 px-2 text-right tabular">${m}</th>`).join('')}<th class="py-2 px-3 text-right bg-slate-100 text-slate-900">합계 / 평균</th></tr>`;
+          const totalQty = qtyData.reduce((s, v) => s + (Number(v) || 0), 0);
+          const effValid = effData.filter(v => v > 0);
+          const avgEff = effValid.length ? (effValid.reduce((s, v) => s + v, 0) / effValid.length).toFixed(1) : '0.0';
+          const utilValid = utilData.filter(v => v > 0);
+          const avgUtil = utilValid.length ? (utilValid.reduce((s, v) => s + v, 0) / utilValid.length).toFixed(1) : '0.0';
+          tBody.innerHTML = `
+            <tr class="border-b border-slate-100 hover:bg-slate-50"><td class="py-2 px-3 font-black text-slate-900 bg-slate-50/70">총생산량 (EA)</td>${qtyData.map(v => `<td class="py-2 px-2 text-right tabular font-bold text-slate-800">${v > 0 ? Number(v).toLocaleString() : '-'}</td>`).join('')}<td class="py-2 px-3 text-right tabular font-black text-slate-900 bg-slate-50">${totalQty.toLocaleString()}</td></tr>
+            <tr class="border-b border-slate-100 hover:bg-blue-50/40"><td class="py-2 px-3 font-black text-blue-800 bg-blue-50/40">평균 생산효율 (%)</td>${effData.map(v => `<td class="py-2 px-2 text-right tabular font-bold text-blue-700">${v > 0 ? `${Number(v).toFixed(1)}%` : '-'}</td>`).join('')}<td class="py-2 px-3 text-right tabular font-black text-blue-800 bg-blue-50/60">${avgEff}%</td></tr>
+            <tr class="hover:bg-emerald-50/40"><td class="py-2 px-3 font-black text-emerald-800 bg-emerald-50/40">평균 설비가동률 (%)</td>${utilData.map(v => `<td class="py-2 px-2 text-right tabular font-bold text-emerald-700">${v > 0 ? `${Number(v).toFixed(1)}%` : '-'}</td>`).join('')}<td class="py-2 px-3 text-right tabular font-black text-emerald-800 bg-emerald-50/60">${avgUtil}%</td></tr>
+          `;
+        }
+      }
+
+      function fetchYearlyTrend() {
+        const yearStr = (document.getElementById('monthInput').value || todayIso().slice(0, 7)).slice(0, 4);
+        fetch(`${GOOGLE_SHEET_URL}?action=yearlyTrend&year=${encodeURIComponent(yearStr)}`)
+          .then(r => r.json())
+          .then(res => {
+            if (res && res.ok && Array.isArray(res.months)) {
+              currentYearlyTrend = res.months;
+              renderTrendCharts();
+            }
+          }).catch(() => {});
+      }
+
+      function fetchMonthly() {
+        const mVal = (document.getElementById('monthInput').value || todayIso().slice(0, 7)).replace('-', '_');
+        showToast(`${mVal} 월별 요약 조회 중...`);
+        fetchYearlyTrend();
+        fetch(`${GOOGLE_SHEET_URL}?action=monthlySummary&month=${encodeURIComponent(mVal)}`)
+          .then(r => r.json())
+          .then(res => {
+            if (res && res.ok && Array.isArray(res.summary)) {
+              currentMonthlySummary = res.summary;
+              renderMonthly();
+              showToast(`${mVal} 월별 요약 조회 완료`);
+            } else {
+              showToast('월별 조회 실패 (Code.gs 재배포 확인)', 'error');
+            }
+          }).catch(() => showToast('네트워크 오류 발생', 'error'));
+      }
+
+      function setView(nextView) {
+        currentView = nextView;
+        const isMonthly = nextView === 'monthly';
+        document.getElementById('viewDailyBtn').className = isMonthly
+          ? 'px-3 py-1 rounded-lg text-xs font-black text-slate-300 hover:text-white transition'
+          : 'px-3 py-1 rounded-lg text-xs font-black bg-blue-600 text-white transition';
+        document.getElementById('viewMonthlyBtn').className = isMonthly
+          ? 'px-3 py-1 rounded-lg text-xs font-black bg-blue-600 text-white transition'
+          : 'px-3 py-1 rounded-lg text-xs font-black text-slate-300 hover:text-white transition';
+        document.getElementById('dailyControls').classList.toggle('hidden', isMonthly);
+        document.getElementById('monthlyControls').classList.toggle('hidden', !isMonthly);
+        document.getElementById('groupsContainer').classList.toggle('hidden', isMonthly);
+        document.getElementById('monthlyTrendSection').classList.toggle('hidden', !isMonthly);
+        document.getElementById('monthlyTrendTableSection').classList.toggle('hidden', !isMonthly);
+        document.getElementById('monthlyContainer').classList.toggle('hidden', !isMonthly);
+        const kpiWarnCard = document.getElementById('kpiWarnCard');
+        const kpiGrid = document.getElementById('kpiGrid');
+        if (kpiWarnCard) kpiWarnCard.classList.toggle('hidden', isMonthly);
+        if (kpiGrid) {
+          kpiGrid.classList.toggle('lg:grid-cols-4', !isMonthly);
+          kpiGrid.classList.toggle('lg:grid-cols-3', isMonthly);
+        }
+        if (isMonthly) {
+          if (currentMonthlySummary.length > 0) { renderMonthly(); renderTrendCharts(); } else { fetchMonthly(); }
+        } else { render(); }
+      }
+
+      function loadSampleData() {
+        const dayKey = (document.getElementById('dateInput').value || todayIso()).replace(/-/g, '');
+        currentProductsMap = {};
+        currentYearlyTrend = Array.from({ length: 12 }, (_, idx) => {
+          const base = 0.85 + Math.sin(idx * 0.7) * 0.12;
+          return {
+            month: `${idx + 1}월`,
+            ALL: { goodQty: Math.round(98000 * base), avgEfficiency: Number((89 + (idx % 4) * 1.8).toFixed(1)), avgUtilization: Number((82 + (idx % 3) * 2.4).toFixed(1)) },
+            SKIRT: { goodQty: Math.round(38000 * base), avgEfficiency: Number((88 + (idx % 3) * 2.1).toFixed(1)), avgUtilization: Number((86 + (idx % 3) * 1.5).toFixed(1)) },
+            LVD: { goodQty: Math.round(28000 * base), avgEfficiency: Number((91 + (idx % 4) * 1.2).toFixed(1)), avgUtilization: Number((90 + (idx % 2) * 2.0).toFixed(1)) },
+            'WING BUSH': { goodQty: Math.round(24000 * base), avgEfficiency: Number((92 + (idx % 3) * 1.1).toFixed(1)), avgUtilization: Number((65 + (idx % 4) * 3.1).toFixed(1)) },
+            TOP: { goodQty: Math.round(8000 * base), avgEfficiency: Number((87 + (idx % 3) * 1.9).toFixed(1)), avgUtilization: Number((89 + (idx % 2) * 2.2).toFixed(1)) }
+          };
+        });
+        currentMonthlySummary = [
+          { group: 'SKIRT', goodQty: 42500, defectQty: 132, avgEfficiency: 91.4, avgUtilization: 88.7, parts: [{ partNo: 'P5875E00', partName: 'SKIRT', good: 20500, defect: 60 }, { partNo: '09543632A', partName: 'Navistar 13L', good: 12000, defect: 40 }, { partNo: 'P5982E00', partName: 'SKIRT', good: 10000, defect: 32 }] },
+          { group: 'LVD', goodQty: 31200, defectQty: 94, avgEfficiency: 93.2, avgUtilization: 91.5, parts: [{ partNo: '09543201', partName: 'M9R', good: 31200, defect: 94 }] },
+          { group: 'WING BUSH', goodQty: 28400, defectQty: 68, avgEfficiency: 94.1, avgUtilization: 69.4, parts: [{ partNo: '20W4-8', partName: 'WING BUSH', good: 28400, defect: 68 }] },
+          { group: 'TOP', goodQty: 9200, defectQty: 21, avgEfficiency: 89.2, avgUtilization: 92.4, parts: [{ partNo: 'P6148T11', partName: 'TOP', good: 4200, defect: 9 }, { partNo: 'P6249T00', partName: 'TOP', good: 3100, defect: 7 }, { partNo: 'P6153T01', partName: 'TOP', good: 1900, defect: 5 }] }
+        ];
+        currentData = [
+          { rowNumber: 2, dayKey, shift: '주간', machine: '핀홀1호기', team: 'A조', elapsedHr: 9.83, dtR1: 20, dtR2: 10, dtR3: 0, dtR4: 15, dtR5: 0, utilization: 92.4, goodQty: 1120, defectQty: 4, efficiency: 94.2, status: '정상', products: [{ partNo: 'P5875E00', partName: 'SKIRT', good: 1120, defect: 4 }] },
+          { rowNumber: 3, dayKey, shift: '주간', machine: '면삭1호기', team: 'A조', elapsedHr: 9.83, dtR1: 30, dtR2: 15, dtR3: 0, dtR4: 15, dtR5: 0, utilization: 89.8, goodQty: 980, defectQty: 2, efficiency: 88.5, status: '정상', products: [{ partNo: '09543632A', partName: 'Navistar 13L', good: 980, defect: 2 }] },
+          { rowNumber: 4, dayKey, shift: '주간', machine: 'MCT9호기', team: 'B조', elapsedHr: 9.83, dtR1: 45, dtR2: 20, dtR3: 60, dtR4: 15, dtR5: 0, utilization: 76.3, goodQty: 410, defectQty: 5, efficiency: 68.4, status: '확인필요(효율저조)', products: [{ partNo: 'P5982E00', partName: 'SKIRT', good: 410, defect: 5 }] },
+          { rowNumber: 5, dayKey, shift: '주간', machine: '자동1호기', team: 'A조', elapsedHr: 10.17, dtR1: 15, dtR2: 0, dtR3: 0, dtR4: 15, dtR5: 0, utilization: 95.1, goodQty: 1250, defectQty: 3, efficiency: 96.0, status: '정상', products: [{ partNo: '09543201', partName: 'M9R', good: 1250, defect: 3 }] },
+          { rowNumber: 6, dayKey, shift: '주간', machine: 'MCT23호기', team: 'A조', elapsedHr: 9.83, dtR1: 30, dtR2: 15, dtR3: 0, dtR4: 15, dtR5: 0, utilization: 89.8, goodQty: 640, defectQty: 2, efficiency: 92.3, status: '정상', products: [{ partNo: '09543201', partName: 'M9R', good: 640, defect: 2 }] },
+          { rowNumber: 7, dayKey, shift: '주간', machine: 'MCT24호기', team: 'A조', elapsedHr: 9.83, dtR1: 20, dtR2: 10, dtR3: 0, dtR4: 15, dtR5: 0, utilization: 92.4, goodQty: 580, defectQty: 1, efficiency: 90.4, status: '정상', products: [{ partNo: '09543201', partName: 'M9R', good: 580, defect: 1 }] },
+          { rowNumber: 8, dayKey, shift: '주간', machine: 'WB_MCT통합', team: 'A조', elapsedHr: 39.32, dtR1: 60, dtR2: 30, dtR3: 30, dtR4: 40, dtR5: 0, utilization: 46.6, activeUtil: 93.2, activeUnits: 4, totalUnits: 8, goodQty: 3200, defectQty: 5, efficiency: 93.8, status: '정상', products: [{ partNo: '20W4-8', partName: 'WING BUSH', good: 3200, defect: 5 }] },
+          { rowNumber: 9, dayKey, shift: '주간', machine: 'WB_연마통합', team: 'A조', elapsedHr: 30.51, dtR1: 30, dtR2: 15, dtR3: 15, dtR4: 30, dtR5: 0, utilization: 57.1, activeUtil: 95.1, activeUnits: 3, totalUnits: 5, goodQty: 3100, defectQty: 3, efficiency: 95.5, status: '정상', products: [{ partNo: '20W4-8', partName: 'WING BUSH', good: 3100, defect: 3 }] },
+          { rowNumber: 10, dayKey, shift: '주간', machine: '선삭_CNC', team: 'A조', elapsedHr: 9.83, dtR1: 20, dtR2: 10, dtR3: 0, dtR4: 15, dtR5: 0, utilization: 92.4, goodQty: 450, defectQty: 1, efficiency: 89.2, status: '정상', products: [{ partNo: 'P6148T11', partName: 'TOP', good: 450, defect: 1 }] }
+        ];
+        if (currentView === 'monthly') { renderMonthly(); renderTrendCharts(); } else { render(); }
+        showToast('샘플 데이터(일별 + 월별 요약 + 추이 막대그래프)를 불러왔습니다.');
+      }
+
+      document.querySelectorAll('.cat-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.cat-btn').forEach(x => x.classList.remove('active'));
+          btn.classList.add('active');
+          currentCat = btn.dataset.cat;
+          if (currentView === 'monthly') { renderMonthly(); renderTrendCharts(); } else { render(); }
+        });
+      });
+
+      document.getElementById('viewDailyBtn').addEventListener('click', () => setView('daily'));
+      document.getElementById('viewMonthlyBtn').addEventListener('click', () => setView('monthly'));
+      document.getElementById('monthInput').addEventListener('change', fetchMonthly);
+      document.getElementById('btnPrevDay').addEventListener('click', () => {
+        const el = document.getElementById('dateInput');
+        el.value = shiftDate(el.value || todayIso(), -1);
+        fetchReview();
+      });
+      document.getElementById('btnNextDay').addEventListener('click', () => {
+        const el = document.getElementById('dateInput');
+        el.value = shiftDate(el.value || todayIso(), 1);
+        fetchReview();
+      });
+      document.getElementById('btnFetch').addEventListener('click', fetchReview);
+      document.getElementById('btnSample').addEventListener('click', loadSampleData);
+      document.getElementById('dateInput').addEventListener('change', fetchReview);
+      document.getElementById('btnCloseEdit').addEventListener('click', () => {
+        document.getElementById('editModal').classList.add('hidden');
+        document.getElementById('editModal').classList.remove('flex');
+      });
+      document.getElementById('btnSaveEdit').addEventListener('click', () => {
+        if (!editingRow) return;
+        const payload = {
+          type: 'updateClosing', dayKey: editingRow.dayKey, rowNumber: editingRow.rowNumber,
+          elapsedHr: Number(document.getElementById('edElapsed').value) || 0,
+          dtR1: Number(document.getElementById('edDt1').value) || 0, dtR2: Number(document.getElementById('edDt2').value) || 0,
+          dtR3: Number(document.getElementById('edDt3').value) || 0, dtR4: Number(document.getElementById('edDt4').value) || 0,
+          dtR5: Number(document.getElementById('edDt5').value) || 0
+        };
+        const prodUpdates = [];
+        document.querySelectorAll('#editProdLogsWrap input[data-prod-field="good"]').forEach(gInp => {
+          const rNum = Number(gInp.dataset.prodRow);
+          const dInp = document.querySelector(`#editProdLogsWrap input[data-prod-row="${rNum}"][data-prod-field="defect"]`);
+          prodUpdates.push({ rowNumber: rNum, goodQty: Math.max(0, Number(gInp.value) || 0), defectQty: Math.max(0, Number(dInp ? dInp.value : 0) || 0) });
+        });
+        const requests = [fetch(GOOGLE_SHEET_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) })];
+        if (prodUpdates.length > 0) {
+          requests.push(fetch(GOOGLE_SHEET_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ type: 'updateProdQty', dayKey: editingRow.dayKey, updates: prodUpdates }) }));
+        }
+        Promise.all(requests)
+          .then(() => {
+            document.getElementById('editModal').classList.add('hidden');
+            document.getElementById('editModal').classList.remove('flex');
+            showToast('수정 저장 완료! 잠시 후 다시 조회합니다.');
+            setTimeout(fetchReview, 900);
+          }).catch(() => showToast('저장 오류 발생', 'error'));
+      });
+
+      document.getElementById('dateInput').value = todayIso();
+      document.getElementById('monthInput').value = todayIso().slice(0, 7);
+      render();
+    })();
+  </script>
+</body>
+</html>

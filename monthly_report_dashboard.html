@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>월간 생산실적 보고서 대시보드</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", "Malgun Gothic", sans-serif;
+    }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .group-btn.active {
+      background-color: #0f172a;
+      color: #ffffff;
+      border-color: #0f172a;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.18);
+    }
+    @media print {
+      @page {
+        size: A4 landscape;
+        margin: 10mm;
+      }
+      body { background: #ffffff !important; }
+      .no-print { display: none !important; }
+      .print-shadow-none { box-shadow: none !important; border-color: #cbd5e1 !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen">
+  <div class="max-w-7xl mx-auto p-3 sm:p-6 space-y-5">
+    <!-- 상단 헤더 -->
+    <header class="bg-slate-900 text-white rounded-2xl p-4 sm:p-5 shadow-md flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <div>
+        <div class="flex flex-wrap items-center gap-2">
+          <h1 class="text-xl sm:text-2xl font-black">월간 생산실적 보고서</h1>
+          <span id="periodBadge" class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-indigo-500 text-white">2026년 12월 기준 (샘플)</span>
+        </div>
+        <p class="text-xs text-slate-300 mt-1">
+          제품군(SKIRT · LVD · TOP · WING BUSH)별 생산수량 · 생산효율 · 설비가동률 · 불량률 통합 현황
+        </p>
+      </div>
+      <div class="no-print flex flex-wrap items-center gap-2">
+        <input id="monthPicker" type="month" value="2026-12" class="h-10 px-3 rounded-xl bg-slate-800 border border-slate-600 text-white text-sm font-bold focus:outline-none focus:border-blue-400" />
+        <button id="btnPrint" type="button" class="h-10 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-black shadow transition">
+          🖨️ 실적 보고서 인쇄
+        </button>
+      </div>
+    </header>
+
+    <!-- 제품군 원클릭 필터 -->
+    <section class="no-print bg-white rounded-2xl border border-slate-200 p-3 shadow-sm flex flex-wrap items-center gap-2">
+      <span class="text-xs font-extrabold text-slate-500 px-2">제품군 선택</span>
+      <div id="groupFilterWrap" class="flex flex-wrap gap-2"></div>
+    </section>
+
+    <!-- 핵심 KPI 카드 4개 -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div class="print-shadow-none bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <div class="text-xs font-extrabold text-slate-500">총 생산수량 (양품)</div>
+        <div class="flex items-baseline gap-1.5 mt-1.5">
+          <span id="kpiGoodQty" class="text-2xl sm:text-3xl font-black text-slate-900 tabular">0</span>
+          <span class="text-xs font-bold text-slate-500">EA</span>
+        </div>
+        <div id="kpiGoodSub" class="text-[11px] font-bold text-emerald-600 mt-1">목표 대비 달성</div>
+      </div>
+
+      <div class="print-shadow-none bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <div class="text-xs font-extrabold text-blue-700">평균 생산효율</div>
+        <div class="flex items-baseline gap-1 mt-1.5">
+          <span id="kpiProdEff" class="text-2xl sm:text-3xl font-black text-blue-600 tabular">0.0</span>
+          <span class="text-sm font-black text-blue-500">%</span>
+        </div>
+        <div class="text-[11px] font-bold text-slate-500 mt-1">목표시간 ÷ 실가동시간</div>
+      </div>
+
+      <div class="print-shadow-none bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <div class="text-xs font-extrabold text-indigo-700">평균 설비가동률</div>
+        <div class="flex items-baseline gap-1 mt-1.5">
+          <span id="kpiUtilRate" class="text-2xl sm:text-3xl font-black text-indigo-600 tabular">0.0</span>
+          <span class="text-sm font-black text-indigo-500">%</span>
+        </div>
+        <div class="text-[11px] font-bold text-slate-500 mt-1">실가동시간 ÷ 총경과시간</div>
+      </div>
+
+      <div class="print-shadow-none bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <div class="text-xs font-extrabold text-rose-700">총 불량수량 (불량률)</div>
+        <div class="flex items-baseline gap-1.5 mt-1.5">
+          <span id="kpiDefectQty" class="text-2xl sm:text-3xl font-black text-rose-600 tabular">0</span>
+          <span id="kpiDefectRate" class="text-xs font-black text-rose-500 tabular">(0.00%)</span>
+        </div>
+        <div class="text-[11px] font-bold text-slate-500 mt-1">불량 ÷ (양품 + 불량)</div>
+      </div>
+    </section>
+
+    <!-- 시각화 차트 영역 (2열) -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <!-- 차트 1: 제품군별 생산수량 -->
+      <div class="print-shadow-none bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm sm:text-base font-black text-slate-900">제품군별 생산수량 (양품 EA)</h2>
+          <span class="text-xs font-bold text-slate-400">수량 비교</span>
+        </div>
+        <div id="qtyChartWrap" class="space-y-3.5"></div>
+      </div>
+
+      <!-- 차트 2: 제품군별 생산효율 & 설비가동률 -->
+      <div class="print-shadow-none bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm sm:text-base font-black text-slate-900">제품군별 생산효율 / 설비가동률 (%)</h2>
+          <div class="flex items-center gap-3 text-[11px] font-bold">
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-blue-600"></span>생산효율</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-indigo-400"></span>가동률</span>
+          </div>
+        </div>
+        <div id="effChartWrap" class="space-y-3.5"></div>
+      </div>
+    </section>
+
+    <!-- 제품군별 요약 테이블 -->
+    <section class="print-shadow-none bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm sm:text-base font-black text-slate-900">제품군별 상세 실적 요약</h2>
+        <span class="text-xs font-bold text-slate-400">품목마스터 F열(제품군) 연동 준비 완료</span>
+      </div>
+      <div class="overflow-x-auto border border-slate-200 rounded-xl">
+        <table class="w-full text-xs sm:text-sm border-collapse min-w-[700px]">
+          <thead>
+            <tr class="bg-slate-50 text-slate-600 border-b border-slate-200">
+              <th class="py-2.5 px-3 text-left font-black">제품군</th>
+              <th class="py-2.5 px-3 text-left font-black">대표 품목</th>
+              <th class="py-2.5 px-3 text-right font-black">양품수량</th>
+              <th class="py-2.5 px-3 text-right font-black">불량수량</th>
+              <th class="py-2.5 px-3 text-right font-black">불량률</th>
+              <th class="py-2.5 px-3 text-right font-black">실가동(h)</th>
+              <th class="py-2.5 px-3 text-right font-black">생산효율</th>
+              <th class="py-2.5 px-3 text-right font-black">설비가동률</th>
+            </tr>
+          </thead>
+          <tbody id="detailTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    (function () {
+      // 샘플 월간 실적 데이터 (추후 구글 시트 품목마스터 F열 '제품군' 연동 시 자동 교체)
+      const SAMPLE_GROUPS = [
+        { group: 'SKIRT', items: 'Navistar 13L (09543632A) 외', goodQty: 18420, defectQty: 142, runHr: 142.5, totalHr: 160.0, prodEff: 91.4, utilRate: 89.1, color: 'bg-blue-600' },
+        { group: 'LVD', items: 'M9R (09543201) 외', goodQty: 14250, defectQty: 68, runHr: 112.0, totalHr: 124.0, prodEff: 93.8, utilRate: 90.3, color: 'bg-emerald-600' },
+        { group: 'TOP', items: 'TOP 시리즈', goodQty: 9680, defectQty: 95, runHr: 84.0, totalHr: 98.0, prodEff: 86.2, utilRate: 85.7, color: 'bg-amber-500' },
+        { group: 'WING BUSH', items: 'WING BUSH 시리즈', goodQty: 6140, defectQty: 41, runHr: 58.5, totalHr: 68.0, prodEff: 88.5, utilRate: 86.0, color: 'bg-indigo-600' }
+      ];
+
+      let activeGroup = 'ALL';
+
+      function fmtNum(n) {
+        return (Number(n) || 0).toLocaleString('ko-KR');
+      }
+
+      function renderGroupFilters() {
+        const wrap = document.getElementById('groupFilterWrap');
+        const options = ['ALL'].concat(SAMPLE_GROUPS.map(g => g.group));
+        wrap.innerHTML = options.map(opt => {
+          const label = opt === 'ALL' ? '전체 제품군' : opt;
+          const isActive = activeGroup === opt;
+          return `<button type="button" data-group="${opt}" class="group-btn px-3.5 py-2 rounded-xl border border-slate-300 bg-slate-50 text-xs sm:text-sm font-extrabold text-slate-700 hover:bg-slate-100 transition ${isActive ? 'active' : ''}">${label}</button>`;
+        }).join('');
+
+        wrap.querySelectorAll('[data-group]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            activeGroup = btn.dataset.group;
+            renderAll();
+          });
+        });
+      }
+
+      function getFiltered() {
+        return activeGroup === 'ALL' ? SAMPLE_GROUPS : SAMPLE_GROUPS.filter(g => g.group === activeGroup);
+      }
+
+      function renderKpis(list) {
+        const totalGood = list.reduce((s, g) => s + g.goodQty, 0);
+        const totalDefect = list.reduce((s, g) => s + g.defectQty, 0);
+        const totalAll = totalGood + totalDefect;
+        const defectRate = totalAll > 0 ? (totalDefect / totalAll) * 100 : 0;
+
+        const sumRunHr = list.reduce((s, g) => s + g.runHr, 0);
+        const sumTotalHr = list.reduce((s, g) => s + g.totalHr, 0);
+        const avgUtil = sumTotalHr > 0 ? (sumRunHr / sumTotalHr) * 100 : 0;
+        const avgEff = sumRunHr > 0
+          ? list.reduce((s, g) => s + (g.prodEff * g.runHr), 0) / sumRunHr
+          : 0;
+
+        document.getElementById('kpiGoodQty').textContent = fmtNum(totalGood);
+        document.getElementById('kpiGoodSub').textContent = activeGroup === 'ALL' ? '4개 제품군 합계' : `${activeGroup} 제품군 단독 집계`;
+        document.getElementById('kpiProdEff').textContent = avgEff.toFixed(1);
+        document.getElementById('kpiUtilRate').textContent = avgUtil.toFixed(1);
+        document.getElementById('kpiDefectQty').textContent = fmtNum(totalDefect);
+        document.getElementById('kpiDefectRate').textContent = `(${defectRate.toFixed(2)}%)`;
+      }
+
+      function renderCharts(list) {
+        const maxQty = Math.max(...SAMPLE_GROUPS.map(g => g.goodQty), 1);
+
+        // 1. 생산수량 막대 차트
+        document.getElementById('qtyChartWrap').innerHTML = list.map(g => {
+          const pct = Math.min(100, (g.goodQty / maxQty) * 100);
+          return `
+            <div>
+              <div class="flex justify-between text-xs font-extrabold mb-1">
+                <span class="text-slate-800">${g.group}</span>
+                <span class="text-slate-900 tabular">${fmtNum(g.goodQty)} EA</span>
+              </div>
+              <div class="w-full h-5 bg-slate-100 rounded-full overflow-hidden">
+                <div class="h-full ${g.color} rounded-full transition-all duration-300" style="width: ${pct}%"></div>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        // 2. 생산효율 & 설비가동률 비교 차트
+        document.getElementById('effChartWrap').innerHTML = list.map(g => `
+          <div>
+            <div class="flex justify-between text-xs font-extrabold mb-1">
+              <span class="text-slate-800">${g.group}</span>
+              <span class="tabular">
+                <span class="text-blue-700">효율 ${g.prodEff.toFixed(1)}%</span>
+                <span class="text-slate-300 mx-1">|</span>
+                <span class="text-indigo-600">가동 ${g.utilRate.toFixed(1)}%</span>
+              </span>
+            </div>
+            <div class="space-y-1">
+              <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                <div class="h-full bg-blue-600 rounded-full transition-all duration-300" style="width: ${Math.min(100, g.prodEff)}%"></div>
+              </div>
+              <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                <div class="h-full bg-indigo-400 rounded-full transition-all duration-300" style="width: ${Math.min(100, g.utilRate)}%"></div>
+              </div>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      function renderTable(list) {
+        document.getElementById('detailTableBody').innerHTML = list.map(g => {
+          const dRate = ((g.defectQty / (g.goodQty + g.defectQty)) * 100).toFixed(2);
+          return `
+            <tr class="border-b border-slate-100 hover:bg-slate-50">
+              <td class="py-2.5 px-3 font-black text-slate-900">${g.group}</td>
+              <td class="py-2.5 px-3 text-slate-600 font-semibold">${g.items}</td>
+              <td class="py-2.5 px-3 text-right font-black tabular text-slate-900">${fmtNum(g.goodQty)}</td>
+              <td class="py-2.5 px-3 text-right font-bold tabular text-rose-600">${fmtNum(g.defectQty)}</td>
+              <td class="py-2.5 px-3 text-right font-bold tabular text-rose-600">${dRate}%</td>
+              <td class="py-2.5 px-3 text-right font-bold tabular text-slate-700">${g.runHr.toFixed(1)}h</td>
+              <td class="py-2.5 px-3 text-right font-black tabular text-blue-700">${g.prodEff.toFixed(1)}%</td>
+              <td class="py-2.5 px-3 text-right font-black tabular text-indigo-600">${g.utilRate.toFixed(1)}%</td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      function renderAll() {
+        const list = getFiltered();
+        renderGroupFilters();
+        renderKpis(list);
+        renderCharts(list);
+        renderTable(list);
+      }
+
+      document.getElementById('monthPicker').addEventListener('change', (e) => {
+        const val = e.target.value;
+        if (val) {
+          const [y, m] = val.split('-');
+          document.getElementById('periodBadge').textContent = `${y}년 ${Number(m)}월 기준 (샘플)`;
+        }
+      });
+      document.getElementById('btnPrint').addEventListener('click', () => window.print());
+
+      renderAll();
+    })();
+  </script>
+</body>
+</html>

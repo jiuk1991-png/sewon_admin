@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>매출실적 대시보드 (연간 &amp; 주간회의용)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", "Malgun Gothic", sans-serif;
+    }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .tab-btn.active {
+      background-color: #2563eb;
+      color: #ffffff;
+      border-color: #2563eb;
+      box-shadow: 0 2px 8px rgba(37, 99, 235, 0.25);
+    }
+    @media print {
+      @page {
+        size: A4 landscape;
+        margin: 8mm;
+      }
+      body { background: #ffffff !important; }
+      .no-print { display: none !important; }
+      .print-card { box-shadow: none !important; border-color: #cbd5e1 !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen">
+  <div class="max-w-7xl mx-auto p-3 sm:p-6 space-y-5">
+    <!-- 상단 헤더 -->
+    <header class="bg-slate-900 text-white rounded-2xl p-4 sm:p-5 shadow-md flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <div>
+        <div class="flex flex-wrap items-center gap-2">
+          <h1 class="text-xl sm:text-2xl font-black">매출실적 대시보드</h1>
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-emerald-500 text-white">공급가액 (VAT 별도)</span>
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-indigo-500 text-white">월~일 주차 기준</span>
+        </div>
+        <p class="text-xs text-slate-300 mt-1">
+          연간 월별 매출 추이 조회 &amp; 주간회의용 품목별/주차 누적 매출 보고서
+        </p>
+      </div>
+      <div class="no-print flex flex-wrap items-center gap-2">
+        <button id="btnSavePdf" type="button" class="h-10 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-black shadow transition">
+          📄 PDF 저장
+        </button>
+        <button id="btnPrint" type="button" class="h-10 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-black shadow transition">
+          🖨️ 보고서 인쇄
+        </button>
+      </div>
+    </header>
+
+    <!-- 메인 탭 전환 (연간 vs 주간회의) -->
+    <div class="no-print flex flex-wrap items-center justify-between gap-3 bg-white rounded-2xl border border-slate-200 p-2.5 shadow-sm">
+      <div class="flex flex-wrap gap-2">
+        <button type="button" data-tab="annual" class="tab-btn active px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 text-sm font-black transition">
+          📊 연간 매출실적 (1~12월)
+        </button>
+        <button type="button" data-tab="weekly" class="tab-btn px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 text-sm font-black transition">
+          📅 주간회의 매출현황 (주차별·누적)
+        </button>
+      </div>
+      <div class="flex items-center gap-2 px-2">
+        <span class="text-xs font-extrabold text-slate-500">기준 연도</span>
+        <select id="yearSelect" class="h-9 px-3 rounded-lg border border-slate-300 bg-slate-50 text-sm font-black text-slate-800">
+          <option value="2026" selected>2026년</option>
+          <option value="2025">2025년</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- [탭 1] 연간 매출실적 대시보드 -->
+    <div id="tabAnnual" class="space-y-4">
+      <!-- 연간 KPI 카드 -->
+      <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div class="print-card bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <div class="text-xs font-extrabold text-slate-500">연간 누적 매출 (VAT 별도)</div>
+          <div class="flex items-baseline gap-1 mt-1.5">
+            <span id="annTotalSales" class="text-2xl sm:text-3xl font-black text-slate-900 tabular">0</span>
+            <span class="text-xs font-bold text-slate-500">원</span>
+          </div>
+          <div id="annTotalSub" class="text-[11px] font-bold text-blue-600 mt-1">1월 ~ 12월 합계</div>
+        </div>
+        <div class="print-card bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <div class="text-xs font-extrabold text-slate-500">월 평균 매출액</div>
+          <div class="flex items-baseline gap-1 mt-1.5">
+            <span id="annAvgSales" class="text-2xl sm:text-3xl font-black text-blue-600 tabular">0</span>
+            <span class="text-xs font-bold text-slate-500">원</span>
+          </div>
+          <div class="text-[11px] font-bold text-slate-500 mt-1">실적 발생 월 기준</div>
+        </div>
+        <div class="print-card bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <div class="text-xs font-extrabold text-emerald-700">최고 매출 월</div>
+          <div class="flex items-baseline gap-1.5 mt-1.5">
+            <span id="annPeakMonth" class="text-2xl sm:text-3xl font-black text-emerald-600 tabular">-</span>
+          </div>
+          <div id="annPeakAmount" class="text-[11px] font-bold text-emerald-700 mt-1 tabular">0원</div>
+        </div>
+        <div class="print-card bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <div class="text-xs font-extrabold text-indigo-700">연간 총 출하수량</div>
+          <div class="flex items-baseline gap-1 mt-1.5">
+            <span id="annTotalQty" class="text-2xl sm:text-3xl font-black text-indigo-600 tabular">0</span>
+            <span class="text-xs font-bold text-slate-500">EA</span>
+          </div>
+          <div class="text-[11px] font-bold text-slate-500 mt-1">전체 품목 합산</div>
+        </div>
+      </section>
+
+      <!-- 1월 ~ 12월 매출 막대 그래프 -->
+      <section class="print-card bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-black text-slate-900">월별 매출 추이 (1월 ~ 12월 한눈에 보기)</h2>
+            <p class="text-xs text-slate-500">지나간 월과 당월 매출액을 한 화면에서 비교합니다. (단위: 만원, VAT 별도)</p>
+          </div>
+          <span class="text-xs font-bold text-slate-400">샘플 데이터 표시 중</span>
+        </div>
+        <div id="annualBarChart" class="grid grid-cols-6 sm:grid-cols-12 gap-2 sm:gap-3 items-end h-56 pt-6 border-b border-slate-200"></div>
+        <div id="annualMonthLabels" class="grid grid-cols-6 sm:grid-cols-12 gap-2 sm:gap-3 text-center text-xs font-extrabold text-slate-600"></div>
+      </section>
+
+      <!-- 연간 품목별 매출 비중 -->
+      <section class="print-card bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+        <h2 class="text-base font-black text-slate-900">연간 제품군별 매출 합계 및 비중</h2>
+        <div class="overflow-x-auto border border-slate-200 rounded-xl">
+          <table class="w-full text-xs sm:text-sm border-collapse min-w-[640px]">
+            <thead>
+              <tr class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                <th class="py-2.5 px-3 text-left font-black">제품군</th>
+                <th class="py-2.5 px-3 text-left font-black">포함 대표 품목</th>
+                <th class="py-2.5 px-3 text-right font-black">연간 수량(EA)</th>
+                <th class="py-2.5 px-3 text-right font-black">연간 매출액(원)</th>
+                <th class="py-2.5 px-3 text-right font-black">비중(%)</th>
+              </tr>
+            </thead>
+            <tbody id="annualItemTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- [탭 2] 주간회의용 매출현황 -->
+    <div id="tabWeekly" class="hidden space-y-4">
+      <!-- 월 & 주차 선택 컨트롤 -->
+      <section class="print-card bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-3">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-extrabold text-slate-500">조회 월</span>
+            <select id="weekMonthSelect" class="h-10 px-3 rounded-xl border border-slate-300 bg-slate-50 text-sm font-black">
+              <option value="12" selected>12월</option>
+              <option value="11">11월</option>
+              <option value="10">10월</option>
+            </select>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-extrabold text-slate-500">보고 주차 (월~일)</span>
+            <select id="weekNumSelect" class="h-10 px-3 rounded-xl border-2 border-blue-400 bg-blue-50/50 text-sm font-black text-blue-900"></select>
+          </div>
+        </div>
+        <div id="weekRangeBadge" class="px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-black text-slate-700 tabular">
+          기간: -
+        </div>
+      </section>
+
+      <!-- 주간 KPI 카드 (금주 vs 월 누적) -->
+      <section class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+        <div class="print-card bg-white rounded-2xl border-2 border-blue-200 p-4 shadow-sm">
+          <div id="wkKpiThisLabel" class="text-xs font-extrabold text-blue-700">금주 매출 합계 (VAT 별도)</div>
+          <div class="flex items-baseline gap-1 mt-1.5">
+            <span id="wkThisSales" class="text-2xl sm:text-3xl font-black text-blue-700 tabular">0</span>
+            <span class="text-xs font-bold text-blue-600">원</span>
+          </div>
+          <div id="wkThisQty" class="text-[11px] font-bold text-slate-500 mt-1 tabular">출하수량: 0 EA</div>
+        </div>
+        <div class="print-card bg-white rounded-2xl border-2 border-emerald-200 p-4 shadow-sm">
+          <div id="wkKpiCumLabel" class="text-xs font-extrabold text-emerald-700">당월 누적 매출 (1주차 ~ 선택주차)</div>
+          <div class="flex items-baseline gap-1 mt-1.5">
+            <span id="wkCumSales" class="text-2xl sm:text-3xl font-black text-emerald-600 tabular">0</span>
+            <span class="text-xs font-bold text-emerald-600">원</span>
+          </div>
+          <div id="wkCumQty" class="text-[11px] font-bold text-slate-500 mt-1 tabular">누적 출하수량: 0 EA</div>
+        </div>
+        <div class="print-card bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <div class="text-xs font-extrabold text-slate-500">주차별 누적 추이</div>
+          <div id="wkMiniBars" class="mt-2.5 space-y-1.5"></div>
+        </div>
+      </section>
+
+      <!-- 주간 품목별 매출 & 누적 합산표 -->
+      <section class="print-card bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="wkTableTitle" class="text-base font-black text-slate-900">제품군별 주간 매출 및 월 누적 현황</h2>
+          <span class="text-xs font-bold text-slate-400">단위: 원 (공급가액 / VAT 별도)</span>
+        </div>
+        <div class="overflow-x-auto border border-slate-200 rounded-xl">
+          <table class="w-full text-xs sm:text-sm border-collapse min-w-[760px]">
+            <thead>
+              <tr class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                <th class="py-2.5 px-3 text-left font-black">제품군</th>
+                <th class="py-2.5 px-3 text-left font-black">포함 대표 품목</th>
+                <th class="py-2.5 px-3 text-right font-black text-blue-700 bg-blue-50/50">금주 수량</th>
+                <th class="py-2.5 px-3 text-right font-black text-blue-700 bg-blue-50/50">금주 매출액</th>
+                <th class="py-2.5 px-3 text-right font-black text-emerald-700 bg-emerald-50/50">누적 수량</th>
+                <th class="py-2.5 px-3 text-right font-black text-emerald-700 bg-emerald-50/50">누적 매출액</th>
+                <th class="py-2.5 px-3 text-right font-black">누적 비중</th>
+              </tr>
+            </thead>
+            <tbody id="weeklyTableBody"></tbody>
+            <tfoot id="weeklyTableFoot"></tfoot>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      // 품목 단가 및 제품군 매핑 마스터
+      const ITEMS = [
+        { group: 'SKIRT', partNo: '09543632A', partName: 'Navistar 13L', unitPrice: 909 },
+        { group: 'LVD', partNo: '09543201', partName: 'M9R', unitPrice: 2800 },
+        { group: 'TOP', partNo: '09544105', partName: 'TOP Series A', unitPrice: 1450 },
+        { group: 'WING BUSH', partNo: '20W4-8', partName: 'WING BUSH', unitPrice: 3752 }
+      ];
+      const GROUP_ORDER = ['SKIRT', 'LVD', 'TOP', 'WING BUSH'];
+
+      // 월별 매출 샘플 데이터 (단위: 원, VAT 별도)
+      const ANNUAL_SALES_BY_YEAR = {
+        2026: [
+          84200000, 79500000, 91300000, 88600000, 95400000, 92100000,
+          87800000, 83400000, 96200000, 99800000, 94500000, 98700000
+        ],
+        2025: [
+          72100000, 68900000, 75400000, 78200000, 81000000, 79600000,
+          76500000, 74200000, 82300000, 84500000, 81200000, 83900000
+        ]
+      };
+
+      // 연간 품목별 출하 수량 샘플
+      const ANNUAL_ITEM_QTY = {
+        '09543632A': 428500,
+        '09543201': 164200,
+        '09544105': 98400,
+        '20W4-8': 84600
+      };
+
+      // 주간회의용 주차별 품목 출하수량 샘플
+      const WEEKLY_QTY_SAMPLE = {
+        1: { '09543632A': 6200, '09543201': 2400, '09544105': 1500, '20W4-8': 1200 },
+        2: { '09543632A': 8400, '09543201': 3100, '09544105': 2100, '20W4-8': 1850 },
+        3: { '09543632A': 9100, '09543201': 3450, '09544105': 2300, '20W4-8': 1900 },
+        4: { '09543632A': 7800, '09543201': 2800, '09544105': 1950, '20W4-8': 1600 },
+        5: { '09543632A': 4200, '09543201': 1500, '09544105': 900, '20W4-8': 800 }
+      };
+
+      function fmt(n) {
+        return (Number(n) || 0).toLocaleString('ko-KR');
+      }
+
+      // 달력상 월요일~일요일 기준 해당 월의 주차 목록 자동 계산
+      function getMonthWeeksMonSun(year, month) {
+        const weeks = [];
+        const firstDay = new Date(year, month - 1, 1);
+        const lastDay = new Date(year, month, 0);
+        let cur = new Date(firstDay);
+        let weekNum = 1;
+
+        while (cur <= lastDay) {
+          const start = new Date(cur);
+          const dayOfWeek = cur.getDay(); // 0=일, 1=월 ... 6=토
+          const daysToSunday = dayOfWeek === 0 ? 0 : 7 - dayOfWeek;
+          const end = new Date(cur);
+          end.setDate(end.getDate() + daysToSunday);
+          if (end > lastDay) end.setTime(lastDay.getTime());
+
+          const label = `${start.getMonth() + 1}/${start.getDate()}~${end.getMonth() + 1}/${end.getDate()}`;
+          weeks.push({ weekNum, label, start, end });
+
+          cur = new Date(end);
+          cur.setDate(cur.getDate() + 1);
+          weekNum++;
+        }
+        return weeks;
+      }
+
+      // 탭 1: 연간 매출실적 렌더링
+      function renderAnnual() {
+        const year = Number(document.getElementById('yearSelect').value) || 2026;
+        const monthly = ANNUAL_SALES_BY_YEAR[year] || ANNUAL_SALES_BY_YEAR[2026];
+        const totalSales = monthly.reduce((s, v) => s + v, 0);
+        const nonZeroMonths = monthly.filter(v => v > 0).length || 1;
+        const avgSales = Math.round(totalSales / nonZeroMonths);
+
+        let peakVal = -1;
+        let peakIdx = 0;
+        monthly.forEach((v, i) => {
+          if (v > peakVal) { peakVal = v; peakIdx = i; }
+        });
+
+        const totalQty = Object.values(ANNUAL_ITEM_QTY).reduce((s, v) => s + v, 0);
+
+        document.getElementById('annTotalSales').textContent = fmt(totalSales);
+        document.getElementById('annTotalSub').textContent = `${year}년 1월 ~ 12월 합계`;
+        document.getElementById('annAvgSales').textContent = fmt(avgSales);
+        document.getElementById('annPeakMonth').textContent = `${peakIdx + 1}월`;
+        document.getElementById('annPeakAmount').textContent = `${fmt(peakVal)}원`;
+        document.getElementById('annTotalQty').textContent = fmt(totalQty);
+
+        // 1~12월 막대 그래프
+        const maxVal = Math.max(...monthly, 1);
+        const curMonth = 12;
+        document.getElementById('annualBarChart').innerHTML = monthly.map((val, idx) => {
+          const pct = Math.max(4, Math.round((val / maxVal) * 100));
+          const isCur = idx + 1 === curMonth;
+          const barColor = isCur ? 'bg-blue-600' : 'bg-indigo-400 hover:bg-indigo-500';
+          const manwon = Math.round(val / 10000);
+          return `
+            <div class="flex flex-col items-center justify-end h-full">
+              <div class="text-[10px] font-black ${isCur ? 'text-blue-700' : 'text-slate-500'} mb-1 tabular">${fmt(manwon)}</div>
+              <div class="w-full max-w-[44px] ${barColor} rounded-t-lg transition-all duration-300" style="height:${pct}%"></div>
+            </div>
+          `;
+        }).join('');
+
+        document.getElementById('annualMonthLabels').innerHTML = monthly.map((_, idx) => {
+          const isCur = idx + 1 === curMonth;
+          return `<div class="${isCur ? 'text-blue-700 font-black' : 'text-slate-600'}">${idx + 1}월</div>`;
+        }).join('');
+
+        // 제품군별 연간 표 집계
+        const groupMap = {};
+        GROUP_ORDER.forEach(g => {
+          groupMap[g] = { group: g, names: [], qty: 0, amount: 0 };
+        });
+        ITEMS.forEach(it => {
+          const g = groupMap[it.group] || (groupMap[it.group] = { group: it.group, names: [], qty: 0, amount: 0 });
+          const qty = ANNUAL_ITEM_QTY[it.partNo] || 0;
+          g.names.push(it.partName);
+          g.qty += qty;
+          g.amount += qty * it.unitPrice;
+        });
+        const groupRows = Object.values(groupMap);
+        const sumGroupAmt = groupRows.reduce((s, r) => s + r.amount, 0) || 1;
+        document.getElementById('annualItemTableBody').innerHTML = groupRows.map(r => `
+          <tr class="border-b border-slate-100 hover:bg-slate-50">
+            <td class="py-2.5 px-3 font-black text-slate-900">${r.group}</td>
+            <td class="py-2.5 px-3 font-semibold text-slate-600">${r.names.join(', ')}${r.names.length > 0 ? ' 외' : ''}</td>
+            <td class="py-2.5 px-3 text-right tabular font-bold">${fmt(r.qty)}</td>
+            <td class="py-2.5 px-3 text-right tabular font-black text-slate-900">${fmt(r.amount)}</td>
+            <td class="py-2.5 px-3 text-right tabular font-bold text-indigo-600">${((r.amount / sumGroupAmt) * 100).toFixed(1)}%</td>
+          </tr>
+        `).join('');
+      }
+
+      // 주차 드롭다운 갱신
+      function populateWeekSelect() {
+        const year = Number(document.getElementById('yearSelect').value) || 2026;
+        const month = Number(document.getElementById('weekMonthSelect').value) || 12;
+        const weeks = getMonthWeeksMonSun(year, month);
+        const sel = document.getElementById('weekNumSelect');
+        const prev = Number(sel.value) || Math.min(3, weeks.length);
+
+        sel.innerHTML = weeks.map(w =>
+          `<option value="${w.weekNum}">${w.weekNum}주차 (${w.label})</option>`
+        ).join('');
+        sel.value = weeks.some(w => w.weekNum === prev) ? String(prev) : String(Math.min(3, weeks.length));
+      }
+
+      // 탭 2: 주간회의 매출현황 렌더링
+      function renderWeekly() {
+        const year = Number(document.getElementById('yearSelect').value) || 2026;
+        const month = Number(document.getElementById('weekMonthSelect').value) || 12;
+        const selectedWeek = Number(document.getElementById('weekNumSelect').value) || 3;
+        const weeks = getMonthWeeksMonSun(year, month);
+        const wkInfo = weeks.find(w => w.weekNum === selectedWeek) || weeks[0];
+
+        document.getElementById('weekRangeBadge').textContent = `기간: ${year}.${month} ${wkInfo.weekNum}주차 (${wkInfo.label}, 월~일)`;
+        document.getElementById('wkKpiThisLabel').textContent = `금주(${wkInfo.weekNum}주차) 매출 합계 (VAT 별도)`;
+        document.getElementById('wkKpiCumLabel').textContent = `${month}월 누적 매출 (1주차 ~ ${wkInfo.weekNum}주차)`;
+        document.getElementById('wkTableTitle').textContent = `${year}년 ${month}월 ${wkInfo.weekNum}주차 제품군별 매출 및 누적 현황`;
+
+        let thisTotalSales = 0, thisTotalQty = 0;
+        let cumTotalSales = 0, cumTotalQty = 0;
+
+        const wkGroupMap = {};
+        GROUP_ORDER.forEach(g => {
+          wkGroupMap[g] = { group: g, names: [], thisQty: 0, thisAmt: 0, cumQty: 0, cumAmt: 0 };
+        });
+
+        ITEMS.forEach(it => {
+          const g = wkGroupMap[it.group] || (wkGroupMap[it.group] = { group: it.group, names: [], thisQty: 0, thisAmt: 0, cumQty: 0, cumAmt: 0 });
+          const thisQty = (WEEKLY_QTY_SAMPLE[wkInfo.weekNum] && WEEKLY_QTY_SAMPLE[wkInfo.weekNum][it.partNo]) || 0;
+          const thisAmt = thisQty * it.unitPrice;
+          let cumQty = 0;
+          for (let w = 1; w <= wkInfo.weekNum; w++) {
+            cumQty += (WEEKLY_QTY_SAMPLE[w] && WEEKLY_QTY_SAMPLE[w][it.partNo]) || 0;
+          }
+          const cumAmt = cumQty * it.unitPrice;
+
+          g.names.push(it.partName);
+          g.thisQty += thisQty;
+          g.thisAmt += thisAmt;
+          g.cumQty += cumQty;
+          g.cumAmt += cumAmt;
+
+          thisTotalQty += thisQty;
+          thisTotalSales += thisAmt;
+          cumTotalQty += cumQty;
+          cumTotalSales += cumAmt;
+        });
+
+        document.getElementById('wkThisSales').textContent = fmt(thisTotalSales);
+        document.getElementById('wkThisQty').textContent = `출하수량: ${fmt(thisTotalQty)} EA`;
+        document.getElementById('wkCumSales').textContent = fmt(cumTotalSales);
+        document.getElementById('wkCumQty').textContent = `누적 출하수량: ${fmt(cumTotalQty)} EA`;
+
+        // 주차별 미니 추이 바 계산
+        const weekTotals = [];
+        for (let w = 1; w <= wkInfo.weekNum; w++) {
+          let wt = 0;
+          ITEMS.forEach(it => {
+            wt += ((WEEKLY_QTY_SAMPLE[w] && WEEKLY_QTY_SAMPLE[w][it.partNo]) || 0) * it.unitPrice;
+          });
+          weekTotals.push({ w, wt });
+        }
+        const maxWt = Math.max(...weekTotals.map(obj => obj.wt), 1);
+
+        document.getElementById('wkMiniBars').innerHTML = weekTotals.map(obj => {
+          const pct = Math.round((obj.wt / maxWt) * 100);
+          const color = obj.w === wkInfo.weekNum ? 'bg-blue-600' : 'bg-emerald-500';
+          return `
+            <div class="flex items-center gap-2 text-[11px] font-bold">
+              <span class="w-10 text-slate-600 shrink-0">${obj.w}주차</span>
+              <div class="flex-1 h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                <div class="h-full ${color} rounded-full" style="width:${pct}%"></div>
+              </div>
+              <span class="w-16 text-right tabular text-slate-800 shrink-0">${Math.round(obj.wt / 10000)}만</span>
+            </div>
+          `;
+        }).join('');
+
+        // 상세 테이블 (제품군별)
+        const rows = Object.values(wkGroupMap);
+        const denom = cumTotalSales || 1;
+        document.getElementById('weeklyTableBody').innerHTML = rows.map(r => `
+          <tr class="border-b border-slate-100 hover:bg-slate-50">
+            <td class="py-2.5 px-3 font-black text-slate-900">${r.group}</td>
+            <td class="py-2.5 px-3 font-semibold text-slate-600">${r.names.join(', ')}${r.names.length > 0 ? ' 외' : ''}</td>
+            <td class="py-2.5 px-3 text-right tabular font-bold text-blue-800 bg-blue-50/30">${fmt(r.thisQty)}</td>
+            <td class="py-2.5 px-3 text-right tabular font-black text-blue-800 bg-blue-50/30">${fmt(r.thisAmt)}</td>
+            <td class="py-2.5 px-3 text-right tabular font-bold text-emerald-800 bg-emerald-50/30">${fmt(r.cumQty)}</td>
+            <td class="py-2.5 px-3 text-right tabular font-black text-emerald-800 bg-emerald-50/30">${fmt(r.cumAmt)}</td>
+            <td class="py-2.5 px-3 text-right tabular font-bold text-slate-700">${((r.cumAmt / denom) * 100).toFixed(1)}%</td>
+          </tr>
+        `).join('');
+
+        document.getElementById('weeklyTableFoot').innerHTML = `
+          <tr class="bg-slate-900 text-white font-black">
+            <td colspan="2" class="py-2.5 px-3 text-center">합 계 (VAT 별도)</td>
+            <td class="py-2.5 px-3 text-right tabular">${fmt(thisTotalQty)}</td>
+            <td class="py-2.5 px-3 text-right tabular">${fmt(thisTotalSales)}</td>
+            <td class="py-2.5 px-3 text-right tabular">${fmt(cumTotalQty)}</td>
+            <td class="py-2.5 px-3 text-right tabular">${fmt(cumTotalSales)}</td>
+            <td class="py-2.5 px-3 text-right tabular">100.0%</td>
+          </tr>
+        `;
+      }
+
+      // 탭 전환 이벤트
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          const tab = btn.dataset.tab;
+          document.getElementById('tabAnnual').classList.toggle('hidden', tab !== 'annual');
+          document.getElementById('tabWeekly').classList.toggle('hidden', tab !== 'weekly');
+        });
+      });
+
+      document.getElementById('yearSelect').addEventListener('change', () => {
+        populateWeekSelect();
+        renderAnnual();
+        renderWeekly();
+      });
+      document.getElementById('weekMonthSelect').addEventListener('change', () => {
+        populateWeekSelect();
+        renderWeekly();
+      });
+      document.getElementById('weekNumSelect').addEventListener('change', renderWeekly);
+      document.getElementById('btnSavePdf').addEventListener('click', () => {
+        const isAnnual = !document.getElementById('tabAnnual').classList.contains('hidden');
+        const targetEl = document.getElementById(isAnnual ? 'tabAnnual' : 'tabWeekly');
+        const year = document.getElementById('yearSelect').value || '2026';
+        const month = document.getElementById('weekMonthSelect').value || '12';
+        const week = document.getElementById('weekNumSelect').value || '1';
+        const filename = isAnnual
+          ? `연간매출실적_${year}년.pdf`
+          : `주간매출현황_${year}년_${month}월_${week}주차.pdf`;
+
+        html2pdf().set({
+          margin: [8, 8, 8, 8],
+          filename,
+          image: { type: 'jpeg', quality: 0.98 },
+          html2canvas: { scale: 2, useCORS: true, backgroundColor: '#f1f5f9' },
+          jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' }
+        }).from(targetEl).save();
+      });
+      document.getElementById('btnPrint').addEventListener('click', () => window.print());
+
+      // 초기 렌더링
+      renderAnnual();
+      populateWeekSelect();
+      renderWeekly();
+    })();
+  </script>
+</body>
+</html>

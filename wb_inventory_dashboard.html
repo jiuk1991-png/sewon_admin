@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>윙부싱(20W4-8) 5단계 재고 현황판</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", "Malgun Gothic", sans-serif;
+    }
+    .tabular { font-variant-numeric: tabular-nums; }
+    @media print {
+      @page { size: A4 landscape; margin: 10mm; }
+      body { background: #ffffff !important; }
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen">
+  <div class="max-w-7xl mx-auto p-3 sm:p-6 space-y-5">
+    <!-- 상단 헤더 -->
+    <header class="bg-indigo-950 text-white rounded-2xl p-4 sm:p-5 shadow-md flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <div>
+        <div class="flex flex-wrap items-center gap-2">
+          <h1 class="text-xl sm:text-2xl font-black">윙부싱 (20W4-8) 5단계 재고 현황판</h1>
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-amber-400 text-slate-950">매주 목요일 출하 · 월말결산</span>
+        </div>
+        <p class="text-xs text-indigo-200 mt-1">
+          성철엠텍 선삭 외주 → 가공대기 → 공정 내 재고 → 금속 주촌창고 대기 → 최종 출하 실시간 파이프라인
+        </p>
+      </div>
+      <div class="no-print flex flex-wrap items-center gap-2">
+        <span id="updatedLabel" class="text-[11px] font-bold text-indigo-200 mr-1">샘플 데이터</span>
+        <button id="btnSample" type="button" class="h-10 px-3.5 rounded-xl bg-indigo-800 hover:bg-indigo-700 text-white text-xs sm:text-sm font-extrabold transition">
+          샘플 보기
+        </button>
+        <button id="btnRefresh" type="button" class="h-10 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs sm:text-sm font-black shadow transition">
+          🔄 시트 새로고침
+        </button>
+        <button id="btnPrint" type="button" class="h-10 px-3.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-black transition">
+          🖨️ 인쇄
+        </button>
+      </div>
+    </header>
+
+    <!-- 5단계 재고 파이프라인 KPI 카드 -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+      <!-- ① 성철엠텍 외주재고 -->
+      <div class="bg-white rounded-2xl border-2 border-slate-200 p-4 shadow-sm flex flex-col justify-between">
+        <div>
+          <span class="inline-block px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[11px] font-black">① 외주재고</span>
+          <h2 class="text-sm font-black text-slate-800 mt-1.5">성철엠텍 (선삭)</h2>
+        </div>
+        <div class="mt-3">
+          <div class="flex items-baseline gap-1">
+            <span id="kpiOutsource" class="text-3xl font-black text-slate-900 tabular">0</span>
+            <span class="text-xs font-bold text-slate-500">EA</span>
+          </div>
+          <p class="text-[11px] font-bold text-slate-400 mt-1">외주발송 − 외주입고</p>
+        </div>
+      </div>
+
+      <!-- ② 가공대기 -->
+      <div class="bg-white rounded-2xl border-2 border-sky-200 p-4 shadow-sm flex flex-col justify-between">
+        <div>
+          <span class="inline-block px-2 py-0.5 rounded-md bg-sky-100 text-sky-800 text-[11px] font-black">② 가공대기</span>
+          <h2 class="text-sm font-black text-slate-800 mt-1.5">마킹 전 대기 재고</h2>
+        </div>
+        <div class="mt-3">
+          <div class="flex items-baseline gap-1">
+            <span id="kpiWaitMachine" class="text-3xl font-black text-sky-700 tabular">0</span>
+            <span class="text-xs font-bold text-sky-500">EA</span>
+          </div>
+          <p class="text-[11px] font-bold text-slate-400 mt-1">외주입고 − 마킹 양품</p>
+        </div>
+      </div>
+
+      <!-- ③ 공정 내 재고 -->
+      <div class="bg-white rounded-2xl border-2 border-amber-300 p-4 shadow-sm flex flex-col justify-between">
+        <div>
+          <span class="inline-block px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 text-[11px] font-black">③ 공정 내 재고</span>
+          <h2 class="text-sm font-black text-slate-800 mt-1.5">공정 내 재고</h2>
+        </div>
+        <div class="mt-3">
+          <div class="flex items-baseline gap-1">
+            <span id="kpiWipTotal" class="text-3xl font-black text-amber-600 tabular">0</span>
+            <span class="text-xs font-bold text-amber-500">EA</span>
+          </div>
+          <p class="text-[11px] font-bold text-slate-400 mt-1">KEY.DR ~ 포장 대기</p>
+        </div>
+      </div>
+
+      <!-- ④ 금속 주촌창고 대기 -->
+      <div class="bg-white rounded-2xl border-2 border-blue-300 p-4 shadow-sm flex flex-col justify-between">
+        <div>
+          <span class="inline-block px-2 py-0.5 rounded-md bg-blue-100 text-blue-800 text-[11px] font-black">④ 창고재고</span>
+          <h2 class="text-sm font-black text-slate-800 mt-1.5">금속 주촌창고 대기</h2>
+        </div>
+        <div class="mt-3">
+          <div class="flex items-baseline gap-1">
+            <span id="kpiWarehouse" class="text-3xl font-black text-blue-700 tabular">0</span>
+            <span class="text-xs font-bold text-blue-500">EA</span>
+          </div>
+          <p class="text-[11px] font-bold text-slate-400 mt-1">목요일 출하 대기 물량</p>
+        </div>
+      </div>
+
+      <!-- ⑤ 당월 누적 출하 (월말결산) -->
+      <div class="bg-emerald-50 rounded-2xl border-2 border-emerald-400 p-4 shadow-sm flex flex-col justify-between">
+        <div>
+          <span class="inline-block px-2 py-0.5 rounded-md bg-emerald-600 text-white text-[11px] font-black">⑤ 월말결산</span>
+          <h2 id="kpiMonthTitle" class="text-sm font-black text-emerald-950 mt-1.5">당월 누적 출하</h2>
+        </div>
+        <div class="mt-3">
+          <div class="flex items-baseline gap-1">
+            <span id="kpiMonthShip" class="text-3xl font-black text-emerald-700 tabular">0</span>
+            <span class="text-xs font-bold text-emerald-600">EA</span>
+          </div>
+          <p id="kpiMonthAmount" class="text-[11px] font-black text-emerald-800 mt-1 tabular">예상 매출: 0원 (VAT별도)</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 공정 내 재고 세부 분포 & 누적 지표 -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <!-- 공정 내 재고 세부 막대 차트 -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-base font-black text-slate-900">③ 공정 내 재고 세부 현황</h2>
+          <span class="text-xs font-bold text-slate-400">어느 공정에 쌓여있는지 한눈에</span>
+        </div>
+        <div class="space-y-3.5 text-xs font-extrabold">
+          <div>
+            <div class="flex justify-between mb-1">
+              <span class="text-slate-700">KEY.DR 완료 → <span class="text-indigo-700">내경연마 대기</span></span>
+              <span id="wipMctVal" class="tabular text-slate-900">0 EA</span>
+            </div>
+            <div class="w-full h-4 bg-slate-100 rounded-full overflow-hidden">
+              <div id="wipMctBar" class="h-full bg-indigo-500 rounded-full transition-all duration-300" style="width:0%"></div>
+            </div>
+          </div>
+          <div>
+            <div class="flex justify-between mb-1">
+              <span class="text-slate-700">내경연마 완료 → <span class="text-amber-700">단면면삭 대기</span></span>
+              <span id="wipGrindVal" class="tabular text-slate-900">0 EA</span>
+            </div>
+            <div class="w-full h-4 bg-slate-100 rounded-full overflow-hidden">
+              <div id="wipGrindBar" class="h-full bg-amber-500 rounded-full transition-all duration-300" style="width:0%"></div>
+            </div>
+          </div>
+          <div>
+            <div class="flex justify-between mb-1">
+              <span class="text-slate-700">단면면삭 완료 → <span class="text-emerald-700">포장 대기</span></span>
+              <span id="wipFaceVal" class="tabular text-slate-900">0 EA</span>
+            </div>
+            <div class="w-full h-4 bg-slate-100 rounded-full overflow-hidden">
+              <div id="wipFaceBar" class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width:0%"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 누적 입출고 / 생산 실적 요약 표 -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-base font-black text-slate-900">누적 물량 참조 지표</h2>
+          <span class="text-xs font-bold text-slate-400">단가 기준: 3,752원</span>
+        </div>
+        <div class="overflow-hidden border border-slate-200 rounded-xl">
+          <table class="w-full text-xs sm:text-sm border-collapse">
+            <tbody class="divide-y divide-slate-100">
+              <tr class="hover:bg-slate-50">
+                <td class="py-2.5 px-3 font-extrabold text-slate-600">성철엠텍 외주발송 / 외주입고</td>
+                <td id="refOutsource" class="py-2.5 px-3 text-right font-black tabular text-slate-900">0 / 0 EA</td>
+              </tr>
+              <tr class="hover:bg-slate-50">
+                <td class="py-2.5 px-3 font-extrabold text-slate-600">마킹 완료 누적</td>
+                <td id="refMarking" class="py-2.5 px-3 text-right font-bold tabular text-slate-800">0 EA</td>
+              </tr>
+              <tr class="hover:bg-slate-50">
+                <td class="py-2.5 px-3 font-extrabold text-slate-600">KEY.DR / 연마 / 면삭 / 포장</td>
+                <td id="refProcs" class="py-2.5 px-3 text-right font-bold tabular text-slate-800">0 / 0 / 0 / 0 EA</td>
+              </tr>
+              <tr class="hover:bg-slate-50">
+                <td class="py-2.5 px-3 font-extrabold text-rose-700">누적 공정 불량 합계</td>
+                <td id="refDefect" class="py-2.5 px-3 text-right font-black tabular text-rose-600">0 EA</td>
+              </tr>
+              <tr class="bg-slate-50">
+                <td class="py-2.5 px-3 font-extrabold text-emerald-800">전체 누적 최종출하</td>
+                <td id="refShipTotal" class="py-2.5 px-3 text-right font-black tabular text-emerald-700">0 EA</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- 토스트 -->
+  <div id="toast" class="no-print fixed bottom-6 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-5 py-2.5 rounded-full text-sm font-bold shadow-lg opacity-0 pointer-events-none transition-opacity duration-200 z-50"></div>
+
+  <script>
+    (function () {
+      const GOOGLE_SHEET_URL = 'https://script.google.com/macros/s/AKfycbxuJ_5DnbLc4sFoU_wkjVOLKZY1jpf5_fq_CnoszyJKvMjQBHWpZQiIRxFYJlhtHm1LBw/exec';
+      const UNIT_PRICE = 3752; // 20W4-8 확정 단가
+
+      const SAMPLE = {
+        month: '2026-12',
+        updatedAt: '샘플 데이터',
+        data: {
+          invOutsource: 1200,
+          invWaitMachine: 850,
+          invWipTotal: 640,
+          wipMctToGrind: 280,
+          wipGrindToFace: 210,
+          wipFaceToPack: 150,
+          invWarehouse: 2000,
+          monthShipped: 8400,
+          totalShipped: 24500,
+          outSent: 28000,
+          outReceived: 26800,
+          qtyMarking: 26500,
+          qtyMct: 25950,
+          qtyGrind: 25670,
+          qtyFace: 25460,
+          qtyPack: 25310,
+          totalDefect: 142
+        }
+      };
+
+      const fmt = (n) => (Number(n) || 0).toLocaleString('ko-KR');
+
+      let toastTimer = null;
+      function showToast(msg, type) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.className = 'no-print fixed bottom-6 left-1/2 -translate-x-1/2 px-5 py-2.5 rounded-full text-sm font-bold shadow-lg transition-opacity duration-200 z-50 text-white ' +
+          (type === 'error' ? 'bg-rose-600 opacity-100' : 'bg-slate-900 opacity-100');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { el.classList.remove('opacity-100'); el.classList.add('opacity-0'); }, 2200);
+      }
+
+      function render(payload) {
+        const d = payload.data || {};
+        document.getElementById('updatedLabel').textContent = payload.updatedAt ? `업데이트: ${payload.updatedAt}` : '샘플 데이터';
+        document.getElementById('kpiMonthTitle').textContent = `${payload.month || '당월'} 누적 출하`;
+
+        document.getElementById('kpiOutsource').textContent = fmt(d.invOutsource);
+        document.getElementById('kpiWaitMachine').textContent = fmt(d.invWaitMachine);
+        document.getElementById('kpiWipTotal').textContent = fmt(d.invWipTotal);
+        document.getElementById('kpiWarehouse').textContent = fmt(d.invWarehouse);
+        document.getElementById('kpiMonthShip').textContent = fmt(d.monthShipped);
+
+        const estAmount = (Number(d.monthShipped) || 0) * UNIT_PRICE;
+        document.getElementById('kpiMonthAmount').textContent = `예상 매출: ${fmt(estAmount)}원 (VAT별도)`;
+
+        const maxWip = Math.max(d.wipMctToGrind || 0, d.wipGrindToFace || 0, d.wipFaceToPack || 0, 1);
+        document.getElementById('wipMctVal').textContent = `${fmt(d.wipMctToGrind)} EA`;
+        document.getElementById('wipMctBar').style.width = `${Math.min(100, ((d.wipMctToGrind || 0) / maxWip) * 100)}%`;
+
+        document.getElementById('wipGrindVal').textContent = `${fmt(d.wipGrindToFace)} EA`;
+        document.getElementById('wipGrindBar').style.width = `${Math.min(100, ((d.wipGrindToFace || 0) / maxWip) * 100)}%`;
+
+        document.getElementById('wipFaceVal').textContent = `${fmt(d.wipFaceToPack)} EA`;
+        document.getElementById('wipFaceBar').style.width = `${Math.min(100, ((d.wipFaceToPack || 0) / maxWip) * 100)}%`;
+
+        document.getElementById('refOutsource').textContent = `${fmt(d.outSent)} / ${fmt(d.outReceived)} EA`;
+        document.getElementById('refMarking').textContent = `${fmt(d.qtyMarking)} EA`;
+        document.getElementById('refProcs').textContent = `${fmt(d.qtyMct)} / ${fmt(d.qtyGrind)} / ${fmt(d.qtyFace)} / ${fmt(d.qtyPack)} EA`;
+        document.getElementById('refDefect').textContent = `${fmt(d.totalDefect)} EA`;
+        document.getElementById('refShipTotal').textContent = `${fmt(d.totalShipped)} EA`;
+      }
+
+      async function loadFromSheet() {
+        try {
+          const res = await fetch(`${GOOGLE_SHEET_URL}?action=wbInventory`);
+          const json = await res.json();
+          if (json && json.ok && json.data) {
+            render(json);
+            showToast('구글 시트 윙부싱 재고현황을 동기화했습니다.');
+          } else {
+            showToast('시트 조회 실패 — Code.gs 재배포를 확인하세요.', 'error');
+          }
+        } catch (e) {
+          showToast('네트워크 오류 — 샘플 보기로 확인 가능합니다.', 'error');
+        }
+      }
+
+      document.getElementById('btnSample').addEventListener('click', () => {
+        render(SAMPLE);
+        showToast('샘플 재고 데이터를 표시했습니다.');
+      });
+      document.getElementById('btnRefresh').addEventListener('click', loadFromSheet);
+      document.getElementById('btnPrint').addEventListener('click', () => window.print());
+
+      render(SAMPLE);
+    })();
+  </script>
+</body>
+</html>

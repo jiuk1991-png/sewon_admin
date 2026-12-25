@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>출하 QR 스캔 & 거래명세표</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", "Malgun Gothic", sans-serif;
+    }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .tab-btn.active { background-color: #0f172a; color: #ffffff; border-color: #0f172a; }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #ffffff !important; padding: 0 !important; margin: 0 !important; }
+      .max-w-7xl { max-width: 100% !important; margin: 0 !important; }
+      #statementWrap { box-shadow: none !important; border: none !important; padding: 0 !important; }
+      .statement-copy { border: 1.5px solid #0f172a !important; page-break-inside: avoid; }
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen p-3 sm:p-5">
+  <div class="max-w-7xl mx-auto space-y-4">
+    <!-- 상단 헤더 -->
+    <header class="no-print bg-slate-900 text-white rounded-2xl p-4 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div>
+        <h1 class="text-xl font-black">🚚 출하 QR 스캔 &amp; 거래명세표</h1>
+        <p class="text-xs text-slate-300 mt-1">SKIRT·LVD (쇼트번호 S/N 입력) · WING BUSH (소재LOT 수기) · 호성단조 (3종)</p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button id="btnSyncPrices" type="button" class="px-3.5 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-xs font-extrabold transition">
+          🔄 단가 동기화
+        </button>
+        <button id="btnClearItems" type="button" class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold transition">
+          🗑️ 목록 초기화
+        </button>
+        <button id="btnSaveSheet" type="button" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black shadow transition">
+          ☁️ 시트 저장
+        </button>
+        <button id="btnPrint" type="button" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-black shadow transition">
+          🖨️ 명세표 인쇄
+        </button>
+      </div>
+    </header>
+
+    <!-- 1. 출하 기본 정보 -->
+    <section class="no-print bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3 text-xs">
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <label class="block">
+          <span class="font-bold text-slate-500">출하일</span>
+          <input id="shipDate" type="date" class="w-full mt-1 h-10 px-3 rounded-lg border border-slate-300 font-bold" />
+        </label>
+        <label class="block">
+          <span class="font-bold text-slate-500">명세서번호</span>
+          <input id="docNo" type="text" class="w-full mt-1 h-10 px-3 rounded-lg border border-slate-300 font-bold" />
+        </label>
+        <label class="block">
+          <span class="font-bold text-slate-500">공급받는자 (상호)</span>
+          <input id="customerName" type="text" value="(주)세원금속" class="w-full mt-1 h-10 px-3 rounded-lg border border-slate-300 font-bold text-blue-700" />
+        </label>
+        <label class="block">
+          <span class="font-bold text-slate-500">공급자 (상호)</span>
+          <input id="supplierName" type="text" value="(주)세원테크" class="w-full mt-1 h-10 px-3 rounded-lg border border-slate-300 font-bold" />
+        </label>
+      </div>
+      <!-- 공급자 / 공급받는자 사업자 정보 (사진 양식 기본값 고정) -->
+      <details class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+        <summary class="cursor-pointer font-extrabold text-slate-700">사업자등록번호 · 대표자 · 주소 수정하기</summary>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-3">
+          <div class="grid grid-cols-2 gap-2">
+            <div class="col-span-2 font-black text-blue-800">공급받는자 정보 (좌측)</div>
+            <input id="custBizNo" type="text" value="615-81-13816" placeholder="사업자등록번호" class="h-9 px-2.5 rounded-lg border border-slate-300 bg-white font-bold" />
+            <input id="custOwner" type="text" value="이정희" placeholder="대표자 성명" class="h-9 px-2.5 rounded-lg border border-slate-300 bg-white font-bold" />
+            <input id="custAddr" type="text" value="경남 김해시 진례면 테크노밸리로 148" placeholder="사업장 주소" class="col-span-2 h-9 px-2.5 rounded-lg border border-slate-300 bg-white font-bold" />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div class="col-span-2 font-black text-rose-800">공급자 정보 (우측)</div>
+            <input id="supBizNo" type="text" value="615-81-64654" placeholder="사업자등록번호" class="h-9 px-2.5 rounded-lg border border-slate-300 bg-white font-bold" />
+            <input id="supOwner" type="text" value="류광열" placeholder="대표자 성명" class="h-9 px-2.5 rounded-lg border border-slate-300 bg-white font-bold" />
+            <input id="supAddr" type="text" value="경남 김해시 진례면 테크노밸리로 59" placeholder="사업장 주소" class="col-span-2 h-9 px-2.5 rounded-lg border border-slate-300 bg-white font-bold" />
+          </div>
+        </div>
+      </details>
+    </section>
+
+    <!-- 2. 출하 내역 입력 (탭 3종: SKIRT·LVD / WING BUSH / 호성단조) -->
+    <section class="no-print bg-white rounded-2xl border-2 border-blue-200 p-4 shadow-sm space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-sm font-black text-slate-900">2. 출하 내역 입력</h2>
+        <div class="flex flex-wrap gap-1.5">
+          <button type="button" data-ship-tab="skirt" class="tab-btn active px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-extrabold transition">SKIRT · LVD (S/N · QR)</button>
+          <button type="button" data-ship-tab="wb" class="tab-btn px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-extrabold transition">WING BUSH (소재LOT)</button>
+          <button type="button" data-ship-tab="forging" class="tab-btn px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-extrabold transition">호성단조 (3종)</button>
+          <button type="button" data-ship-tab="outsource" class="tab-btn px-3 py-1.5 rounded-lg border border-purple-300 text-purple-800 bg-purple-50 text-xs font-extrabold transition">가공외주 (매입)</button>
+        </div>
+      </div>
+
+      <!-- 탭 1: SKIRT · LVD (쇼트번호 S/N 또는 QR 스캔) -->
+      <div id="shipSkirtPanel" class="flex flex-col sm:flex-row gap-2">
+        <input id="scanInput" type="text" class="flex-1 h-12 px-4 rounded-xl border-2 border-blue-400 bg-blue-50/40 font-bold text-sm focus:outline-none focus:bg-white" placeholder="쇼트번호(S/N) 입력 (예: 661~665 또는 661,662,665) 후 Enter / QR 스캔" autocomplete="off" />
+        <button id="btnAddScan" type="button" class="h-12 px-5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-black transition whitespace-nowrap">추가</button>
+      </div>
+
+      <!-- 탭 2: WING BUSH (소재LOT 수기) -->
+      <div id="shipWbPanel" class="hidden grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs">
+        <label class="block">
+          <span class="font-bold text-slate-600">품번</span>
+          <input id="wbPartNo" type="text" value="20W4-8" class="w-full mt-1 h-10 px-3 rounded-lg border border-slate-300 font-black text-indigo-700" />
+        </label>
+        <label class="block">
+          <span class="font-bold text-slate-600">소재LOT</span>
+          <input id="wbHeatLot" type="text" placeholder="예: 3A" class="w-full mt-1 h-10 px-3 rounded-lg border border-slate-300 font-bold" />
+        </label>
+        <label class="block">
+          <span class="font-bold text-slate-600">출하수량 (EA)</span>
+          <input id="wbShipQty" type="number" min="1" placeholder="예: 1000" class="w-full mt-1 h-10 px-3 rounded-lg border border-slate-300 font-black tabular" />
+        </label>
+        <div class="flex items-end gap-1.5">
+          <button id="btnAddWb" type="button" class="flex-1 h-10 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-black transition">추가</button>
+          <button id="btnSampleWb" type="button" class="h-10 px-3 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-700 font-bold transition">샘플</button>
+        </div>
+      </div>
+
+      <!-- 탭 3: 호성단조 예외 3종 -->
+      <div id="shipForgingPanel" class="hidden grid grid-cols-1 sm:grid-cols-5 gap-2 text-xs">
+        <label class="block">
+          <span class="font-bold text-slate-600">품번</span>
+          <select id="fgPartNo" class="w-full mt-1 h-10 px-2.5 rounded-lg border border-slate-300 font-black text-orange-800 bg-white">
+            <option value="P5875E00">P5875E00 (250EA)</option>
+            <option value="P5982E00">P5982E00 (200EA)</option>
+            <option value="P6120E00">P6120E00 (200EA)</option>
+          </select>
+        </label>
+        <label class="block">
+          <span class="font-bold text-slate-600">LOT.NO</span>
+          <input id="fgLot" type="text" placeholder="예: FZWO4" class="w-full mt-1 h-10 px-3 rounded-lg border border-slate-300 font-bold" />
+        </label>
+        <label class="block">
+          <span class="font-bold text-slate-600">박스 수</span>
+          <input id="fgBoxes" type="number" min="1" value="1" class="w-full mt-1 h-10 px-3 rounded-lg border border-slate-300 font-black tabular" />
+        </label>
+        <label class="block">
+          <span class="font-bold text-slate-600">총 수량 (수정 가능)</span>
+          <input id="fgTotalQty" type="number" min="1" value="250" class="w-full mt-1 h-10 px-3 rounded-lg border border-orange-300 bg-orange-50 font-black text-orange-900 tabular" />
+        </label>
+        <div class="flex items-end">
+          <button id="btnAddForging" type="button" class="w-full h-10 rounded-lg bg-orange-600 hover:bg-orange-700 text-white font-black transition">추가</button>
+        </div>
+      </div>
+
+      <!-- 탭 4: 가공외주 (매입: PLATE · STEEL BUSHING · SEAT REAR SPRING · TIE ROD) -->
+      <div id="shipOutsourcePanel" class="hidden grid grid-cols-1 sm:grid-cols-5 gap-2 text-xs">
+        <label class="block sm:col-span-2">
+          <span class="font-bold text-purple-800">가공외주 품번 (G열 외주매입단가 적용)</span>
+          <select id="osPartNo" class="w-full mt-1 h-10 px-2.5 rounded-lg border border-purple-300 font-black text-purple-900 bg-white">
+            <option value="9382B270">9382B270 · 4.5INNER (성철엠텍)</option>
+            <option value="9385B460">9385B460 · 4.0OUTER (성철엠텍)</option>
+            <option value="9384B460">9384B460 · 4.0INNER (성철엠텍)</option>
+            <option value="97136500">97136500 · 3.5OUTER (성철엠텍)</option>
+            <option value="97146500">97146500 · 3.5INNER (성철엠텍)</option>
+            <option value="97198400">97198400 · 3.0OUTER (성철엠텍)</option>
+            <option value="97208400">97208400 · 3.0INNER (성철엠텍)</option>
+            <option value="A167331563-S">A167331563-S · STEEL BUSHING (성철엠텍)</option>
+            <option value="HC3W-5783-AA-S">HC3W-5783-AA-S · SEAT REAR SPRING (성철엠텍)</option>
+            <option value="62923F">62923F · TIE ROD (대산ENG)</option>
+            <option value="63545F">63545F · TIE ROD (대산ENG)</option>
+            <option value="63612F">63612F · TIE ROD (대산ENG)</option>
+          </select>
+        </label>
+        <label class="block">
+          <span class="font-bold text-slate-600">소재LOT</span>
+          <input id="osLot" type="text" placeholder="예: P261224A" class="w-full mt-1 h-10 px-3 rounded-lg border border-slate-300 font-bold" />
+        </label>
+        <label class="block">
+          <span class="font-bold text-slate-600">수량 (EA)</span>
+          <input id="osQty" type="number" min="1" placeholder="예: 1000" class="w-full mt-1 h-10 px-3 rounded-lg border border-purple-300 bg-purple-50 font-black text-purple-900 tabular" />
+        </label>
+        <div class="flex items-end">
+          <button id="btnAddOutsource" type="button" class="w-full h-10 rounded-lg bg-purple-700 hover:bg-purple-800 text-white font-black transition">매입 추가</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. 거래명세표 미리보기 / 인쇄 영역 (A4 2단: 상단 파란색 공급받는자용 + 하단 빨간색 공급자용) -->
+    <section id="statementWrap" class="space-y-4">
+      <!-- 상단: 공급받는자 보관용 (파란색) -->
+      <div id="statementCustomer" class="statement-copy bg-white border-2 border-blue-700 p-4 shadow-sm space-y-2 text-[11px]">
+        <div class="flex items-end justify-between pb-1">
+          <div class="st-doc-info text-xs font-bold text-slate-800">거래일자: - | NO: -</div>
+          <h2 class="text-xl font-black tracking-[0.25em] text-blue-800">거래명세표 <span class="text-xs tracking-normal font-extrabold">(공급받는자 보관용)</span></h2>
+          <div class="text-[11px] font-bold text-slate-600">VAT 별도</div>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5">
+          <table class="w-full border-collapse border border-blue-700">
+            <tr>
+              <th rowspan="3" class="w-6 bg-blue-50 border border-blue-700 text-blue-900 font-black text-center leading-tight">공<br>급<br>받<br>는<br>자</th>
+              <th class="w-16 bg-blue-50 border border-blue-700 text-blue-900 py-1 px-1">등록번호</th>
+              <td colspan="3" class="st-cust-bizno border border-blue-700 py-1 px-2 font-black text-center tracking-wider">615-81-13816</td>
+            </tr>
+            <tr>
+              <th class="bg-blue-50 border border-blue-700 text-blue-900 py-1 px-1">상호</th>
+              <td class="st-customer border border-blue-700 py-1 px-2 font-black text-center">(주)세원금속</td>
+              <th class="w-12 bg-blue-50 border border-blue-700 text-blue-900 py-1 px-1">대표</th>
+              <td class="st-cust-owner border border-blue-700 py-1 px-2 font-black text-center">이정희</td>
+            </tr>
+            <tr>
+              <th class="bg-blue-50 border border-blue-700 text-blue-900 py-1 px-1">주소</th>
+              <td colspan="3" class="st-cust-addr border border-blue-700 py-1 px-2 font-bold">경남 김해시 진례면 테크노밸리로 148</td>
+            </tr>
+          </table>
+          <table class="w-full border-collapse border border-blue-700">
+            <tr>
+              <th rowspan="3" class="w-6 bg-blue-50 border border-blue-700 text-blue-900 font-black text-center leading-tight">공<br>급<br>자</th>
+              <th class="w-16 bg-blue-50 border border-blue-700 text-blue-900 py-1 px-1">등록번호</th>
+              <td colspan="3" class="st-sup-bizno border border-blue-700 py-1 px-2 font-black text-center tracking-wider">615-81-64654</td>
+            </tr>
+            <tr>
+              <th class="bg-blue-50 border border-blue-700 text-blue-900 py-1 px-1">상호</th>
+              <td class="st-supplier border border-blue-700 py-1 px-2 font-black text-center">(주)세원테크</td>
+              <th class="w-12 bg-blue-50 border border-blue-700 text-blue-900 py-1 px-1">대표</th>
+              <td class="st-sup-owner border border-blue-700 py-1 px-2 font-black text-center">류광열</td>
+            </tr>
+            <tr>
+              <th class="bg-blue-50 border border-blue-700 text-blue-900 py-1 px-1">주소</th>
+              <td colspan="3" class="st-sup-addr border border-blue-700 py-1 px-2 font-bold">경남 김해시 진례면 테크노밸리로 59</td>
+            </tr>
+          </table>
+        </div>
+        <div class="grid grid-cols-12 border border-blue-700 items-center text-xs">
+          <div class="col-span-2 bg-blue-50 text-blue-900 font-black py-1.5 px-2 text-center border-r border-blue-700">합계금액 (VAT포함)</div>
+          <div class="col-span-6 py-1.5 px-3 text-right font-black text-sm tabular">₩ <span class="st-grand-total">0</span> 원정</div>
+          <div class="col-span-2 bg-blue-50 text-blue-900 font-black py-1.5 px-2 text-center border-l border-r border-blue-700">총 수량</div>
+          <div class="col-span-2 py-1.5 px-2 text-right font-black tabular"><span class="st-sum-qty">0</span> EA</div>
+        </div>
+        <table class="w-full border-collapse border border-blue-700 text-[11px]">
+          <thead>
+            <tr class="bg-blue-50 text-blue-900">
+              <th class="py-1.5 px-2 border border-blue-700">품명</th>
+              <th class="py-1.5 px-2 border border-blue-700">품번</th>
+              <th class="py-1.5 px-2 border border-blue-700">LOT.NO</th>
+              <th class="py-1.5 px-1.5 border border-blue-700 w-12">단위</th>
+              <th class="py-1.5 px-2 border border-blue-700 text-right w-20">납품수량</th>
+              <th class="py-1.5 px-2 border border-blue-700 text-right w-20">단가</th>
+              <th class="py-1.5 px-2 border border-blue-700 text-right w-24">금액</th>
+              <th class="py-1.5 px-2 border border-blue-700 text-right w-20">부가세</th>
+              <th class="py-1.5 px-2 border border-blue-700 w-24">비고</th>
+            </tr>
+          </thead>
+          <tbody id="shipTableBody"></tbody>
+          <tfoot>
+            <tr class="bg-blue-50 font-black text-blue-900">
+              <td colspan="4" class="py-1.5 px-2 text-center border border-blue-700">합계</td>
+              <td class="st-sum-qty py-1.5 px-2 text-right border border-blue-700 tabular">0</td>
+              <td class="border border-blue-700"></td>
+              <td class="st-sum-supply py-1.5 px-2 text-right border border-blue-700 tabular">0</td>
+              <td class="st-sum-vat py-1.5 px-2 text-right border border-blue-700 tabular">0</td>
+              <td class="border border-blue-700"></td>
+            </tr>
+          </tfoot>
+        </table>
+        <div class="grid grid-cols-12 border border-blue-700 text-xs">
+          <div class="col-span-2 bg-blue-50 text-blue-900 font-black py-1.5 text-center border-r border-blue-700">납품자</div>
+          <div class="col-span-4 py-1.5 px-3 text-right text-slate-400 border-r border-blue-700">(서명 / 인)</div>
+          <div class="col-span-2 bg-blue-50 text-blue-900 font-black py-1.5 text-center border-r border-blue-700">인수자</div>
+          <div class="col-span-4 py-1.5 px-3 text-right text-slate-400">(서명 / 인)</div>
+        </div>
+      </div>
+
+      <!-- 절취선 -->
+      <div class="flex items-center gap-2 text-[10px] font-bold text-slate-400">
+        <div class="flex-1 border-t border-dashed border-slate-400"></div>
+        <span>✂ 절취선</span>
+        <div class="flex-1 border-t border-dashed border-slate-400"></div>
+      </div>
+
+      <!-- 하단: 공급자 보관용 (빨간색) -->
+      <div id="statementSupplier" class="statement-copy bg-white border-2 border-rose-700 p-4 shadow-sm space-y-2 text-[11px]">
+        <div class="flex items-end justify-between pb-1">
+          <div class="st-doc-info text-xs font-bold text-slate-800">거래일자: - | NO: -</div>
+          <h2 class="text-xl font-black tracking-[0.25em] text-rose-800">거래명세표 <span class="text-xs tracking-normal font-extrabold">(공급자 보관용)</span></h2>
+          <div class="text-[11px] font-bold text-slate-600">VAT 별도</div>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5">
+          <table class="w-full border-collapse border border-rose-700">
+            <tr>
+              <th rowspan="3" class="w-6 bg-rose-50 border border-rose-700 text-rose-900 font-black text-center leading-tight">공<br>급<br>받<br>는<br>자</th>
+              <th class="w-16 bg-rose-50 border border-rose-700 text-rose-900 py-1 px-1">등록번호</th>
+              <td colspan="3" class="st-cust-bizno border border-rose-700 py-1 px-2 font-black text-center tracking-wider">615-81-13816</td>
+            </tr>
+            <tr>
+              <th class="bg-rose-50 border border-rose-700 text-rose-900 py-1 px-1">상호</th>
+              <td class="st-customer border border-rose-700 py-1 px-2 font-black text-center">(주)세원금속</td>
+              <th class="w-12 bg-rose-50 border border-rose-700 text-rose-900 py-1 px-1">대표</th>
+              <td class="st-cust-owner border border-rose-700 py-1 px-2 font-black text-center">이정희</td>
+            </tr>
+            <tr>
+              <th class="bg-rose-50 border border-rose-700 text-rose-900 py-1 px-1">주소</th>
+              <td colspan="3" class="st-cust-addr border border-rose-700 py-1 px-2 font-bold">경남 김해시 진례면 테크노밸리로 148</td>
+            </tr>
+          </table>
+          <table class="w-full border-collapse border border-rose-700">
+            <tr>
+              <th rowspan="3" class="w-6 bg-rose-50 border border-rose-700 text-rose-900 font-black text-center leading-tight">공<br>급<br>자</th>
+              <th class="w-16 bg-rose-50 border border-rose-700 text-rose-900 py-1 px-1">등록번호</th>
+              <td colspan="3" class="st-sup-bizno border border-rose-700 py-1 px-2 font-black text-center tracking-wider">615-81-64654</td>
+            </tr>
+            <tr>
+              <th class="bg-rose-50 border border-rose-700 text-rose-900 py-1 px-1">상호</th>
+              <td class="st-supplier border border-rose-700 py-1 px-2 font-black text-center">(주)세원테크</td>
+              <th class="w-12 bg-rose-50 border border-rose-700 text-rose-900 py-1 px-1">대표</th>
+              <td class="st-sup-owner border border-rose-700 py-1 px-2 font-black text-center">류광열</td>
+            </tr>
+            <tr>
+              <th class="bg-rose-50 border border-rose-700 text-rose-900 py-1 px-1">주소</th>
+              <td colspan="3" class="st-sup-addr border border-rose-700 py-1 px-2 font-bold">경남 김해시 진례면 테크노밸리로 59</td>
+            </tr>
+          </table>
+        </div>
+        <div class="grid grid-cols-12 border border-rose-700 items-center text-xs">
+          <div class="col-span-2 bg-rose-50 text-rose-900 font-black py-1.5 px-2 text-center border-r border-rose-700">합계금액 (VAT포함)</div>
+          <div class="col-span-6 py-1.5 px-3 text-right font-black text-sm tabular">₩ <span class="st-grand-total">0</span> 원정</div>
+          <div class="col-span-2 bg-rose-50 text-rose-900 font-black py-1.5 px-2 text-center border-l border-r border-rose-700">총 수량</div>
+          <div class="col-span-2 py-1.5 px-2 text-right font-black tabular"><span class="st-sum-qty">0</span> EA</div>
+        </div>
+        <table class="w-full border-collapse border border-rose-700 text-[11px]">
+          <thead>
+            <tr class="bg-rose-50 text-rose-900">
+              <th class="py-1.5 px-2 border border-rose-700">품명</th>
+              <th class="py-1.5 px-2 border border-rose-700">품번</th>
+              <th class="py-1.5 px-2 border border-rose-700">LOT.NO</th>
+              <th class="py-1.5 px-1.5 border border-rose-700 w-12">단위</th>
+              <th class="py-1.5 px-2 border border-rose-700 text-right w-20">납품수량</th>
+              <th class="py-1.5 px-2 border border-rose-700 text-right w-20">단가</th>
+              <th class="py-1.5 px-2 border border-rose-700 text-right w-24">금액</th>
+              <th class="py-1.5 px-2 border border-rose-700 text-right w-20">부가세</th>
+              <th class="py-1.5 px-2 border border-rose-700 w-24">비고</th>
+            </tr>
+          </thead>
+          <tbody id="shipTableBodyCopy"></tbody>
+          <tfoot>
+            <tr class="bg-rose-50 font-black text-rose-900">
+              <td colspan="4" class="py-1.5 px-2 text-center border border-rose-700">합계</td>
+              <td class="st-sum-qty py-1.5 px-2 text-right border border-rose-700 tabular">0</td>
+              <td class="border border-rose-700"></td>
+              <td class="st-sum-supply py-1.5 px-2 text-right border border-rose-700 tabular">0</td>
+              <td class="st-sum-vat py-1.5 px-2 text-right border border-rose-700 tabular">0</td>
+              <td class="border border-rose-700"></td>
+            </tr>
+          </tfoot>
+        </table>
+        <div class="grid grid-cols-12 border border-rose-700 text-xs">
+          <div class="col-span-2 bg-rose-50 text-rose-900 font-black py-1.5 text-center border-r border-rose-700">납품자</div>
+          <div class="col-span-4 py-1.5 px-3 text-right text-slate-400 border-r border-rose-700">(서명 / 인)</div>
+          <div class="col-span-2 bg-rose-50 text-rose-900 font-black py-1.5 text-center border-r border-rose-700">인수자</div>
+          <div class="col-span-4 py-1.5 px-3 text-right text-slate-400">(서명 / 인)</div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- 토스트 메시지 -->
+  <div id="toast" class="no-print fixed bottom-6 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-5 py-2.5 rounded-full text-sm font-bold shadow-lg opacity-0 pointer-events-none transition-opacity duration-200 z-50"></div>
+
+  <script>
+    (function () {
+      const GOOGLE_SHEET_URL = 'https://script.google.com/macros/s/AKfycbxuJ_5DnbLc4sFoU_wkjVOLKZY1jpf5_fq_CnoszyJKvMjQBHWpZQiIRxFYJlhtHm1LBw/exec';
+      let priceMap = {
+        '09543201': { partName: 'M9R', unitPrice: 2800 },
+        '20W4-8': { partName: 'WING BUSH', unitPrice: 3752 }
+      };
+      let shipItems = [];
+
+      const fmt = (n) => (Number(n) || 0).toLocaleString('ko-KR');
+      const pad = (n) => String(n).padStart(2, '0');
+      const todayIso = () => {
+        const d = new Date();
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+      };
+
+      let toastTimer = null;
+      function showToast(msg, type) {
+        const el = document.getElementById('toast');
+        if (!el) return;
+        el.textContent = msg;
+        el.className = 'no-print fixed bottom-6 left-1/2 -translate-x-1/2 px-5 py-2.5 rounded-full text-sm font-bold shadow-lg transition-opacity duration-200 z-50 text-white ' +
+          (type === 'error' ? 'bg-rose-600 opacity-100' : 'bg-slate-900 opacity-100');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { el.classList.remove('opacity-100'); el.classList.add('opacity-0'); }, 2300);
+      }
+
+      function expandSnInput(raw) {
+        const list = [];
+        const tokens = String(raw || '').split(/[,\s]+/).map(s => s.trim()).filter(Boolean);
+        tokens.forEach(tok => {
+          const rangeMatch = tok.match(/^(\d+)\s*[~-]\s*(\d+)$/);
+          if (rangeMatch) {
+            const start = Number(rangeMatch[1]);
+            const end = Number(rangeMatch[2]);
+            if (start <= end && (end - start) <= 50) {
+              for (let n = start; n <= end; n++) list.push(String(n));
+            } else {
+              list.push(tok);
+            }
+          } else {
+            list.push(tok);
+          }
+        });
+        return Array.from(new Set(list));
+      }
+
+      async function addFromInput() {
+        const raw = document.getElementById('scanInput').value.trim();
+        if (!raw) return;
+        if (raw.includes('|')) {
+          const p = raw.split('|').map(s => s.trim());
+          const partName = p[1] || '';
+          const partNo = p[2] || '';
+          const lot = p[3] || '';
+          const boxNo = p[4] || '';
+          const qty = Number(String(p[5] || '').replace(/\D/g, '')) || 0;
+          const price = (priceMap[partNo] && priceMap[partNo].unitPrice) || 0;
+          const merged = pushOrMergeShipItem({ partNo, partName: partName || (priceMap[partNo]?.partName || partNo), lot, boxNo, memo: '', weighedQty: qty, qty, unitPrice: price, rawQR: raw });
+          renderTable();
+          document.getElementById('scanInput').value = '';
+          showToast(`[${partNo} / ${lot}] 쇼트 ${boxNo}번 ${merged ? '합산 완료' : '추가 완료'}`);
+          return;
+        }
+
+        // 단일/범위(661~665)/다중(661,662,665) 쇼트번호(S/N) 일괄 조회 및 합산
+        const snList = expandSnInput(raw);
+        if (snList.length === 0) return;
+        showToast(`쇼트번호 ${snList.length}건 조회 중...`);
+
+        let foundCount = 0;
+        const missing = [];
+        const results = await Promise.all(
+          snList.map(sn =>
+            fetch(`${GOOGLE_SHEET_URL}?action=sewonLookup&sn=${encodeURIComponent(sn)}`)
+              .then(r => r.json())
+              .then(res => ({ sn, res }))
+              .catch(() => ({ sn, res: null }))
+          )
+        );
+
+        results.forEach(({ sn, res }) => {
+          if (res && res.ok && res.found) {
+            const f = res.found;
+            const price = (priceMap[f.partNo] && priceMap[f.partNo].unitPrice) || 0;
+            const builtQR = `${todayIso().replace(/-/g, '')}|${f.partName}|${f.partNo}|${f.lot}|${f.boxNo}|${f.weighedQty}`;
+            pushOrMergeShipItem({
+              partNo: f.partNo,
+              partName: f.partName,
+              lot: f.lot,
+              boxNo: f.boxNo,
+              memo: '',
+              weighedQty: f.weighedQty,
+              qty: f.weighedQty,
+              unitPrice: price,
+              rawQR: builtQR
+            });
+            foundCount++;
+          } else {
+            missing.push(sn);
+          }
+        });
+
+        renderTable();
+        document.getElementById('scanInput').value = '';
+        if (foundCount > 0 && missing.length === 0) {
+          showToast(`쇼트번호 ${foundCount}건 자동 조회 · 합산 완료!`);
+        } else if (foundCount > 0 && missing.length > 0) {
+          showToast(`${foundCount}건 추가 완료 / 미조회: ${missing.join(', ')}`, 'error');
+        } else {
+          showToast(`입력한 쇼트번호(${missing.join(', ')})를 찾지 못했습니다.`, 'error');
+        }
+      }
+
+      function syncHeaderInfo() {
+        const d = document.getElementById('shipDate').value || todayIso();
+        const doc = document.getElementById('docNo').value || `${d.replace(/-/g, '')}-01`;
+        const sup = document.getElementById('supplierName').value || '(주)세원테크';
+        const cust = document.getElementById('customerName').value || '(주)세원금속';
+        const map = [
+          ['.st-doc-info', `거래일자: ${d} | NO: ${doc}`],
+          ['.st-supplier', sup],
+          ['.st-customer', cust],
+          ['.st-sup-bizno', document.getElementById('supBizNo').value || '615-81-64654'],
+          ['.st-sup-owner', document.getElementById('supOwner').value || '류광열'],
+          ['.st-sup-addr', document.getElementById('supAddr').value || '경남 김해시 진례면 테크노밸리로 59'],
+          ['.st-cust-bizno', document.getElementById('custBizNo').value || '615-81-13816'],
+          ['.st-cust-owner', document.getElementById('custOwner').value || '이정희'],
+          ['.st-cust-addr', document.getElementById('custAddr').value || '경남 김해시 진례면 테크노밸리로 148']
+        ];
+        map.forEach(([sel, val]) => {
+          document.querySelectorAll(sel).forEach(el => { el.textContent = val; });
+        });
+      }
+
+      function renderTable() {
+        const tbody = document.getElementById('shipTableBody');
+        const tbodyCopy = document.getElementById('shipTableBodyCopy');
+        let sumQty = 0, sumSupply = 0, sumVat = 0;
+
+        const buildRows = (borderCls) => {
+          let html = '';
+          const totalRows = Math.max(9, shipItems.length);
+          for (let i = 0; i < totalRows; i++) {
+            const it = shipItems[i];
+            if (it) {
+              const supply = (Number(it.qty) || 0) * (Number(it.unitPrice) || 0);
+              const vat = Math.round(supply * 0.1);
+              html += `<tr>
+                <td class="py-1 px-2 border ${borderCls} font-bold">${it.partName}</td>
+                <td class="py-1 px-2 border ${borderCls} font-bold">${it.partNo}</td>
+                <td class="py-1 px-2 border ${borderCls} text-center">${it.lot}</td>
+                <td class="py-1 px-1.5 border ${borderCls} text-center">EA</td>
+                <td class="py-0.5 px-1 border ${borderCls} text-right tabular font-bold">
+                  <input type="number" min="0" data-qty-idx="${i}" value="${Number(it.qty) || 0}" class="w-full text-right tabular font-bold bg-transparent outline-none focus:bg-yellow-50" />
+                </td>
+                <td class="py-0.5 px-1 border ${borderCls} text-right tabular">
+                  <input type="number" min="0" data-price-idx="${i}" value="${Number(it.unitPrice) || 0}" class="w-full text-right tabular bg-transparent outline-none focus:bg-yellow-50" />
+                </td>
+                <td data-supply-idx="${i}" class="py-1 px-2 border ${borderCls} text-right tabular font-bold">${fmt(supply)}</td>
+                <td data-vat-idx="${i}" class="py-1 px-2 border ${borderCls} text-right tabular">${fmt(vat)}</td>
+                <td class="py-1 px-1 border ${borderCls} text-center text-[10px]">
+                  <div class="flex items-center gap-0.5">
+                    <input type="text" data-memo-idx="${i}" value="${(it.memo || '').replace(/"/g, '&quot;')}" placeholder="" class="w-full text-center text-[10px] bg-transparent outline-none focus:bg-yellow-50" />
+                    <button type="button" data-del-idx="${i}" class="no-print shrink-0 px-1 text-rose-500 hover:text-rose-700 font-black" title="이 줄 삭제">×</button>
+                  </div>
+                </td>
+              </tr>`;
+            } else {
+              html += `<tr class="h-6">
+                <td class="border ${borderCls}"></td><td class="border ${borderCls}"></td><td class="border ${borderCls}"></td>
+                <td class="border ${borderCls}"></td><td class="border ${borderCls}"></td><td class="border ${borderCls}"></td>
+                <td class="border ${borderCls}"></td><td class="border ${borderCls}"></td><td class="border ${borderCls}"></td>
+              </tr>`;
+            }
+          }
+          return html;
+        };
+
+        shipItems.forEach(it => {
+          const supply = (Number(it.qty) || 0) * (Number(it.unitPrice) || 0);
+          sumQty += Number(it.qty) || 0;
+          sumSupply += supply;
+          sumVat += Math.round(supply * 0.1);
+        });
+
+        tbody.innerHTML = buildRows('border-blue-700');
+        tbodyCopy.innerHTML = buildRows('border-rose-700');
+
+        document.querySelectorAll('.st-sum-qty').forEach(el => { el.textContent = fmt(sumQty); });
+        document.querySelectorAll('.st-sum-supply').forEach(el => { el.textContent = fmt(sumSupply); });
+        document.querySelectorAll('.st-sum-vat').forEach(el => { el.textContent = fmt(sumVat); });
+        document.querySelectorAll('.st-grand-total').forEach(el => { el.textContent = fmt(sumSupply + sumVat); });
+
+        // 합계만 즉시 재계산하는 헬퍼
+        const recalcTotals = (changedIdx) => {
+          let tQty = 0, tSupply = 0, tVat = 0;
+          shipItems.forEach((item, k) => {
+            const q = Number(item.qty) || 0;
+            const p = Number(item.unitPrice) || 0;
+            const s = q * p;
+            const v = Math.round(s * 0.1);
+            tQty += q; tSupply += s; tVat += v;
+            if (k === changedIdx) {
+              document.querySelectorAll(`[data-supply-idx="${k}"]`).forEach(el => { el.textContent = fmt(s); });
+              document.querySelectorAll(`[data-vat-idx="${k}"]`).forEach(el => { el.textContent = fmt(v); });
+            }
+          });
+          document.querySelectorAll('.st-sum-qty').forEach(el => { el.textContent = fmt(tQty); });
+          document.querySelectorAll('.st-sum-supply').forEach(el => { el.textContent = fmt(tSupply); });
+          document.querySelectorAll('.st-sum-vat').forEach(el => { el.textContent = fmt(tVat); });
+          document.querySelectorAll('.st-grand-total').forEach(el => { el.textContent = fmt(tSupply + tVat); });
+        };
+
+        // 납품수량 직접 수정 시 양쪽 명세표 실시간 동기화
+        document.querySelectorAll('input[data-qty-idx]').forEach(inp => {
+          inp.addEventListener('input', (e) => {
+            const idx = Number(e.target.dataset.qtyIdx);
+            if (!shipItems[idx]) return;
+            const val = Math.max(0, Number(e.target.value) || 0);
+            shipItems[idx].qty = val;
+            document.querySelectorAll(`input[data-qty-idx="${idx}"]`).forEach(other => {
+              if (other !== e.target) other.value = val;
+            });
+            recalcTotals(idx);
+          });
+        });
+
+        // 단가 직접 수정 시 양쪽 명세표 실시간 동기화
+        document.querySelectorAll('input[data-price-idx]').forEach(inp => {
+          inp.addEventListener('input', (e) => {
+            const idx = Number(e.target.dataset.priceIdx);
+            if (!shipItems[idx]) return;
+            const val = Math.max(0, Number(e.target.value) || 0);
+            shipItems[idx].unitPrice = val;
+            document.querySelectorAll(`input[data-price-idx="${idx}"]`).forEach(other => {
+              if (other !== e.target) other.value = val;
+            });
+            recalcTotals(idx);
+          });
+        });
+
+        // 비고란 직접 입력 시 양쪽 명세표(공급받는자용 / 공급자용) 실시간 동기화
+        document.querySelectorAll('input[data-memo-idx]').forEach(inp => {
+          inp.addEventListener('input', (e) => {
+            const idx = Number(e.target.dataset.memoIdx);
+            if (!shipItems[idx]) return;
+            shipItems[idx].memo = e.target.value;
+            document.querySelectorAll(`input[data-memo-idx="${idx}"]`).forEach(other => {
+              if (other !== e.target) other.value = e.target.value;
+            });
+          });
+        });
+
+        // 개별 행 삭제 버튼
+        document.querySelectorAll('button[data-del-idx]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const idx = Number(btn.dataset.delIdx);
+            shipItems.splice(idx, 1);
+            renderTable();
+            showToast('선택한 줄을 삭제했습니다.');
+          });
+        });
+      }
+
+      // 같은 품번 + LOT.NO는 자동으로 수량 합산하여 1줄로 표시
+      function pushOrMergeShipItem(newItem) {
+        const idx = shipItems.findIndex(it => it.partNo === newItem.partNo && it.lot === newItem.lot);
+        if (idx !== -1) {
+          shipItems[idx].qty = (Number(shipItems[idx].qty) || 0) + (Number(newItem.qty) || 0);
+          shipItems[idx].weighedQty = (Number(shipItems[idx].weighedQty) || 0) + (Number(newItem.weighedQty) || 0);
+          return true;
+        }
+        shipItems.push(newItem);
+        return false;
+      }
+
+      // 탭 전환
+      const DEFAULT_PARTY = {
+        custName: '(주)세원금속', custBizNo: '615-81-13816', custOwner: '이정희', custAddr: '경남 김해시 진례면 테크노밸리로 148',
+        supName: '(주)세원테크', supBizNo: '615-81-64654', supOwner: '류광열', supAddr: '경남 김해시 진례면 테크노밸리로 59'
+      };
+      function applyPartyByTab(tab) {
+        if (tab === 'outsource') {
+          const partNo = document.getElementById('osPartNo').value;
+          const vendor = (priceMap[partNo] && priceMap[partNo].vendor) || (OUTSOURCE_FALLBACK[partNo] && OUTSOURCE_FALLBACK[partNo].vendor) || '성철엠텍';
+          document.getElementById('customerName').value = DEFAULT_PARTY.supName;
+          document.getElementById('custBizNo').value = DEFAULT_PARTY.supBizNo;
+          document.getElementById('custOwner').value = DEFAULT_PARTY.supOwner;
+          document.getElementById('custAddr').value = DEFAULT_PARTY.supAddr;
+          document.getElementById('supplierName').value = vendor;
+          document.getElementById('supBizNo').value = '';
+          document.getElementById('supOwner').value = '';
+          document.getElementById('supAddr').value = '';
+        } else {
+          document.getElementById('customerName').value = DEFAULT_PARTY.custName;
+          document.getElementById('custBizNo').value = DEFAULT_PARTY.custBizNo;
+          document.getElementById('custOwner').value = DEFAULT_PARTY.custOwner;
+          document.getElementById('custAddr').value = DEFAULT_PARTY.custAddr;
+          document.getElementById('supplierName').value = DEFAULT_PARTY.supName;
+          document.getElementById('supBizNo').value = DEFAULT_PARTY.supBizNo;
+          document.getElementById('supOwner').value = DEFAULT_PARTY.supOwner;
+          document.getElementById('supAddr').value = DEFAULT_PARTY.supAddr;
+        }
+        syncHeaderInfo();
+      }
+
+      document.querySelectorAll('[data-ship-tab]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('[data-ship-tab]').forEach(x => x.classList.remove('active'));
+          btn.classList.add('active');
+          const tab = btn.dataset.shipTab;
+          document.getElementById('shipSkirtPanel').classList.toggle('hidden', tab !== 'skirt');
+          document.getElementById('shipWbPanel').classList.toggle('hidden', tab !== 'wb');
+          document.getElementById('shipForgingPanel').classList.toggle('hidden', tab !== 'forging');
+          document.getElementById('shipOutsourcePanel').classList.toggle('hidden', tab !== 'outsource');
+          applyPartyByTab(tab);
+        });
+      });
+
+      document.getElementById('osPartNo').addEventListener('change', () => {
+        applyPartyByTab('outsource');
+      });
+
+      const OUTSOURCE_FALLBACK = {
+        '9382B270': { partName: '4.5INNER', outsourcePrice: 350, vendor: '성철엠텍' },
+        '9385B460': { partName: '4.0OUTER', outsourcePrice: 300, vendor: '성철엠텍' },
+        '9384B460': { partName: '4.0INNER', outsourcePrice: 300, vendor: '성철엠텍' },
+        '97136500': { partName: '3.5OUTER', outsourcePrice: 290, vendor: '성철엠텍' },
+        '97146500': { partName: '3.5INNER', outsourcePrice: 290, vendor: '성철엠텍' },
+        '97198400': { partName: '3.0OUTER', outsourcePrice: 290, vendor: '성철엠텍' },
+        '97208400': { partName: '3.0INNER', outsourcePrice: 290, vendor: '성철엠텍' },
+        'A167331563-S': { partName: 'STEEL BUSHING', outsourcePrice: 0, vendor: '성철엠텍' },
+        'HC3W-5783-AA-S': { partName: 'SEAT REAR SPRING', outsourcePrice: 0, vendor: '성철엠텍' },
+        '62923F': { partName: 'TIE ROD', outsourcePrice: 600, vendor: '대산ENG' },
+        '63545F': { partName: 'TIE ROD', outsourcePrice: 500, vendor: '대산ENG' },
+        '63612F': { partName: 'TIE ROD', outsourcePrice: 500, vendor: '대산ENG' }
+      };
+
+      document.getElementById('btnAddOutsource').addEventListener('click', () => {
+        const partNo = document.getElementById('osPartNo').value;
+        const lot = document.getElementById('osLot').value.trim() || '-';
+        const qty = Number(document.getElementById('osQty').value) || 0;
+        if (qty <= 0) {
+          showToast('수량을 정확히 입력해주세요.', 'error');
+          return;
+        }
+        const info = priceMap[partNo] || {};
+        const fb = OUTSOURCE_FALLBACK[partNo] || {};
+        const buyPrice = info.outsourcePrice > 0 ? info.outsourcePrice : (fb.outsourcePrice || 0);
+        const partName = info.partName || fb.partName || partNo;
+        const vendor = info.vendor || fb.vendor || '';
+        const memo = `[외주가공-매입]${vendor ? ' ' + vendor : ''}`;
+        const merged = pushOrMergeShipItem({
+          partNo,
+          partName,
+          lot,
+          boxNo: vendor,
+          memo,
+          weighedQty: qty,
+          qty,
+          unitPrice: buyPrice,
+          rawQR: `OS|${partNo}|${lot}|${qty}`
+        });
+        renderTable();
+        document.getElementById('osQty').value = '';
+        showToast(`[가공외주 매입] ${partName} (${partNo}) ${qty}EA · 단가 ${buyPrice}원 ${merged ? '합산' : '추가'}`);
+      });
+
+      // 호성단조 자동 계산
+      const updateFgCalc = () => {
+        const pNo = document.getElementById('fgPartNo').value;
+        const boxes = Math.max(1, Number(document.getElementById('fgBoxes').value) || 1);
+        const unit = pNo === 'P5875E00' ? 250 : 200;
+        document.getElementById('fgTotalQty').value = boxes * unit;
+      };
+      document.getElementById('fgPartNo').addEventListener('change', updateFgCalc);
+      document.getElementById('fgBoxes').addEventListener('input', updateFgCalc);
+
+      document.getElementById('btnAddScan').addEventListener('click', addFromInput);
+      document.getElementById('scanInput').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); addFromInput(); }
+      });
+
+      document.getElementById('btnAddWb').addEventListener('click', () => {
+        const partNo = document.getElementById('wbPartNo').value.trim() || '20W4-8';
+        const heatLot = document.getElementById('wbHeatLot').value.trim();
+        const qty = Number(document.getElementById('wbShipQty').value) || 0;
+        if (!heatLot || qty <= 0) {
+          showToast('소재LOT와 출하수량을 정확히 입력해주세요.', 'error');
+          return;
+        }
+        const price = (priceMap[partNo] && priceMap[partNo].unitPrice) || 3752;
+        const merged = pushOrMergeShipItem({ partNo, partName: 'WING BUSH', lot: heatLot, boxNo: '', memo: '', weighedQty: 0, qty, unitPrice: price, rawQR: `WB|${partNo}|${heatLot}|${qty}` });
+        renderTable();
+        document.getElementById('wbShipQty').value = '';
+        showToast(`[WING BUSH / 소재LOT ${heatLot}] ${qty}EA ${merged ? '합산 완료' : '추가 완료'}`);
+      });
+
+      document.getElementById('btnAddForging').addEventListener('click', () => {
+        const partNo = document.getElementById('fgPartNo').value;
+        const lot = document.getElementById('fgLot').value.trim() || '-';
+        const qty = Number(document.getElementById('fgTotalQty').value) || 0;
+        if (qty <= 0) {
+          showToast('출하 수량을 입력해주세요.', 'error');
+          return;
+        }
+        const info = priceMap[partNo] || {};
+        const price = info.unitPrice || 0;
+        const partName = info.partName || partNo;
+        const merged = pushOrMergeShipItem({ partNo, partName, lot, boxNo: '', memo: '', weighedQty: qty, qty, unitPrice: price, rawQR: `FG|${partNo}|${lot}|${qty}` });
+        renderTable();
+        showToast(`[호성단조 ${partNo} / LOT ${lot}] ${qty}EA ${merged ? '합산 완료' : '추가 완료'}`);
+      });
+
+      document.getElementById('btnSampleWb').addEventListener('click', () => {
+        const price = (priceMap['20W4-8'] && priceMap['20W4-8'].unitPrice) || 3752;
+        pushOrMergeShipItem({ partNo: '20W4-8', partName: 'WING BUSH', lot: '3A', boxNo: '', memo: '', weighedQty: 0, qty: 1000, unitPrice: price, rawQR: 'WB|20W4-8|3A|1000' });
+        pushOrMergeShipItem({ partNo: '20W4-8', partName: 'WING BUSH', lot: '7K', boxNo: '', memo: '', weighedQty: 0, qty: 800, unitPrice: price, rawQR: 'WB|20W4-8|7K|800' });
+        renderTable();
+        showToast('WING BUSH(20W4-8) 샘플 2건(소재LOT 3A/7K)을 불러왔습니다.');
+      });
+
+      document.getElementById('btnSyncPrices').addEventListener('click', () => {
+        fetch(`${GOOGLE_SHEET_URL}?action=prices`)
+          .then(r => r.json())
+          .then(res => {
+            if (res && res.ok && res.prices) {
+              priceMap = Object.assign(priceMap, res.prices);
+              // 이미 추가된 항목들도 최신 단가·품명으로 즉시 반영
+              shipItems.forEach(it => {
+                const info = priceMap[it.partNo];
+                if (info) {
+                  if (info.unitPrice > 0) it.unitPrice = info.unitPrice;
+                  if (info.partName) it.partName = info.partName;
+                }
+              });
+              renderTable();
+              showToast('구글 시트 품목마스터 단가 동기화 완료!');
+            } else {
+              showToast('단가 데이터를 불러오지 못했습니다.', 'error');
+            }
+          })
+          .catch(() => showToast('단가 동기화 실패', 'error'));
+      });
+
+      document.getElementById('btnSaveSheet').addEventListener('click', () => {
+        if (shipItems.length === 0) {
+          showToast('저장할 출하 내역이 없습니다.', 'error');
+          return;
+        }
+        const shipDate = document.getElementById('shipDate').value || todayIso();
+        const docNo = document.getElementById('docNo').value || `${shipDate.replace(/-/g, '')}-01`;
+        const customer = document.getElementById('customerName').value || '세원금속';
+        const shippedAt = new Date().toLocaleString('ko-KR');
+        const rows = shipItems.map(it => ({
+          shippedAt, shipDate, docNo, customer,
+          partName: it.partName, partNo: it.partNo, lot: it.lot, boxNo: it.boxNo,
+          weighedQty: it.weighedQty, qty: it.qty, unitPrice: it.unitPrice, memo: it.memo || '', rawQR: it.rawQR
+        }));
+        fetch(GOOGLE_SHEET_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ type: 'shipping', dayKey: shipDate.replace(/-/g, ''), rows })
+        })
+          .then(() => showToast('구글 시트 출하기록 저장 완료!'))
+          .catch(() => showToast('저장 중 오류 발생', 'error'));
+      });
+
+      document.getElementById('btnPrint').addEventListener('click', () => window.print());
+      document.getElementById('btnClearItems').addEventListener('click', () => {
+        if (shipItems.length === 0) {
+          showToast('이미 목록이 비어 있습니다.');
+          return;
+        }
+        shipItems = [];
+        renderTable();
+        showToast('거래명세표 목록을 초기화했습니다.');
+      });
+      ['shipDate', 'docNo', 'customerName', 'supplierName', 'supBizNo', 'supOwner', 'supAddr', 'custBizNo', 'custOwner', 'custAddr'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('input', syncHeaderInfo);
+      });
+      // 출하일 변경 시 명세서번호도 날짜 기준으로 자동 갱신
+      document.getElementById('shipDate').addEventListener('change', (e) => {
+        const d = e.target.value || todayIso();
+        document.getElementById('docNo').value = `${d.replace(/-/g, '')}-01`;
+        syncHeaderInfo();
+      });
+
+      document.getElementById('shipDate').value = todayIso();
+      document.getElementById('docNo').value = `${todayIso().replace(/-/g, '')}-01`;
+      syncHeaderInfo();
+      renderTable();
+      // 페이지 진입 시 품목마스터 단가·품명 자동 동기화
+      document.getElementById('btnSyncPrices').click();
+    })();
+  </script>
+</body>
+</html>

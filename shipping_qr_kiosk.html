@@ -542,8 +542,20 @@
         '09543201': { partName: 'M9R', unitPrice: 2800 },
         '20W4-8': { partName: 'WING BUSH', unitPrice: 3752 }
       };
-      let shipItems = [];
-
+      let currentMode = 'sale'; // 'sale' (출하·매출) | 'buy' (매입·외주)
+      let currentBuyVendor = '성철엠텍';
+      let saleItems = [];
+      let buyItemsByVendor = {
+        '성철엠텍': [],
+        '대산ENG': [],
+        '오성테크': []
+      };
+      let shipItems = saleItems; // 현재 활성 탭(매출 또는 매입 업체) 목록 참조
+      function getBuyItems(vendorName) {
+        const key = vendorName || currentBuyVendor || '성철엠텍';
+        if (!Array.isArray(buyItemsByVendor[key])) buyItemsByVendor[key] = [];
+        return buyItemsByVendor[key];
+      }
       const DEFAULT_PARTY = {
         custName: '(주)세원금속', custBizNo: '615-81-13816', custOwner: '이정희', custAddr: '경남 김해시 진례면 테크노밸리로 148',
         supName: '(주)세원테크', supBizNo: '615-81-64654', supOwner: '류광열', supAddr: '경남 김해시 진례면 테크노밸리로 59'
@@ -979,13 +991,28 @@
         document.getElementById('shipOutsourcePanel').classList.toggle('hidden', tab !== 'buy_seongcheol' && tab !== 'buy_daesan');
         document.getElementById('shipOsungPanel').classList.toggle('hidden', tab !== 'buy_osung');
 
-        if (tab === 'buy_seongcheol') fillVendorOptions('성철엠텍');
-        if (tab === 'buy_daesan') fillVendorOptions('대산ENG');
+        if (tab === 'buy_seongcheol') {
+          currentBuyVendor = '성철엠텍';
+          shipItems = getBuyItems('성철엠텍');
+          fillVendorOptions('성철엠텍');
+        } else if (tab === 'buy_daesan') {
+          currentBuyVendor = '대산ENG';
+          shipItems = getBuyItems('대산ENG');
+          fillVendorOptions('대산ENG');
+        } else if (tab === 'buy_osung') {
+          currentBuyVendor = '오성테크';
+          shipItems = getBuyItems('오성테크');
+        } else {
+          shipItems = saleItems;
+        }
         applyPartyByTab(tab);
+        renderTable();
       }
 
       // 1단 메인 탭 전환 (출하·매출 vs 매입·외주)
       document.getElementById('mainModeSale').addEventListener('click', () => {
+        currentMode = 'sale';
+        shipItems = saleItems;
         document.getElementById('mainModeSale').className = 'py-2.5 px-3 rounded-lg text-xs sm:text-sm font-black bg-blue-600 text-white shadow transition';
         document.getElementById('mainModeBuy').className = 'py-2.5 px-3 rounded-lg text-xs sm:text-sm font-black text-slate-600 hover:bg-white transition';
         document.getElementById('saleSubTabs').classList.remove('hidden');
@@ -994,6 +1021,7 @@
       });
 
       document.getElementById('mainModeBuy').addEventListener('click', () => {
+        currentMode = 'buy';
         document.getElementById('mainModeSale').className = 'py-2.5 px-3 rounded-lg text-xs sm:text-sm font-black text-slate-600 hover:bg-white transition';
         document.getElementById('mainModeBuy').className = 'py-2.5 px-3 rounded-lg text-xs sm:text-sm font-black bg-purple-700 text-white shadow transition';
         document.getElementById('saleSubTabs').classList.add('hidden');
@@ -1247,9 +1275,16 @@
           showToast('이미 목록이 비어 있습니다.');
           return;
         }
-        shipItems = [];
+        if (currentMode === 'buy') {
+          buyItemsByVendor[currentBuyVendor] = [];
+          shipItems = buyItemsByVendor[currentBuyVendor];
+          showToast(`[${currentBuyVendor}] 매입 거래명세표 목록을 초기화했습니다.`);
+        } else {
+          saleItems = [];
+          shipItems = saleItems;
+          showToast('출하(매출) 거래명세표 목록을 초기화했습니다.');
+        }
         renderTable();
-        showToast('거래명세표 목록을 초기화했습니다.');
       });
 
       // 매입 업체 등록 / 불러오기 / 삭제 이벤트

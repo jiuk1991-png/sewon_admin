@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>출하 QR 스캔 & 거래명세표</title>
+  <title>출하 등록 &amp; 거래명세표</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     body {
@@ -17,6 +17,21 @@
       .max-w-7xl { max-width: 100% !important; margin: 0 !important; }
       #statementWrap { box-shadow: none !important; border: none !important; padding: 0 !important; }
       .statement-copy { border: 1.5px solid #0f172a !important; page-break-inside: avoid; }
+      /* 일일 마감 합산 모달 인쇄 모드 */
+      body.print-daily-only > *:not(#dailySummaryModal) { display: none !important; }
+      body.print-daily-only #dailySummaryModal {
+        position: static !important;
+        display: block !important;
+        background: #ffffff !important;
+        padding: 0 !important;
+      }
+      body.print-daily-only #dailySummaryCard {
+        max-width: 100% !important;
+        max-height: none !important;
+        box-shadow: none !important;
+        border: none !important;
+        padding: 0 !important;
+      }
     }
   </style>
 </head>
@@ -25,10 +40,13 @@
     <!-- 상단 헤더 -->
     <header class="no-print bg-slate-900 text-white rounded-2xl p-4 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3">
       <div>
-        <h1 class="text-xl font-black">🚚 출하 QR 스캔 &amp; 거래명세표</h1>
+        <h1 class="text-xl font-black">🚚 출하 등록 &amp; 거래명세표</h1>
         <p class="text-xs text-slate-300 mt-1">출하·매출 (세원금속) / 매입·외주 (성철엠텍 · 대산ENG · 오성테크 고주파)</p>
       </div>
       <div class="flex flex-wrap gap-2">
+        <button id="btnOpenDailySummary" type="button" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-black shadow transition">
+          📊 일일 마감 합산
+        </button>
         <button id="btnSyncPrices" type="button" class="px-3.5 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-xs font-extrabold transition">
           🔄 단가 동기화
         </button>
@@ -107,7 +125,8 @@
 
       <!-- 2단(출하·매출): 하위 탭 -->
       <div id="saleSubTabs" class="flex flex-wrap gap-1.5">
-        <button type="button" data-ship-tab="skirt" class="tab-btn active px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-extrabold transition">SKIRT · LVD (S/N · QR)</button>
+        <button type="button" data-ship-tab="skirt" class="tab-btn active px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-extrabold transition">SKIRT (쇼트번호 S/N)</button>
+        <button type="button" data-ship-tab="lvd_lot" class="tab-btn px-3 py-1.5 rounded-lg border border-sky-300 text-sky-800 bg-sky-50 text-xs font-extrabold transition">LVD (소재LOT)</button>
         <button type="button" data-ship-tab="wb" class="tab-btn px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-extrabold transition">WING BUSH (소재LOT)</button>
         <button type="button" data-ship-tab="forging" class="tab-btn px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-extrabold transition">호성단조 (3종)</button>
         <button type="button" data-ship-tab="os_sale" class="tab-btn px-3 py-1.5 rounded-lg border border-blue-300 text-blue-800 bg-blue-50 text-xs font-extrabold transition">가공외주 납품 (매출)</button>
@@ -116,14 +135,41 @@
       <!-- 2단(매입·외주): 하위 탭 -->
       <div id="buySubTabs" class="hidden flex flex-wrap gap-1.5">
         <button type="button" data-ship-tab="buy_seongcheol" class="tab-btn px-3 py-1.5 rounded-lg border border-purple-300 text-purple-800 bg-purple-50 text-xs font-extrabold transition">성철엠텍 (가공외주)</button>
-        <button type="button" data-ship-tab="buy_daesan" class="tab-btn px-3 py-1.5 rounded-lg border border-purple-300 text-purple-800 bg-purple-50 text-xs font-extrabold transition">대산ENG (TIE ROD)</button>
+        <button type="button" data-ship-tab="buy_daesan" class="tab-btn px-3 py-1.5 rounded-lg border border-purple-300 text-purple-800 bg-purple-50 text-xs font-extrabold transition">대산ENG (가공외주)</button>
         <button type="button" data-ship-tab="buy_osung" class="tab-btn px-3 py-1.5 rounded-lg border border-indigo-300 text-indigo-800 bg-indigo-50 text-xs font-extrabold transition">오성테크 (고주파 · 195원)</button>
       </div>
 
-      <!-- 탭 1: SKIRT · LVD (쇼트번호 S/N 또는 QR 스캔) -->
-      <div id="shipSkirtPanel" class="flex flex-col sm:flex-row gap-2">
-        <input id="scanInput" type="text" class="flex-1 h-12 px-4 rounded-xl border-2 border-blue-400 bg-blue-50/40 font-bold text-sm focus:outline-none focus:bg-white" placeholder="쇼트번호(S/N) 입력 (예: 661~665 또는 661,662,665) 후 Enter / QR 스캔" autocomplete="off" />
-        <button id="btnAddScan" type="button" class="h-12 px-5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-black transition whitespace-nowrap">추가</button>
+      <!-- 탭 1: SKIRT (쇼트번호 S/N 자동 조회) -->
+      <div id="shipSkirtPanel" class="flex flex-col sm:flex-row gap-2 text-xs">
+        <input id="scanInput" type="text" placeholder="쇼트번호(S/N) 입력 (예: 661 또는 661~665 또는 661,662)" class="flex-1 h-10 px-3 rounded-lg border-2 border-blue-400 bg-blue-50/40 font-bold text-slate-900 focus:bg-white focus:outline-none" />
+        <button id="btnAddScan" type="button" class="h-10 px-5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-black transition whitespace-nowrap">조회 · 추가</button>
+      </div>
+
+      <!-- 탭 1-2: LVD (소재LOT + 출하수량 수기 입력) -->
+      <div id="shipLvdLotPanel" class="hidden grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs">
+        <label class="block">
+          <span class="font-bold text-sky-800">품번 선택 (직접 입력 가능)</span>
+          <input id="lvdPartNo" list="lvdPartList" type="text" value="09543201" placeholder="품번 선택 또는 입력" class="w-full mt-1 h-10 px-3 rounded-lg border border-sky-300 bg-white font-black text-sky-900" />
+          <datalist id="lvdPartList">
+            <option value="09543201">M9R (LVD)</option>
+            <option value="09542264">K9K (LVD)</option>
+            <option value="3070-21002283">TOYOTA (LVD)</option>
+            <option value="3070-21036164-000">TOYOTA 2.8L (LVD)</option>
+            <option value="3070-21014037-000">MAZDA (LVD)</option>
+            <option value="09356882">Ford Scorpion (LVD)</option>
+          </datalist>
+        </label>
+        <label class="block">
+          <span class="font-bold text-slate-600">소재LOT (LOT.NO)</span>
+          <input id="lvdLot" type="text" placeholder="예: STPW4" class="w-full mt-1 h-10 px-3 rounded-lg border border-slate-300 font-bold" />
+        </label>
+        <label class="block">
+          <span class="font-bold text-slate-600">출하수량 (EA)</span>
+          <input id="lvdShipQty" type="number" min="1" placeholder="예: 1024" class="w-full mt-1 h-10 px-3 rounded-lg border border-sky-300 bg-sky-50 font-black text-sky-900 tabular" />
+        </label>
+        <div class="flex items-end">
+          <button id="btnAddLvdLot" type="button" class="w-full h-10 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-black transition">추가</button>
+        </div>
       </div>
 
       <!-- 탭 2: WING BUSH (소재LOT 수기) -->
@@ -419,6 +465,70 @@
         </div>
       </div>
     </section>
+
+  <!-- 일일 마감 합산 모달 (PDF / 인쇄 전용 지원) -->
+  <div id="dailySummaryModal" class="hidden fixed inset-0 bg-slate-900/60 items-center justify-center p-4 z-50">
+    <div id="dailySummaryCard" class="bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] flex flex-col p-5 shadow-2xl space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
+        <div>
+          <h2 class="text-lg sm:text-xl font-black text-slate-900">📊 일일 납품 · 매입 마감 합산표</h2>
+          <p id="dsDateSubtitle" class="text-xs text-slate-500 font-bold mt-0.5">선택 날짜 기준 누적 내역</p>
+        </div>
+        <div class="no-print flex flex-wrap items-center gap-2">
+          <input id="dsDatePicker" type="date" class="h-9 px-2.5 rounded-lg border border-slate-300 text-xs font-black" />
+          <button id="btnPrintDailySummary" type="button" class="h-9 px-3.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-black transition">
+            🖨️ 인쇄 / PDF 저장
+          </button>
+          <button id="btnClearDailyDate" type="button" class="h-9 px-3 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-extrabold transition">
+            당일 내역 삭제
+          </button>
+          <button id="btnCloseDailySummary" type="button" class="h-9 px-3 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-extrabold transition">
+            닫기
+          </button>
+        </div>
+      </div>
+
+      <!-- 요약 KPI -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+          <div class="font-bold text-slate-500">총 납품/매입 건수</div>
+          <div id="dsTotalCount" class="text-xl font-black text-slate-900 mt-0.5 tabular">0건</div>
+        </div>
+        <div class="bg-blue-50 border border-blue-200 rounded-xl p-3">
+          <div class="font-bold text-blue-700">출하(매출) 합계 (VAT포함)</div>
+          <div id="dsSaleTotal" class="text-xl font-black text-blue-800 mt-0.5 tabular">0원</div>
+        </div>
+        <div class="bg-purple-50 border border-purple-200 rounded-xl p-3">
+          <div class="font-bold text-purple-700">매입(외주·고주파) 합계</div>
+          <div id="dsBuyTotal" class="text-xl font-black text-purple-800 mt-0.5 tabular">0원</div>
+        </div>
+        <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3">
+          <div class="font-bold text-emerald-700">총 수량 (출하+매입)</div>
+          <div id="dsTotalQty" class="text-xl font-black text-emerald-800 mt-0.5 tabular">0 EA</div>
+        </div>
+      </div>
+
+      <!-- 상세 누적 테이블 -->
+      <div class="overflow-y-auto flex-1 border border-slate-200 rounded-xl">
+        <table class="w-full text-xs border-collapse min-w-[700px]">
+          <thead class="bg-slate-100 text-slate-700 sticky top-0">
+            <tr>
+              <th class="py-2 px-2 border-b border-slate-200 text-center w-16">구분</th>
+              <th class="py-2 px-2 border-b border-slate-200 text-center w-24">명세서번호</th>
+              <th class="py-2 px-2 border-b border-slate-200 text-left">업체 / 품명</th>
+              <th class="py-2 px-2 border-b border-slate-200 text-left">품번</th>
+              <th class="py-2 px-2 border-b border-slate-200 text-center">LOT</th>
+              <th class="py-2 px-2 border-b border-slate-200 text-right">수량</th>
+              <th class="py-2 px-2 border-b border-slate-200 text-right">단가</th>
+              <th class="py-2 px-2 border-b border-slate-200 text-right">공급가액</th>
+              <th class="py-2 px-2 border-b border-slate-200 text-right">부가세</th>
+            </tr>
+          </thead>
+          <tbody id="dsTableBody" class="divide-y divide-slate-100 tabular"></tbody>
+          <tfoot id="dsTableFoot" class="bg-slate-900 text-white font-black tabular"></tfoot>
+        </table>
+      </div>
+    </div>
   </div>
 
   <!-- 토스트 메시지 -->
@@ -440,6 +550,7 @@
       };
 
       const STORAGE_VENDORS = 'sewon_shipping_vendors_v1';
+      const STORAGE_DAILY_LOG = 'sewon_daily_shipping_log_v1';
       const DEFAULT_VENDORS = {
         '성철엠텍': { name: '성철엠텍', bizNo: '', owner: '', addr: '' },
         '대산ENG': { name: '대산ENG', bizNo: '', owner: '', addr: '' },
@@ -467,8 +578,85 @@
         const vendors = loadVendors();
         const names = Object.keys(vendors);
         sel.innerHTML = '<option value="">등록 업체 불러오기</option>' +
-          names.map(n => `<option value="${n.replace(/"/g, '&quot;')}">${n}</option>`).join('');
-        if (selectedName && vendors[selectedName]) sel.value = selectedName;
+          names.map(n => `<option value="${n.replace(/"/g, '&quot;')}"${n === selectedName ? ' selected' : ''}>${n}</option>`).join('');
+      }
+
+      function loadDailyLog() {
+        try {
+          const obj = JSON.parse(localStorage.getItem(STORAGE_DAILY_LOG) || '{}');
+          return (obj && typeof obj === 'object') ? obj : {};
+        } catch (e) {
+          return {};
+        }
+      }
+
+      function saveDailyLog(obj) {
+        try {
+          localStorage.setItem(STORAGE_DAILY_LOG, JSON.stringify(obj));
+        } catch (e) {}
+      }
+
+      function appendToDailyLog(dateStr, rows) {
+        const log = loadDailyLog();
+        if (!Array.isArray(log[dateStr])) log[dateStr] = [];
+        rows.forEach(r => log[dateStr].push(r));
+        saveDailyLog(log);
+      }
+
+      function renderDailySummary(targetDate) {
+        const log = loadDailyLog();
+        const rows = Array.isArray(log[targetDate]) ? log[targetDate] : [];
+        document.getElementById('dsDateSubtitle').textContent = `기준일: ${targetDate} · 총 ${rows.length}건 누적`;
+
+        let sumQty = 0, sumSupply = 0, sumVat = 0;
+        let saleGrand = 0, buyGrand = 0;
+        const tbody = document.getElementById('dsTableBody');
+        const tfoot = document.getElementById('dsTableFoot');
+
+        if (rows.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="9" class="py-10 text-center text-slate-400 font-bold">해당 날짜에 저장된 마감 누적 내역이 없습니다.<br/><span class="text-[11px] font-normal">[시트 저장]을 누를 때마다 자동 누적됩니다.</span></td></tr>';
+          tfoot.innerHTML = '';
+        } else {
+          tbody.innerHTML = rows.map(r => {
+            const qty = Number(r.qty) || 0;
+            const price = Number(r.unitPrice) || 0;
+            const supply = qty * price;
+            const vat = Math.round(supply * 0.1);
+            const grand = supply + vat;
+            const isBuy = String(r.memo || '').includes('매입');
+            sumQty += qty;
+            sumSupply += supply;
+            sumVat += vat;
+            if (isBuy) buyGrand += grand;
+            else saleGrand += grand;
+            return `<tr class="hover:bg-slate-50">
+              <td class="py-2 px-2 text-center">
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-black ${isBuy ? 'bg-purple-100 text-purple-800' : 'bg-blue-100 text-blue-800'}">${isBuy ? '매입' : '출하'}</span>
+              </td>
+              <td class="py-2 px-2 text-center text-slate-500 font-semibold">${r.docNo || '-'}</td>
+              <td class="py-2 px-2 font-bold text-slate-800">${r.partName || '-'}${r.memo ? ` <span class="text-[10px] text-slate-400">${r.memo}</span>` : ''}</td>
+              <td class="py-2 px-2 font-bold text-slate-700">${r.partNo || '-'}</td>
+              <td class="py-2 px-2 text-center">${r.lot || '-'}</td>
+              <td class="py-2 px-2 text-right font-black">${fmt(qty)}</td>
+              <td class="py-2 px-2 text-right">${fmt(price)}</td>
+              <td class="py-2 px-2 text-right font-bold">${fmt(supply)}</td>
+              <td class="py-2 px-2 text-right text-slate-600">${fmt(vat)}</td>
+            </tr>`;
+          }).join('');
+
+          tfoot.innerHTML = `<tr>
+            <td colspan="5" class="py-2.5 px-2 text-center">일일 합계 (VAT포함: ${fmt(sumSupply + sumVat)}원)</td>
+            <td class="py-2.5 px-2 text-right">${fmt(sumQty)}</td>
+            <td></td>
+            <td class="py-2.5 px-2 text-right">${fmt(sumSupply)}</td>
+            <td class="py-2.5 px-2 text-right">${fmt(sumVat)}</td>
+          </tr>`;
+        }
+
+        document.getElementById('dsTotalCount').textContent = `${rows.length}건`;
+        document.getElementById('dsSaleTotal').textContent = `${fmt(saleGrand)}원`;
+        document.getElementById('dsBuyTotal').textContent = `${fmt(buyGrand)}원`;
+        document.getElementById('dsTotalQty').textContent = `${fmt(sumQty)} EA`;
       }
 
       function applyVendorToSupplier(vendorName) {
@@ -784,6 +972,7 @@
           x.classList.toggle('active', x.dataset.shipTab === tab);
         });
         document.getElementById('shipSkirtPanel').classList.toggle('hidden', tab !== 'skirt');
+        document.getElementById('shipLvdLotPanel').classList.toggle('hidden', tab !== 'lvd_lot');
         document.getElementById('shipWbPanel').classList.toggle('hidden', tab !== 'wb');
         document.getElementById('shipForgingPanel').classList.toggle('hidden', tab !== 'forging');
         document.getElementById('shipOsSalePanel').classList.toggle('hidden', tab !== 'os_sale');
@@ -830,6 +1019,34 @@
       document.getElementById('btnAddScan').addEventListener('click', addFromInput);
       document.getElementById('scanInput').addEventListener('keydown', (e) => {
         if (e.key === 'Enter') { e.preventDefault(); addFromInput(); }
+      });
+
+      document.getElementById('btnAddLvdLot').addEventListener('click', () => {
+        const partNo = document.getElementById('lvdPartNo').value.trim();
+        const lot = document.getElementById('lvdLot').value.trim();
+        const qty = Number(document.getElementById('lvdShipQty').value) || 0;
+        if (!partNo || !lot || qty <= 0) {
+          showToast('품번, 소재LOT, 출하수량을 정확히 입력해주세요.', 'error');
+          return;
+        }
+        const info = priceMap[partNo] || {};
+        const fallbackNames = {
+          '09543201': 'M9R',
+          '09542264': 'K9K',
+          '3070-21002283': 'TOYOTA',
+          '3070-21036164-000': 'TOYOTA 2.8L',
+          '3070-21014037-000': 'MAZDA',
+          '09356882': 'Ford Scorpion'
+        };
+        const partName = info.partName || fallbackNames[partNo] || partNo;
+        const unitPrice = info.unitPrice || 0;
+        const merged = pushOrMergeShipItem({
+          partNo, partName, lot, boxNo: '소재LOT 합산', memo: '',
+          weighedQty: qty, qty, unitPrice, rawQR: `LVD|${partNo}|${lot}|${qty}`
+        });
+        renderTable();
+        document.getElementById('lvdShipQty').value = '';
+        showToast(`[${partName} / LOT ${lot}] ${qty}EA ${merged ? '합산 완료' : '추가 완료'}`);
       });
 
       document.getElementById('btnAddWb').addEventListener('click', () => {
@@ -974,14 +1191,54 @@
           partName: it.partName, partNo: it.partNo, lot: it.lot, boxNo: it.boxNo,
           weighedQty: it.weighedQty, qty: it.qty, unitPrice: it.unitPrice, memo: it.memo || '', rawQR: it.rawQR
         }));
+        appendToDailyLog(shipDate, rows);
         fetch(GOOGLE_SHEET_URL, {
           method: 'POST',
           mode: 'no-cors',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({ type: 'shipping', dayKey: shipDate.replace(/-/g, ''), rows })
         })
-          .then(() => showToast('구글 시트 출하기록 저장 완료!'))
+          .then(() => showToast('구글 시트 저장 + 일일 마감 누적 완료!'))
           .catch(() => showToast('저장 중 오류 발생', 'error'));
+      });
+
+      // 일일 마감 합산 모달 열기/닫기/인쇄/삭제 이벤트
+      document.getElementById('btnOpenDailySummary').addEventListener('click', () => {
+        const d = document.getElementById('shipDate').value || todayIso();
+        document.getElementById('dsDatePicker').value = d;
+        renderDailySummary(d);
+        const modal = document.getElementById('dailySummaryModal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      });
+
+      document.getElementById('btnCloseDailySummary').addEventListener('click', () => {
+        const modal = document.getElementById('dailySummaryModal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      });
+
+      document.getElementById('dsDatePicker').addEventListener('change', (e) => {
+        renderDailySummary(e.target.value || todayIso());
+      });
+
+      document.getElementById('btnPrintDailySummary').addEventListener('click', () => {
+        document.body.classList.add('print-daily-only');
+        window.print();
+        setTimeout(() => document.body.classList.remove('print-daily-only'), 300);
+      });
+
+      document.getElementById('btnClearDailyDate').addEventListener('click', () => {
+        const d = document.getElementById('dsDatePicker').value || todayIso();
+        const log = loadDailyLog();
+        if (!log[d] || log[d].length === 0) {
+          showToast('삭제할 내역이 없습니다.');
+          return;
+        }
+        delete log[d];
+        saveDailyLog(log);
+        renderDailySummary(d);
+        showToast(`${d} 일일 누적 내역을 삭제했습니다.`);
       });
 
       document.getElementById('btnPrint').addEventListener('click', () => window.print());

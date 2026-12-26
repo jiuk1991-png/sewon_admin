@@ -695,6 +695,7 @@
           closingNoStart: '(Нет данных о начале)'
         }
       };
+
       function formatTeamLabel(team, lang) {
         const letter = String(team || '').replace('조', '').trim();
         if (lang === 'en') return 'Team ' + letter;
@@ -1485,7 +1486,14 @@
         const isNightAuto = (session.shiftKey === 'night' && hm === (dow === 6 ? 1 * 60 : 7 * 60 + 55));
         if (isDayAuto || isNightAuto) {
           const elapsedMin = Math.max(1, Math.round((Date.now() - session.startAt) / 60000));
-          saveClosingRecord(elapsedMin, true);
+          const preset = PAD_PRESETS[currentPresetKey];
+          const todayLoggedMachines = Array.from(new Set(
+            loadLogs()
+              .filter(r => r.dayKey === getTodayKey() && r.shiftKey === session.shiftKey && r.machine)
+              .map(r => r.machine)
+          )).filter(m => preset && preset.machines && preset.machines.includes(m));
+          const targetMachines = todayLoggedMachines.length > 0 ? todayLoggedMachines : undefined;
+          saveClosingRecord(elapsedMin, true, targetMachines);
           showToast('교대 정각 기준 자동 종료되었습니다.');
         }
       }

@@ -12,25 +12,39 @@
     .tabular { font-variant-numeric: tabular-nums; }
     .tab-btn.active { background-color: #0f172a; color: #ffffff; border-color: #0f172a; }
     @media print {
+      @page { size: A4 portrait; margin: 8mm; }
       .no-print { display: none !important; }
       body { background: #ffffff !important; padding: 0 !important; margin: 0 !important; }
-      .max-w-7xl { max-width: 100% !important; margin: 0 !important; }
+      .max-w-7xl { max-width: 100% !important; margin: 0 !important; padding: 0 !important; }
       #statementWrap { box-shadow: none !important; border: none !important; padding: 0 !important; }
-      .statement-copy { border: 1.5px solid #0f172a !important; page-break-inside: avoid; }
-      /* 일일 마감 합산 모달 인쇄 모드 */
-      body.print-daily-only > *:not(#dailySummaryModal) { display: none !important; }
-      body.print-daily-only #dailySummaryModal {
-        position: static !important;
-        display: block !important;
-        background: #ffffff !important;
-        padding: 0 !important;
+      #statementWrap > * + * { margin-top: 8px !important; }
+      .statement-copy {
+        border: 1.5px solid #0f172a !important;
+        padding: 10px 12px !important;
+        page-break-inside: avoid;
+        break-inside: avoid;
       }
-      body.print-daily-only #dailySummaryCard {
-        max-width: 100% !important;
-        max-height: none !important;
-        box-shadow: none !important;
-        border: none !important;
-        padding: 0 !important;
+      .statement-copy > * + * { margin-top: 4px !important; }
+      .statement-copy h2 { font-size: 16px !important; line-height: 1.2 !important; }
+      .statement-copy table th,
+      .statement-copy table td { padding: 3px 5px !important; font-size: 10px !important; line-height: 1.2 !important; }
+      .statement-copy tr.h-6 { height: 18px !important; }
+      .statement-copy input { font-size: 10px !important; padding: 0 !important; }
+      /* 일일 마감 합산 모달 인쇄 모드 (업체별 거래명세표 분리 출력) */
+      body.print-daily-only > *:not(#dailyPrintArea) { display: none !important; }
+      body.print-daily-only #dailyPrintArea {
+        display: block !important;
+        width: 100% !important;
+        background: #ffffff !important;
+      }
+      .daily-vendor-page {
+        page-break-after: always;
+        break-after: page;
+        margin-bottom: 16px;
+      }
+      .daily-vendor-page:last-child {
+        page-break-after: auto;
+        break-after: auto;
       }
     }
   </style>
@@ -465,6 +479,10 @@
         </div>
       </div>
     </section>
+  </div>
+
+  <!-- 일일 마감 업체별 거래명세표 인쇄 전용 컨테이너 -->
+  <div id="dailyPrintArea" class="hidden"></div>
 
   <!-- 일일 마감 합산 모달 (PDF / 인쇄 전용 지원) -->
   <div id="dailySummaryModal" class="hidden fixed inset-0 bg-slate-900/60 items-center justify-center p-4 z-50">
@@ -1251,6 +1269,156 @@
       });
 
       document.getElementById('btnPrintDailySummary').addEventListener('click', () => {
+        const d = document.getElementById('dsDatePicker').value || todayIso();
+        const log = loadDailyLog();
+        const rows = Array.isArray(log[d]) ? log[d] : [];
+        if (rows.length === 0) {
+          showToast('인쇄할 일일 누적 내역이 없습니다.', 'error');
+          return;
+        }
+
+        // 업체별(출하: customer / 매입: memo 내 업체명) 자동 그룹핑
+        const groups = {};
+        rows.forEach(r => {
+          const memoStr = String(r.memo || '');
+          const isBuy = memoStr.includes('매입');
+          let partyName = r.customer || '(주)세원금속';
+          if (isBuy) {
+            if (memoStr.includes('성철엠텍')) partyName = '성철엠텍';
+            else if (memoStr.includes('대산ENG')) partyName = '대산ENG';
+            else if (memoStr.includes('오성테크')) partyName = '오성테크';
+            else partyName = memoStr.replace(/\[.*?\]/g, '').trim() || '매입업체';
+          }
+          const key = (isBuy ? 'BUY|' : 'SALE|') + partyName;
+          if (!groups[key]) groups[key] = { isBuy, partyName, items: [] };
+          groups[key].items.push(r);
+        });
+
+        const vendors = loadVendors();
+        const printArea = document.getElementById('dailyPrintArea');
+        printArea.innerHTML = Object.values(groups).map(g => {
+          const isBuy = g.isBuy;
+          const borderCls = isBuy ? 'border-purple-800' : 'border-blue-700';
+          const bgCls = isBuy ? 'bg-purple-50 text-purple-900' : 'bg-blue-50 text-blue-900';
+          const titleColor = isBuy ? 'text-purple-800' : 'text-blue-800';
+          const titleLabel = isBuy ? '(일일 마감 매입 거래명세표)' : '(일일 마감 출하 거래명세표)';
+
+          const vInfo = vendors[g.partyName] || { name: g.partyName, bizNo: '', owner: '', addr: '' };
+          const cust = isBuy
+            ? { name: DEFAULT_PARTY.supName, bizNo: DEFAULT_PARTY.supBizNo, owner: DEFAULT_PARTY.supOwner, addr: DEFAULT_PARTY.supAddr }
+            : { name: g.partyName || DEFAULT_PARTY.custName, bizNo: DEFAULT_PARTY.custBizNo, owner: DEFAULT_PARTY.custOwner, addr: DEFAULT_PARTY.custAddr };
+          const sup = isBuy
+            ? { name: vInfo.name || g.partyName, bizNo: vInfo.bizNo || '-', owner: vInfo.owner || '-', addr: vInfo.addr || '-' }
+            : { name: DEFAULT_PARTY.supName, bizNo: DEFAULT_PARTY.supBizNo, owner: DEFAULT_PARTY.supOwner, addr: DEFAULT_PARTY.supAddr };
+
+          let sumQty = 0, sumSupply = 0, sumVat = 0;
+          const bodyRows = g.items.map(it => {
+            const qty = Number(it.qty) || 0;
+            const price = Number(it.unitPrice) || 0;
+            const supply = qty * price;
+            const vat = Math.round(supply * 0.1);
+            sumQty += qty; sumSupply += supply; sumVat += vat;
+            const cleanMemo = String(it.memo || '')
+              .replace(/\[외주가공-매입\]\s*(성철엠텍|대산ENG)?/g, '')
+              .replace(/\[고주파-매입\]\s*(오성테크)?/g, '')
+              .trim();
+            return `<tr>
+              <td class="py-1.5 px-2 border ${borderCls} font-bold">${it.partName || '-'}</td>
+              <td class="py-1.5 px-2 border ${borderCls} font-bold">${it.partNo || '-'}</td>
+              <td class="py-1.5 px-2 border ${borderCls} text-center">${it.lot || '-'}</td>
+              <td class="py-1.5 px-1.5 border ${borderCls} text-center">EA</td>
+              <td class="py-1.5 px-2 border ${borderCls} text-right tabular font-bold">${fmt(qty)}</td>
+              <td class="py-1.5 px-2 border ${borderCls} text-right tabular">${fmt(price)}</td>
+              <td class="py-1.5 px-2 border ${borderCls} text-right tabular font-bold">${fmt(supply)}</td>
+              <td class="py-1.5 px-2 border ${borderCls} text-right tabular">${fmt(vat)}</td>
+              <td class="py-1.5 px-2 border ${borderCls} text-center text-[10px]">${cleanMemo}</td>
+            </tr>`;
+          }).join('');
+
+          return `
+            <div class="daily-vendor-page bg-white border-2 ${borderCls} p-4 space-y-2 text-[11px]">
+              <div class="flex items-end justify-between pb-1">
+                <div class="text-xs font-bold text-slate-800">마감일자: ${d} | 건수: ${g.items.length}건</div>
+                <h2 class="text-xl font-black tracking-[0.15em] ${titleColor}">거래명세표 <span class="text-xs tracking-normal font-extrabold">${titleLabel}</span></h2>
+                <div class="text-[11px] font-bold text-slate-600">VAT 별도</div>
+              </div>
+              <div class="grid grid-cols-2 gap-1.5">
+                <table class="w-full border-collapse border ${borderCls}">
+                  <tr>
+                    <th rowspan="3" class="w-6 ${bgCls} border ${borderCls} font-black text-center leading-tight">공<br>급<br>받<br>는<br>자</th>
+                    <th class="w-16 ${bgCls} border ${borderCls} py-1 px-1">등록번호</th>
+                    <td colspan="3" class="border ${borderCls} py-1 px-2 font-black text-center">${cust.bizNo}</td>
+                  </tr>
+                  <tr>
+                    <th class="${bgCls} border ${borderCls} py-1 px-1">상호</th>
+                    <td class="border ${borderCls} py-1 px-2 font-black text-center">${cust.name}</td>
+                    <th class="w-12 ${bgCls} border ${borderCls} py-1 px-1">대표</th>
+                    <td class="border ${borderCls} py-1 px-2 font-black text-center">${cust.owner}</td>
+                  </tr>
+                  <tr>
+                    <th class="${bgCls} border ${borderCls} py-1 px-1">주소</th>
+                    <td colspan="3" class="border ${borderCls} py-1 px-2 font-bold">${cust.addr}</td>
+                  </tr>
+                </table>
+                <table class="w-full border-collapse border ${borderCls}">
+                  <tr>
+                    <th rowspan="3" class="w-6 ${bgCls} border ${borderCls} font-black text-center leading-tight">공<br>급<br>자</th>
+                    <th class="w-16 ${bgCls} border ${borderCls} py-1 px-1">등록번호</th>
+                    <td colspan="3" class="border ${borderCls} py-1 px-2 font-black text-center">${sup.bizNo}</td>
+                  </tr>
+                  <tr>
+                    <th class="${bgCls} border ${borderCls} py-1 px-1">상호</th>
+                    <td class="border ${borderCls} py-1 px-2 font-black text-center">${sup.name}</td>
+                    <th class="w-12 ${bgCls} border ${borderCls} py-1 px-1">대표</th>
+                    <td class="border ${borderCls} py-1 px-2 font-black text-center">${sup.owner}</td>
+                  </tr>
+                  <tr>
+                    <th class="${bgCls} border ${borderCls} py-1 px-1">주소</th>
+                    <td colspan="3" class="border ${borderCls} py-1 px-2 font-bold">${sup.addr}</td>
+                  </tr>
+                </table>
+              </div>
+              <div class="flex items-stretch border ${borderCls} text-xs">
+                <div class="${bgCls} font-black py-1.5 px-3 flex items-center justify-center border-r ${borderCls} whitespace-nowrap">합계금액 (VAT포함)</div>
+                <div class="flex-1 py-1.5 px-3 flex items-center justify-end font-black text-sm tabular whitespace-nowrap">₩ ${fmt(sumSupply + sumVat)} 원정</div>
+                <div class="${bgCls} font-black py-1.5 px-3 flex items-center justify-center border-l border-r ${borderCls} whitespace-nowrap">총 수량</div>
+                <div class="w-28 py-1.5 px-3 flex items-center justify-end font-black tabular whitespace-nowrap">${fmt(sumQty)} EA</div>
+              </div>
+              <table class="w-full border-collapse border ${borderCls} text-[11px]">
+                <thead>
+                  <tr class="${bgCls}">
+                    <th class="py-1.5 px-2 border ${borderCls}">품명</th>
+                    <th class="py-1.5 px-2 border ${borderCls}">품번</th>
+                    <th class="py-1.5 px-2 border ${borderCls}">LOT.NO</th>
+                    <th class="py-1.5 px-1.5 border ${borderCls} w-12">단위</th>
+                    <th class="py-1.5 px-2 border ${borderCls} text-right w-20">수량</th>
+                    <th class="py-1.5 px-2 border ${borderCls} text-right w-20">단가</th>
+                    <th class="py-1.5 px-2 border ${borderCls} text-right w-24">공급가액</th>
+                    <th class="py-1.5 px-2 border ${borderCls} text-right w-20">부가세</th>
+                    <th class="py-1.5 px-2 border ${borderCls} w-28">비고</th>
+                  </tr>
+                </thead>
+                <tbody>${bodyRows}</tbody>
+                <tfoot>
+                  <tr class="${bgCls} font-black">
+                    <td colspan="4" class="py-1.5 px-2 text-center border ${borderCls}">합계</td>
+                    <td class="py-1.5 px-2 text-right border ${borderCls} tabular">${fmt(sumQty)}</td>
+                    <td class="border ${borderCls}"></td>
+                    <td class="py-1.5 px-2 text-right border ${borderCls} tabular">${fmt(sumSupply)}</td>
+                    <td class="py-1.5 px-2 text-right border ${borderCls} tabular">${fmt(sumVat)}</td>
+                    <td class="border ${borderCls}"></td>
+                  </tr>
+                </tfoot>
+              </table>
+              <div class="grid grid-cols-12 border ${borderCls} text-xs">
+                <div class="col-span-2 ${bgCls} font-black py-1.5 text-center border-r ${borderCls}">납품자</div>
+                <div class="col-span-4 py-1.5 px-3 text-right text-slate-400 border-r ${borderCls}">(서명 / 인)</div>
+                <div class="col-span-2 ${bgCls} font-black py-1.5 text-center border-r ${borderCls}">인수자</div>
+                <div class="col-span-4 py-1.5 px-3 text-right text-slate-400">(서명 / 인)</div>
+              </div>
+            </div>`;
+        }).join('');
+
         document.body.classList.add('print-daily-only');
         window.print();
         setTimeout(() => document.body.classList.remove('print-daily-only'), 300);

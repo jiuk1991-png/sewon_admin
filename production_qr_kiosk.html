@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>생산 QR 작업일보 키오스크</title>
+  <title>생산 작업일보 키오스크</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     body {
@@ -26,10 +26,10 @@
       <div class="flex flex-wrap items-center gap-3">
         <div>
           <div class="flex items-center gap-2 flex-wrap">
-            <h1 id="titleText" class="text-xl font-black text-slate-900">생산 QR 작업일보</h1>
+            <h1 id="titleText" class="text-xl font-black text-slate-900">생산 작업일보</h1>
             <span id="currentPadBadge" class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-indigo-100 text-indigo-800">MCT 23·24호기 (2대 1인)</span>
           </div>
-          <p id="subtitleText" class="text-xs text-slate-500 mt-0.5">출근 시 작업 시작 → QR 스캔/수량 입력 → 퇴근 시 작업 종료</p>
+          <p id="subtitleText" class="text-xs text-slate-500 mt-0.5">출근 시 작업 시작 → 쇼트번호(S/N) 입력 / 수량 입력 → 퇴근 시 작업 종료</p>
         </div>
       </div>
 
@@ -131,7 +131,7 @@
           type="text"
           id="qrInput"
           class="flex-1 h-14 px-4 rounded-xl border-2 border-blue-400 text-base sm:text-lg font-bold bg-blue-50/40 focus:outline-none focus:ring-4 focus:ring-blue-200 focus:bg-white"
-          placeholder="쇼트번호(S/N) 숫자 입력 후 Enter 또는 QR 스캔"
+          placeholder="쇼트번호(S/N) 숫자 입력 후 Enter"
           autocomplete="off"
           autofocus
           lang="en"
@@ -142,7 +142,7 @@
           spellcheck="false"
         />
         <button type="button" id="sampleQrBtn" class="h-14 px-5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-sm font-extrabold text-slate-700 whitespace-nowrap transition">
-          샘플 QR
+          샘플 입력
         </button>
       </div>
 
@@ -212,7 +212,7 @@
               <th id="thGood" class="text-right py-2.5 px-2">양품(수정)</th>
               <th id="thDefect" class="text-right py-2.5 px-2">불량(수정)</th>
               <th id="thDiff" class="text-right py-2.5 px-2">차이</th>
-              <th id="thRawQR" class="text-left py-2.5 px-2">원본QR</th>
+              <th id="thRawQR" class="text-left py-2.5 px-2">원본정보</th>
             </tr>
           </thead>
           <tbody id="logTableBody"></tbody>
@@ -284,14 +284,16 @@
   <div id="closingModal" class="hidden fixed inset-0 bg-slate-900/50 items-center justify-center p-4 z-50">
     <div class="bg-white rounded-2xl p-5 max-w-md w-full shadow-2xl space-y-4">
       <div class="flex items-center justify-between">
-        <h3 class="text-lg font-black text-slate-900">■ 근무 마감 확인</h3>
+        <h3 id="closingModalTitle" class="text-lg font-black text-slate-900">■ 근무 마감 확인</h3>
         <button type="button" id="closeModalCancelBtn" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 font-bold text-sm">취소</button>
       </div>
 
-      <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs space-y-1">
-        <div class="flex justify-between"><span class="text-slate-500 font-bold">담당 설비 그룹</span><strong id="closingGroupName" class="text-slate-800">-</strong></div>
-        <div class="flex justify-between"><span class="text-slate-500 font-bold">오늘 작업 설비</span><strong id="closingMachinesText" class="text-blue-700">-</strong></div>
-        <div class="flex justify-between"><span class="text-slate-500 font-bold">총 경과 시간</span><strong id="closingElapsedText" class="text-emerald-700 tabular">0분</strong></div>
+      <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs space-y-1.5">
+        <div class="flex justify-between gap-2"><span id="lblClosingGroup" class="text-slate-500 font-bold">담당 설비 그룹</span><strong id="closingGroupName" class="text-slate-800 text-right">-</strong></div>
+        <div class="flex justify-between gap-2"><span id="lblClosingMachines" class="text-slate-500 font-bold">오늘 작업 설비</span><strong id="closingMachinesText" class="text-blue-700 text-right">-</strong></div>
+        <div class="flex justify-between gap-2"><span id="lblClosingStartTime" class="text-slate-500 font-bold">작업 시작 시간</span><strong id="closingStartTimeText" class="text-slate-800 tabular text-right">-</strong></div>
+        <div class="flex justify-between gap-2"><span id="lblClosingEndTime" class="text-slate-500 font-bold">작업 마감 시간</span><strong id="closingEndTimeText" class="text-rose-700 tabular text-right">-</strong></div>
+        <div class="flex justify-between gap-2 pt-1 border-t border-slate-200"><span id="lblClosingElapsed" class="text-slate-500 font-bold">총 경과 시간</span><strong id="closingElapsedText" class="text-emerald-700 tabular">0분</strong></div>
       </div>
 
       <!-- 마감 전 설비별 비가동 요약 -->
@@ -300,12 +302,12 @@
       <!-- 통합 설비(윙부싱 MCT/연마) 가동 대수 입력 -->
       <div id="closingUnitsWrap" class="hidden bg-blue-50/70 border border-blue-200 rounded-xl p-3 text-xs flex items-center justify-between gap-2">
         <div>
-          <div class="font-black text-blue-900">오늘 가동 설비 수</div>
+          <div id="lblClosingUnitsTitle" class="font-black text-blue-900">오늘 가동 설비 수</div>
           <div id="closingUnitsDesc" class="text-[11px] font-bold text-blue-700 mt-0.5">총 경과시간 × 가동 대수로 효율 계산</div>
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
           <input type="number" id="closingActiveUnits" min="1" max="20" value="1" inputmode="numeric" class="w-16 h-10 px-2 rounded-lg border-2 border-blue-400 bg-white text-center text-base font-black text-blue-900 tabular" />
-          <span class="font-black text-blue-900">대</span>
+          <span id="lblClosingUnitSuffix" class="font-black text-blue-900">대</span>
         </div>
       </div>
 
@@ -436,7 +438,7 @@
 
       const I18N = {
         ko: {
-          title: '생산 QR 작업일보',
+          title: '생산 작업일보',
           subtitle: '출근 시 작업 시작 → 쇼트번호(S/N) 입력 / 수량 입력 → 퇴근 시 작업 종료',
           settingsBtn: '⚙️ 설정',
           downtimeBtn: '⏱ 비가동 기록',
@@ -446,8 +448,8 @@
           minUnit: '분',
           autoEndRule: '자동 종료 기준: 주간 19:55 / 야간 07:55',
           startedAt: '시작 시각: ',
-          qrPlaceholder: '쇼트번호(S/N) 숫자 입력 후 Enter 또는 QR 스캔',
-          sampleQrBtn: '샘플 QR',
+          qrPlaceholder: '쇼트번호(S/N) 숫자 입력 후 Enter',
+          sampleQrBtn: '샘플 입력',
           deleteSelectedBtn: '선택 삭제',
           shift: '주 / 야간',
           shiftDay: '주간',
@@ -483,10 +485,24 @@
           thGood: '양품(수정)',
           thDefect: '불량(수정)',
           thDiff: '차이',
-          thRawQR: '원본QR'
+          thRawQR: '원본정보',
+          closingTitle: '■ 근무 마감 확인',
+          closingCancel: '취소',
+          closingGroup: '담당 설비 그룹',
+          closingMachines: '오늘 작업 설비',
+          closingStartTime: '작업 시작 시간',
+          closingEndTime: '작업 마감 시간',
+          closingElapsed: '총 경과 시간',
+          closingDowntimeLabel: '비가동',
+          closingUnitsTitle: '오늘 가동 설비 수',
+          closingUnitsDescPrefix: '최대 ',
+          closingUnitsDescSuffix: '대 · 경과시간 × 가동대수로 자동 계산',
+          closingUnitSuffix: '대',
+          closingSaveBtn: '마감 저장 (구글 시트 전송)',
+          closingNoStart: '(시작 기록 없음)'
         },
         en: {
-          title: 'Production QR Log',
+          title: 'Production Log',
           subtitle: 'Start Shift → Enter S/N No. / Qty → End Shift',
           settingsBtn: '⚙️ Settings',
           downtimeBtn: '⏱ Downtime',
@@ -496,8 +512,8 @@
           minUnit: 'm',
           autoEndRule: 'Auto-end: Day 19:55 / Night 07:55',
           startedAt: 'Started: ',
-          qrPlaceholder: 'Enter S/N No. & press Enter (or Scan QR)',
-          sampleQrBtn: 'Sample QR',
+          qrPlaceholder: 'Enter S/N No. & press Enter',
+          sampleQrBtn: 'Sample Data',
           deleteSelectedBtn: 'Delete Selected',
           shift: 'Day / Night',
           shiftDay: 'Day',
@@ -533,10 +549,24 @@
           thGood: 'Good (Edit)',
           thDefect: 'Defect (Edit)',
           thDiff: 'Diff',
-          thRawQR: 'Raw QR'
+          thRawQR: 'Raw Data',
+          closingTitle: '■ End Shift Confirmation',
+          closingCancel: 'Cancel',
+          closingGroup: 'Machine Group',
+          closingMachines: 'Machines Worked',
+          closingStartTime: 'Start Time',
+          closingEndTime: 'End Time',
+          closingElapsed: 'Total Elapsed',
+          closingDowntimeLabel: 'Downtime',
+          closingUnitsTitle: 'Active Machines Today',
+          closingUnitsDescPrefix: 'Max ',
+          closingUnitsDescSuffix: ' units · Elapsed × Active units',
+          closingUnitSuffix: 'units',
+          closingSaveBtn: 'Save Closing (Send to Sheet)',
+          closingNoStart: '(Not started)'
         },
         ru: {
-          title: 'QR Журнал производства',
+          title: 'Журнал производства',
           subtitle: 'Начало смены → Ввод № S/N / Кол-во → Конец смены',
           settingsBtn: '⚙️ Настройки',
           downtimeBtn: '⏱ Простой',
@@ -546,7 +576,7 @@
           minUnit: 'м',
           autoEndRule: 'Авто-конец: День 19:55 / Ночь 07:55',
           startedAt: 'Начало: ',
-          qrPlaceholder: 'Введите № S/N и Enter (или Скан QR)',
+          qrPlaceholder: 'Введите № S/N и Enter',
           shift: 'День / Ночь',
           shiftDay: 'День',
           shiftNight: 'Ночь',
@@ -581,7 +611,21 @@
           thGood: 'Годные (ред.)',
           thDefect: 'Брак (ред.)',
           thDiff: 'Разн.',
-          thRawQR: 'Исх. QR'
+          thRawQR: 'Исх. данные',
+          closingTitle: '■ Подтверждение завершения смены',
+          closingCancel: 'Отмена',
+          closingGroup: 'Группа станков',
+          closingMachines: 'Станки в работе',
+          closingStartTime: 'Время начала',
+          closingEndTime: 'Время окончания',
+          closingElapsed: 'Всего прошло',
+          closingDowntimeLabel: 'Простой',
+          closingUnitsTitle: 'Активные станки сегодня',
+          closingUnitsDescPrefix: 'Макс. ',
+          closingUnitsDescSuffix: ' шт. · Время × Активные станки',
+          closingUnitSuffix: 'шт.',
+          closingSaveBtn: 'Сохранить смену (в таблицу)',
+          closingNoStart: '(Нет данных о начале)'
         }
       };
       function formatTeamLabel(team, lang) {
@@ -915,11 +959,11 @@
           }
         }
 
-        // 윙부싱 모드일 때 QR 입력 안내 및 라벨 자동 전환 (계근수량 숨김)
+        // 윙부싱 모드일 때 입력 안내 및 라벨 자동 전환 (계근수량 숨김)
         const qrInputEl = document.getElementById('qrInput');
         if (qrInputEl) {
           qrInputEl.placeholder = isWb
-            ? 'QR 스캔 (입고일|품명|품번|소재LOT|사내LOT|)'
+            ? '위 [LOT 불러오기]에서 소재LOT를 선택하세요'
             : t.qrPlaceholder;
         }
         const pLblLot = document.getElementById('pLblLot');
@@ -1408,47 +1452,82 @@
 
       document.getElementById('submitBtn').addEventListener('click', () => {
         const raw = document.getElementById('qrInput').value.trim();
-        const p = parseQR(raw);
-        if (!p) {
-          showToast('QR 형식을 확인해주세요.', 'error');
+        if (!raw) {
+          showToast('쇼트번호(S/N)를 입력해주세요.', 'error');
           return;
         }
-        const goodQty = Number(document.getElementById('goodQtyInput').value) || 0;
-        const defectQty = Number(document.getElementById('defectQtyInput').value) || 0;
-        const weighedQty = Number(p.weighedQty) || 0;
-        const diffQty = weighedQty > 0 ? (goodQty + defectQty) - weighedQty : '';
-        const logs = loadLogs();
-        const newRow = {
-          id: Date.now() + '-' + Math.random().toString(36).slice(2, 6),
-          timestamp: getNowFormatted(),
-          dayKey: getTodayKey(),
-          shiftKey: currentShift,
-          shift: currentShift === 'night' ? '야간' : '주간',
-          machine: currentMachine,
-          process: currentProcess,
-          team: currentTeam,
-          receiptDate: p.receiptDate,
-          partName: p.partName,
-          partNo: p.partNo,
-          lot: p.lot,
-          boxNo: p.boxNo,
-          weighedQty,
-          goodQty,
-          defectQty,
-          diffQty,
-          rawQR: p.rawQR
+        const doSaveWithParsed = (p) => {
+          const goodQty = Number(document.getElementById('goodQtyInput').value) || 0;
+          const defectQty = Number(document.getElementById('defectQtyInput').value) || 0;
+          const weighedQty = Number(p.weighedQty) || 0;
+          const diffQty = weighedQty > 0 ? (goodQty + defectQty) - weighedQty : '';
+          const logs = loadLogs();
+          const newRow = {
+            id: Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+            timestamp: getNowFormatted(),
+            dayKey: getTodayKey(),
+            shiftKey: currentShift,
+            shift: currentShift === 'night' ? '야간' : '주간',
+            machine: currentMachine,
+            process: currentProcess,
+            team: currentTeam,
+            receiptDate: p.receiptDate,
+            partName: p.partName,
+            partNo: p.partNo,
+            lot: p.lot,
+            boxNo: p.boxNo,
+            weighedQty,
+            goodQty,
+            defectQty,
+            diffQty,
+            rawQR: p.rawQR
+          };
+          logs.push(newRow);
+          saveLogs(logs);
+          sendToGoogleSheet({ type: 'log', row: newRow });
+          renderLogs();
+          document.getElementById('qrInput').value = '';
+          document.getElementById('goodQtyInput').value = 0;
+          document.getElementById('defectQtyInput').value = 0;
+          parsedQR = null;
+          renderParsedQR();
+          showToast('[' + formatMachineLabel(currentMachine, currentLang) + '] 기록이 저장되었습니다.');
+          document.getElementById('qrInput').focus();
         };
-        logs.push(newRow);
-        saveLogs(logs);
-        sendToGoogleSheet({ type: 'log', row: newRow });
-        renderLogs();
-        document.getElementById('qrInput').value = '';
-        document.getElementById('goodQtyInput').value = 0;
-        document.getElementById('defectQtyInput').value = 0;
-        parsedQR = null;
-        renderParsedQR();
-        showToast('[' + formatMachineLabel(currentMachine, currentLang) + '] 기록이 저장되었습니다.');
-        document.getElementById('qrInput').focus();
+
+        const p = parseQR(raw);
+        if (p) {
+          doSaveWithParsed(p);
+          return;
+        }
+
+        // '|'가 없는 쇼트번호(S/N)만 입력된 상태에서 바로 제출을 누른 경우 자동 조회 후 저장
+        if (GOOGLE_SHEET_URL) {
+          showToast(`S/N [${raw}] 입고DB 자동 조회 중...`);
+          fetch(`${GOOGLE_SHEET_URL}?action=sewonLookup&sn=${encodeURIComponent(raw)}`)
+            .then(r => r.json())
+            .then(res => {
+              if (res && res.ok && res.found) {
+                const f = res.found;
+                const built = `${getTodayKey()}|${f.partName}|${f.partNo}|${f.lot}|${f.boxNo}|${f.weighedQty}`;
+                document.getElementById('qrInput').value = built;
+                const p2 = parseQR(built);
+                parsedQR = p2;
+                renderParsedQR();
+                const gInp = document.getElementById('goodQtyInput');
+                if ((Number(gInp.value) || 0) === 0 && f.weighedQty) {
+                  gInp.value = f.weighedQty;
+                }
+                doSaveWithParsed(p2);
+              } else {
+                showToast(`S/N [${raw}] 데이터를 세원금속_입고DB에서 찾지 못했습니다.`, 'error');
+              }
+            })
+            .catch(() => showToast('세원금속_입고DB 조회 오류', 'error'));
+          return;
+        }
+
+        showToast('입력 형식을 확인해주세요. (쇼트번호 숫자 입력)', 'error');
       });
 
       // 비가동 상시 기록 모달 (설비별 분리 입력)
@@ -1537,18 +1616,39 @@
         showToast('이전 기록을 비우고 새 작업을 시작했습니다.');
       });
       document.getElementById('workEndBtn').addEventListener('click', () => {
+        const t = I18N[currentLang] || I18N.ko;
         const session = loadSession();
         const elapsedMin = session && session.startAt ? Math.max(1, Math.round((Date.now() - session.startAt) / 60000)) : 0;
+        const hrs = Math.floor(elapsedMin / 60);
+        const mins = elapsedMin % 60;
+        const elapsedStr = hrs > 0 ? `${hrs}${t.hourUnit} ${mins}${t.minUnit}` : `${mins}${t.minUnit}`;
         const preset = PAD_PRESETS[currentPresetKey];
         const todayMachines = Array.from(new Set(loadLogs().filter(r => r.dayKey === getTodayKey()).map(r => r.machine)));
-        document.getElementById('closingGroupName').textContent = preset.label;
-        document.getElementById('closingMachinesText').textContent = todayMachines.length ? todayMachines.join(', ') : currentMachine;
-        document.getElementById('closingElapsedText').textContent = elapsedMin + '분';
+
+        document.getElementById('closingModalTitle').textContent = t.closingTitle;
+        document.getElementById('closeModalCancelBtn').textContent = t.closingCancel;
+        document.getElementById('lblClosingGroup').textContent = t.closingGroup;
+        document.getElementById('lblClosingMachines').textContent = t.closingMachines;
+        document.getElementById('lblClosingStartTime').textContent = t.closingStartTime;
+        document.getElementById('lblClosingEndTime').textContent = t.closingEndTime;
+        document.getElementById('lblClosingElapsed').textContent = t.closingElapsed;
+        document.getElementById('lblClosingUnitsTitle').textContent = t.closingUnitsTitle;
+        document.getElementById('lblClosingUnitSuffix').textContent = t.closingUnitSuffix;
+        document.getElementById('closeModalSaveBtn').textContent = t.closingSaveBtn;
+
+        document.getElementById('closingGroupName').textContent = formatPresetLabel(preset, currentLang);
+        document.getElementById('closingMachinesText').textContent = todayMachines.length
+          ? todayMachines.map(m => formatMachineLabel(m, currentLang)).join(', ')
+          : formatMachineLabel(currentMachine, currentLang);
+        document.getElementById('closingStartTimeText').textContent = (session && session.startLabel) ? session.startLabel : t.closingNoStart;
+        document.getElementById('closingEndTimeText').textContent = getNowFormatted();
+        document.getElementById('closingElapsedText').textContent = elapsedStr;
+
         const summaryEl = document.getElementById('closingDowntimeSummary');
         if (summaryEl) {
           summaryEl.innerHTML = preset.machines.map(m => {
             const mTotal = getPendingDowntimeTotal(loadPendingDowntime(m));
-            return '<div class="flex justify-between font-bold text-amber-900"><span>' + escapeHtml(m) + ' 비가동</span><span class="tabular">' + mTotal + '분</span></div>';
+            return '<div class="flex justify-between font-bold text-amber-900"><span>' + escapeHtml(formatMachineLabel(m, currentLang)) + ' ' + escapeHtml(t.closingDowntimeLabel) + '</span><span class="tabular">' + mTotal + t.minSuffix + '</span></div>';
           }).join('');
         }
         const unitsWrap = document.getElementById('closingUnitsWrap');
@@ -1558,7 +1658,7 @@
           if (preset.maxUnits && preset.maxUnits > 1) {
             unitsInp.max = preset.maxUnits;
             unitsInp.value = preset.maxUnits;
-            if (unitsDesc) unitsDesc.textContent = `최대 ${preset.maxUnits}대 · 경과시간 × 가동대수로 자동 계산`;
+            if (unitsDesc) unitsDesc.textContent = `${t.closingUnitsDescPrefix}${preset.maxUnits}${t.closingUnitsDescSuffix}`;
             unitsWrap.classList.remove('hidden');
           } else {
             unitsWrap.classList.add('hidden');

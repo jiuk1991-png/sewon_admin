@@ -309,6 +309,12 @@
       <!-- 마감 전 설비별 비가동 요약 -->
       <div id="closingDowntimeSummary" class="bg-amber-50/70 border border-amber-200 rounded-xl p-3 text-xs space-y-1"></div>
 
+      <!-- 오늘 실제 가동 설비 체크박스 (옵션 B: 실적 있는 설비 자동 체크) -->
+      <div id="closingMachinesCheckWrap" class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs space-y-2">
+        <div class="font-black text-slate-800">☑ 오늘 마감할 설비 선택 (실적 있는 설비 자동 체크)</div>
+        <div id="closingMachinesCheckList" class="grid grid-cols-2 gap-2"></div>
+      </div>
+
       <!-- 통합 설비(윙부싱 MCT/연마) 가동 대수 입력 -->
       <div id="closingUnitsWrap" class="hidden bg-blue-50/70 border border-blue-200 rounded-xl p-3 text-xs flex items-center justify-between gap-2">
         <div>
@@ -1391,7 +1397,7 @@
         });
       }
 
-      function saveClosingRecord(elapsedMin, isAuto) {
+      function saveClosingRecord(elapsedMin, isAuto, selectedMachines) {
         const preset = PAD_PRESETS[currentPresetKey];
         const toHours = (m) => Number((m / 60).toFixed(2));
         const unitsEl = document.getElementById('closingActiveUnits');
@@ -1414,9 +1420,13 @@
           return isAutoMachine ? 10.17 : 9.83; // 평일 및 수요일 야간
         };
 
-        // 그룹 내 각 설비별로 저장된 개별 비가동 시간을 따로 분리하여 전송
+        // 체크된 설비만 (자동 종료 시에는 그룹 전체) 마감 전송
+        const targetMachines = (Array.isArray(selectedMachines) && selectedMachines.length > 0)
+          ? selectedMachines
+          : preset.machines;
+
         const closingRows = [];
-        preset.machines.forEach(machineName => {
+        targetMachines.forEach(machineName => {
           const stdHr = getStandardHours(machineName, currentShift);
           const effectiveElapsedHr = Number((stdHr * activeUnits).toFixed(2));
           const effectiveElapsedMin = Math.round(effectiveElapsedHr * 60);
@@ -1820,6 +1830,27 @@
             return '<div class="flex justify-between font-bold text-amber-900"><span>' + escapeHtml(formatMachineLabel(m, currentLang)) + ' ' + escapeHtml(t.closingDowntimeLabel) + '</span><span class="tabular">' + mTotal + t.minSuffix + '</span></div>';
           }).join('');
         }
+
+        // 옵션 B: 오늘 생산 기록이 있는 설비 자동 체크박스 생성
+        const checkWrap = document.getElementById('closingMachinesCheckWrap');
+        const checkList = document.getElementById('closingMachinesCheckList');
+        if (checkWrap && checkList) {
+          if (preset.machines.length > 1) {
+            checkWrap.classList.remove('hidden');
+            checkList.innerHTML = preset.machines.map(m => {
+              const hasLog = todayMachines.includes(m);
+              const checkedAttr = hasLog ? ' checked' : '';
+              return `<label class="flex items-center gap-2 px-3 py-2 rounded-lg border cursor-pointer transition ${hasLog ? 'bg-blue-50 border-blue-400 text-blue-900' : 'bg-white border-slate-200 text-slate-500'}">
+                <input type="checkbox" class="closing-machine-cb w-4 h-4 accent-blue-600" value="${escapeHtml(m)}"${checkedAttr} />
+                <span class="font-black text-xs">${escapeHtml(formatMachineLabel(m, currentLang))}</span>
+              </label>`;
+            }).join('');
+          } else {
+            checkWrap.classList.add('hidden');
+            checkList.innerHTML = '';
+          }
+        }
+
         const unitsWrap = document.getElementById('closingUnitsWrap');
         const unitsInp = document.getElementById('closingActiveUnits');
         const unitsDesc = document.getElementById('closingUnitsDesc');
@@ -1841,12 +1872,22 @@
         document.getElementById('closingModal').classList.remove('flex');
       });
       document.getElementById('closeModalSaveBtn').addEventListener('click', () => {
+        const preset = PAD_PRESETS[currentPresetKey];
+        let selectedMachines = preset.machines;
+        const cbs = Array.from(document.querySelectorAll('.closing-machine-cb'));
+        if (cbs.length > 0) {
+          selectedMachines = cbs.filter(cb => cb.checked).map(cb => cb.value);
+          if (selectedMachines.length === 0) {
+            showToast('⚠️ 최소 1대 이상의 설비를 체크해주세요!', 'error');
+            return;
+          }
+        }
         const session = loadSession();
         const elapsedMin = session && session.startAt ? Math.max(1, Math.round((Date.now() - session.startAt) / 60000)) : 0;
-        saveClosingRecord(elapsedMin, false);
+        saveClosingRecord(elapsedMin, false, selectedMachines);
         document.getElementById('closingModal').classList.add('hidden');
         document.getElementById('closingModal').classList.remove('flex');
-        showToast('근무 마감이 저장되었습니다.');
+        showToast(`[${selectedMachines.map(m => formatMachineLabel(m, currentLang)).join(', ')}] 근무 마감이 저장되었습니다.`);
       });
 
       // CSV 다운로드 (생산기록 / 근무마감 파일 분리)

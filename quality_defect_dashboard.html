@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>품질 불량 분석 &amp; 집계 대시보드 (PPM)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", "Malgun Gothic", sans-serif;
+    }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .chip-btn.active { background-color: #be123c; color: #ffffff; border-color: #9f1239; }
+    .blame-btn.active { background-color: #0f172a; color: #ffffff; border-color: #0f172a; }
+    .filter-btn.active { background-color: #1e293b; color: #ffffff; border-color: #1e293b; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen p-3 sm:p-5">
+  <div class="max-w-7xl mx-auto space-y-4">
+    <!-- 상단 헤더 -->
+    <header class="bg-slate-900 text-white rounded-2xl p-4 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <h1 class="text-xl font-black">🔍 품질 불량 분석 &amp; 집계 대시보드</h1>
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-rose-600 text-white">PPM 기준</span>
+        </div>
+        <p class="text-xs text-slate-300 mt-1">
+          전날 생산기록에서 불량 &gt; 0 건만 자동 추출 → 품질관리자가 클릭으로 불량유형 분류 및 월간 누적 PPM 확인
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="inline-flex bg-slate-800 p-1 rounded-xl border border-slate-700">
+          <button id="tabDaily" type="button" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-rose-600 text-white transition">일별 분류</button>
+          <button id="tabMonthly" type="button" class="px-3 py-1.5 rounded-lg text-xs font-extrabold text-slate-300 hover:text-white transition">월간 누적</button>
+        </div>
+        <input id="datePicker" type="date" class="h-10 px-3 rounded-xl bg-white text-slate-900 text-xs sm:text-sm font-black border border-slate-300" />
+        <input id="monthPicker" type="month" class="hidden h-10 px-3 rounded-xl bg-white text-slate-900 text-xs sm:text-sm font-black border border-slate-300" />
+        <button id="btnSample" type="button" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs sm:text-sm font-black shadow transition">
+          🧪 샘플 보기
+        </button>
+        <button id="btnRefresh" type="button" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-black shadow transition">
+          🔄 시트 불러오기
+        </button>
+      </div>
+    </header>
+
+    <!-- 2단 필터: 제품군 -> 공정별 -->
+    <section class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm space-y-2.5 text-xs">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="font-black text-slate-500 w-14 shrink-0">제품군</span>
+        <div id="groupFilterBar" class="flex flex-wrap gap-1.5">
+          <button type="button" data-group="ALL" class="filter-btn active px-3 py-1.5 rounded-lg border border-slate-300 font-extrabold transition">전체</button>
+          <button type="button" data-group="SKIRT" class="filter-btn px-3 py-1.5 rounded-lg border border-slate-300 bg-white font-extrabold transition">SKIRT</button>
+          <button type="button" data-group="LVD" class="filter-btn px-3 py-1.5 rounded-lg border border-slate-300 bg-white font-extrabold transition">LVD</button>
+          <button type="button" data-group="WING BUSH" class="filter-btn px-3 py-1.5 rounded-lg border border-slate-300 bg-white font-extrabold transition">WING BUSH</button>
+          <button type="button" data-group="TOP" class="filter-btn px-3 py-1.5 rounded-lg border border-slate-300 bg-white font-extrabold transition">TOP</button>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
+        <span class="font-black text-slate-500 w-14 shrink-0">공정별</span>
+        <div id="processFilterBar" class="flex flex-wrap gap-1.5"></div>
+      </div>
+    </section>
+
+    <!-- 핵심 KPI 카드 -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div class="bg-white rounded-2xl border-2 border-slate-200 p-4 shadow-sm">
+        <div class="text-xs font-extrabold text-slate-500">총 생산수량 (양품+불량)</div>
+        <div id="kpiTotalProd" class="text-2xl sm:text-3xl font-black text-slate-900 mt-1 tabular">0 EA</div>
+      </div>
+
+      <div class="bg-white rounded-2xl border-2 border-rose-200 p-4 shadow-sm">
+        <div class="text-xs font-extrabold text-rose-700">불량률 (PPM)</div>
+        <div id="kpiPpm" class="text-2xl sm:text-3xl font-black text-rose-700 mt-1 tabular">0 PPM</div>
+        <div id="kpiDefectQty" class="text-[11px] font-bold text-rose-400 mt-1 tabular">불량: 0 EA</div>
+      </div>
+
+      <div class="bg-white rounded-2xl border-2 border-amber-200 p-4 shadow-sm">
+        <div class="text-xs font-extrabold text-amber-700">미분류 불량</div>
+        <div id="kpiUnclassified" class="text-2xl sm:text-3xl font-black text-amber-600 mt-1 tabular">0건</div>
+        <div class="text-[11px] font-bold text-amber-500 mt-1">유형 지정 필요</div>
+      </div>
+
+      <div class="bg-white rounded-2xl border-2 border-indigo-200 p-4 shadow-sm">
+        <div class="text-xs font-extrabold text-indigo-700">귀책 구분 (사내 / 업체)</div>
+        <div id="kpiBlameRatio" class="text-lg sm:text-xl font-black text-indigo-800 mt-2 tabular">사내 0 / 업체 0</div>
+        <div class="text-[11px] font-bold text-indigo-400 mt-1">소재 · 외주 클레임 근거</div>
+      </div>
+    </section>
+
+    <!-- 통계 시각화 (불량유형별 비중 + 설비별 불량 TOP 5) -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+        <h2 class="text-sm font-black text-slate-900">📊 불량유형별 비중 (분류 완료 기준)</h2>
+        <div id="typeChartWrap" class="space-y-2.5 text-xs"></div>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+        <h2 class="text-sm font-black text-slate-900">🏭 설비별 불량 TOP 5</h2>
+        <div id="machineChartWrap" class="space-y-2.5 text-xs"></div>
+      </div>
+    </section>
+
+    <!-- 전날 불량 발생 목록 (분류 대상) -->
+    <section id="dailyTableSection" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-sm font-black text-slate-900">📋 불량 발생 내역 (클릭하여 유형 분류)</h2>
+        <div class="flex flex-wrap gap-1.5 text-xs">
+          <button type="button" data-filter="all" class="filter-btn active px-3 py-1 rounded-lg border border-slate-300 font-extrabold transition">전체</button>
+          <button type="button" data-filter="unclassified" class="filter-btn px-3 py-1 rounded-lg border border-slate-300 bg-white font-extrabold transition">미분류만</button>
+          <button type="button" data-filter="done" class="filter-btn px-3 py-1 rounded-lg border border-slate-300 bg-white font-extrabold transition">분류완료</button>
+        </div>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-xs border-collapse min-w-[820px]">
+          <thead class="bg-slate-50/70 text-slate-600 font-bold border-b border-slate-200">
+            <tr>
+              <th class="py-2.5 px-3 text-center w-20">상태</th>
+              <th class="py-2.5 px-2 text-center">주/야</th>
+              <th class="py-2.5 px-2 text-left">설비</th>
+              <th class="py-2.5 px-2 text-center">공정</th>
+              <th class="py-2.5 px-2 text-left">품번 / 품명</th>
+              <th class="py-2.5 px-2 text-center">LOT</th>
+              <th class="py-2.5 px-2 text-right">불량수량</th>
+              <th class="py-2.5 px-3 text-left">분류된 불량유형</th>
+              <th class="py-2.5 px-3 text-center w-24">작업</th>
+            </tr>
+          </thead>
+          <tbody id="defectTableBody" class="divide-y divide-slate-100 tabular"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- 불량유형 분류 모달 -->
+  <div id="classifyModal" class="hidden fixed inset-0 bg-slate-900/60 items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-5 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-start justify-between border-b border-slate-200 pb-3">
+        <div>
+          <h3 class="text-lg font-black text-slate-900">불량유형 분류 입력</h3>
+          <p id="modalSubtitle" class="text-xs font-bold text-slate-500 mt-0.5">-</p>
+        </div>
+        <button id="btnCloseModal" type="button" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 font-bold text-xs">닫기</button>
+      </div>
+
+      <div class="bg-rose-50 border border-rose-200 rounded-xl p-3 flex items-center justify-between text-xs font-black">
+        <span class="text-rose-800">분류해야 할 불량 수량</span>
+        <span id="modalTargetQty" class="text-base text-rose-700 tabular">0 EA</span>
+      </div>
+
+      <div class="space-y-2">
+        <div class="text-xs font-extrabold text-slate-700">1. 불량유형 선택</div>
+        <div id="defectTypeChips" class="flex flex-wrap gap-1.5"></div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3 text-xs">
+        <div class="space-y-1.5">
+          <div class="font-extrabold text-slate-700">2. 귀책 구분</div>
+          <div id="blameChips" class="flex flex-wrap gap-1"></div>
+        </div>
+        <label class="block">
+          <span class="font-extrabold text-slate-700">3. 수량 (EA)</span>
+          <input id="inputSplitQty" type="number" min="1" value="1" class="w-full mt-1.5 h-10 px-3 rounded-lg border-2 border-slate-300 font-black text-sm tabular" />
+        </label>
+      </div>
+
+      <div class="flex gap-2">
+        <input id="inputMemo" type="text" placeholder="비고 (예: 내경 오버, 이송 중 찍힘 등)" class="flex-1 h-10 px-3 rounded-lg border border-slate-300 text-xs font-bold" />
+        <button id="btnAddSplit" type="button" class="h-10 px-4 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-black transition whitespace-nowrap">+ 항목 추가</button>
+      </div>
+
+      <div class="space-y-1.5">
+        <div class="flex justify-between text-xs font-extrabold text-slate-600">
+          <span>등록 예정 목록</span>
+          <span id="modalSumCheck" class="tabular">0 / 0 EA</span>
+        </div>
+        <div id="splitListWrap" class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 space-y-1.5 text-xs min-h-[60px]"></div>
+      </div>
+
+      <button id="btnSaveClassify" type="button" class="w-full h-12 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-black text-sm shadow transition">
+        분류 저장 (구글 시트 전송)
+      </button>
+    </div>
+  </div>
+
+  <!-- 토스트 메시지 -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-5 py-2.5 rounded-full text-sm font-bold shadow-lg opacity-0 pointer-events-none transition-opacity duration-200 z-50"></div>
+
+  <script>
+    (function () {
+      const GOOGLE_SHEET_URL = 'https://script.google.com/macros/s/AKfycbxuJ_5DnbLc4sFoU_wkjVOLKZY1jpf5_fq_CnoszyJKvMjQBHWpZQiIRxFYJlhtHm1LBw/exec';
+
+      // 현장 용어에 맞게 언제든 이 배열만 수정하시면 버튼이 즉시 바뀝니다.
+      const DEFECT_TYPES = [
+        '치수불량(내경)',
+        '치수불량(외경/길이)',
+        '찍힘/스크래치',
+        '버(Burr)',
+        '가공미스/미가공',
+        '공구파손/채터링',
+        '소재불량(흑피/기포)',
+        '세팅불량',
+        '기타'
+      ];
+      const BLAME_TYPES = ['사내가공', '소재불량(업체)', '외주불량'];
+
+      // 제품군별 공정 목록
+      const GROUP_PROCESSES = {
+        'ALL': ['ALL', '핀홀', '면삭', '마킹', 'KEY.DR.SPOTFACE', '내경연마', '단면면삭', '포장', '선삭'],
+        'SKIRT': ['ALL', '핀홀', '면삭'],
+        'LVD': ['ALL', '핀홀'],
+        'WING BUSH': ['ALL', '마킹', 'KEY.DR.SPOTFACE', '내경연마', '단면면삭', '포장'],
+        'TOP': ['ALL', '선삭']
+      };
+
+      function getGroupByMachineOrPart(machine, partNo, partName) {
+        const m = String(machine || '').trim();
+        const pNo = String(partNo || '').toUpperCase();
+        const pName = String(partName || '').toUpperCase();
+        if (pNo.startsWith('20W') || pName.includes('BUSH') || /^(마킹|WB_|WB면삭|포장)/.test(m)) return 'WING BUSH';
+        if (pNo.startsWith('P6148') || pNo.startsWith('P6249') || pNo.startsWith('P6153') || pName.includes('TOP') || /^선삭/.test(m)) return 'TOP';
+        if (/^(자동[12]호기|MCT(19|20|23|24)호기)/.test(m)) return 'LVD';
+        return 'SKIRT';
+      }
+
+      const SAMPLE_DEFECTS = [
+        { sourceRow: 101, dayKey: '20261226', shift: '주간', machine: '핀홀3호기', team: 'A조', partName: 'Navistar 13L', partNo: '09543632A', lot: 'FZBW4', boxNo: '662', goodQty: 213, defectQty: 3, process: '핀홀', classified: [
+          { defectType: '치수불량(내경)', qty: 2, blame: '사내가공', memo: '내경 상한 초과' },
+          { defectType: '찍힘/스크래치', qty: 1, blame: '사내가공', memo: '적재 중 찍힘' }
+        ]},
+        { sourceRow: 102, dayKey: '20261226', shift: '야간', machine: 'MCT23호기', team: 'B조', partName: 'M9R', partNo: '09543201', lot: 'STPW4', boxNo: '소재LOT 합산', goodQty: 1020, defectQty: 4, process: '핀홀', classified: [] },
+        { sourceRow: 103, dayKey: '20261226', shift: '주간', machine: '면삭2호기', team: 'A조', partName: 'Navistar 13L', partNo: '09543632A', lot: 'FZBW5', boxNo: '665', goodQty: 210, defectQty: 2, process: '면삭', classified: [
+          { defectType: '소재불량(흑피/기포)', qty: 2, blame: '소재불량(업체)', memo: '세원금속 클레임 확인' }
+        ]},
+        { sourceRow: 104, dayKey: '20261226', shift: '야간', machine: 'WB_연마통합', team: 'B조', partName: 'WING BUSH', partNo: '20W4-8', lot: '3A', boxNo: 'D355-1', goodQty: 430, defectQty: 2, process: '내경연마', classified: [] }
+      ];
+
+      const SAMPLE_MONTHLY = {
+        totalProduced: 248600,
+        totalDefectQty: 182,
+        classifiedDefectQty: 168,
+        machineMap: { '핀홀3호기': 48, 'MCT23호기': 36, '면삭2호기': 29, 'WB_연마통합': 24, '자동1호기': 18 },
+        typeMap: { '치수불량(내경)': 62, '찍힘/스크래치': 41, '소재불량(흑피/기포)': 28, '버(Burr)': 21, '공구파손/채터링': 16 },
+        blameMap: { '사내가공': 119, '소재불량(업체)': 34, '외주불량': 15 }
+      };
+
+      let state = {
+        mode: 'daily', // 'daily' | 'monthly'
+        dayKey: '',
+        totalProduced: 12450,
+        defects: [],
+        monthly: null,
+        groupFilter: 'ALL',
+        processFilter: 'ALL',
+        statusFilter: 'all',
+        activeTarget: null,
+        tempItems: [],
+        selectedType: DEFECT_TYPES[0],
+        selectedBlame: BLAME_TYPES[0],
+        isSample: true
+      };
+
+      function renderProcessFilters() {
+        const bar = document.getElementById('processFilterBar');
+        if (!bar) return;
+        const list = GROUP_PROCESSES[state.groupFilter] || GROUP_PROCESSES['ALL'];
+        if (!list.includes(state.processFilter)) state.processFilter = 'ALL';
+        bar.innerHTML = list.map(proc => {
+          const label = proc === 'ALL' ? '전체 공정' : proc;
+          const activeCls = state.processFilter === proc ? 'active' : 'bg-white';
+          return `<button type="button" data-proc="${proc}" class="proc-filter-btn filter-btn ${activeCls} px-3 py-1.5 rounded-lg border border-slate-300 font-extrabold transition">${label}</button>`;
+        }).join('');
+        bar.querySelectorAll('.proc-filter-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.processFilter = btn.dataset.proc;
+            renderProcessFilters();
+            renderAll();
+          });
+        });
+      }
+
+      const fmt = (n) => (Number(n) || 0).toLocaleString('ko-KR');
+      const pad = (n) => String(n).padStart(2, '0');
+      const getYesterdayIso = () => {
+        const d = new Date();
+        d.setDate(d.getDate() - 1);
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+      };
+
+      let toastTimer = null;
+      function showToast(msg, type) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.className = 'fixed bottom-6 left-1/2 -translate-x-1/2 px-5 py-2.5 rounded-full text-sm font-bold shadow-lg transition-opacity duration-200 z-50 text-white ' +
+          (type === 'error' ? 'bg-rose-600 opacity-100' : 'bg-slate-900 opacity-100');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { el.classList.remove('opacity-100'); el.classList.add('opacity-0'); }, 2300);
+      }
+
+      function renderBarChart(containerId, entries, colorClass, emptyMsg) {
+        const el = document.getElementById(containerId);
+        if (!entries.length) {
+          el.innerHTML = `<div class="py-6 text-center text-slate-400 font-bold">${emptyMsg}</div>`;
+          return;
+        }
+        const maxVal = Math.max(...entries.map(e => e[1]), 1);
+        const total = entries.reduce((s, e) => s + e[1], 0);
+        el.innerHTML = entries.map(([label, val]) => {
+          const pct = Math.round((val / maxVal) * 100);
+          const share = total > 0 ? Math.round((val / total) * 100) : 0;
+          return `<div class="space-y-1">
+            <div class="flex justify-between font-bold text-slate-700">
+              <span>${label}</span>
+              <span class="tabular">${fmt(val)} EA (${share}%)</span>
+            </div>
+            <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden">
+              <div class="h-full ${colorClass} rounded-full transition-all" style="width:${pct}%"></div>
+            </div>
+          </div>`;
+        }).join('');
+      }
+
+      function renderAll() {
+        const isMonthly = state.mode === 'monthly';
+        let totalProduced = state.totalProduced;
+        let totalDefectQty = 0;
+        let unclassifiedCnt = 0;
+        let inHouseQty = 0;
+        let vendorQty = 0;
+        let typeMap = {};
+        let machineMap = {};
+
+        if (isMonthly && state.monthly) {
+          const m = state.monthly;
+          totalProduced = m.totalProduced || 0;
+          totalDefectQty = m.totalDefectQty || 0;
+          unclassifiedCnt = Math.max(0, totalDefectQty - (m.classifiedDefectQty || 0));
+          typeMap = m.typeMap || {};
+          machineMap = m.machineMap || {};
+          const bm = m.blameMap || {};
+          inHouseQty = bm['사내가공'] || 0;
+          vendorQty = (bm['소재불량(업체)'] || 0) + (bm['외주불량'] || 0);
+        } else {
+          const defects = state.defects.filter(d => {
+            const g = getGroupByMachineOrPart(d.machine, d.partNo, d.partName);
+            if (state.groupFilter !== 'ALL' && g !== state.groupFilter) return false;
+            if (state.processFilter !== 'ALL' && String(d.process || '').trim() !== state.processFilter) return false;
+            return true;
+          });
+          totalDefectQty = defects.reduce((s, d) => s + (Number(d.defectQty) || 0), 0);
+          defects.forEach(d => {
+            const m = d.machine || '미지정';
+            machineMap[m] = (machineMap[m] || 0) + (Number(d.defectQty) || 0);
+            const cSum = (d.classified || []).reduce((s, c) => s + (Number(c.qty) || 0), 0);
+            if (cSum < d.defectQty) unclassifiedCnt++;
+            (d.classified || []).forEach(c => {
+              const q = Number(c.qty) || 0;
+              typeMap[c.defectType] = (typeMap[c.defectType] || 0) + q;
+              if (c.blame === '사내가공') inHouseQty += q;
+              else vendorQty += q;
+            });
+          });
+        }
+
+        const ppm = totalProduced > 0 ? Math.round((totalDefectQty / totalProduced) * 1000000) : 0;
+        document.getElementById('kpiTotalProd').textContent = `${fmt(totalProduced)} EA`;
+        document.getElementById('kpiPpm').textContent = `${fmt(ppm)} PPM`;
+        document.getElementById('kpiDefectQty').textContent = `불량: ${fmt(totalDefectQty)} EA`;
+        document.getElementById('kpiUnclassified').textContent = isMonthly ? `${fmt(unclassifiedCnt)} EA` : `${unclassifiedCnt}건`;
+        document.getElementById('kpiBlameRatio').textContent = `사내 ${fmt(inHouseQty)} / 업체 ${fmt(vendorQty)}`;
+        document.getElementById('dailyTableSection').classList.toggle('hidden', isMonthly);
+
+        renderBarChart(
+          'typeChartWrap',
+          Object.entries(typeMap).sort((a, b) => b[1] - a[1]),
+          'bg-rose-500',
+          '분류 완료된 불량유형이 없습니다.'
+        );
+        renderBarChart(
+          'machineChartWrap',
+          Object.entries(machineMap).sort((a, b) => b[1] - a[1]).slice(0, 5),
+          'bg-slate-800',
+          '발생한 불량 내역이 없습니다.'
+        );
+
+        const tbody = document.getElementById('defectTableBody');
+        const filtered = state.defects.filter(d => {
+          const g = getGroupByMachineOrPart(d.machine, d.partNo, d.partName);
+          if (state.groupFilter !== 'ALL' && g !== state.groupFilter) return false;
+          if (state.processFilter !== 'ALL' && String(d.process || '').trim() !== state.processFilter) return false;
+          const cSum = (d.classified || []).reduce((s, c) => s + (Number(c.qty) || 0), 0);
+          const done = cSum >= d.defectQty;
+          if (state.statusFilter === 'unclassified') return !done;
+          if (state.statusFilter === 'done') return done;
+          return true;
+        });
+
+        if (!filtered.length) {
+          tbody.innerHTML = '<tr><td colspan="9" class="py-10 text-center text-slate-400 font-bold">표시할 불량 내역이 없습니다.</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = filtered.map(d => {
+          const cSum = (d.classified || []).reduce((s, c) => s + (Number(c.qty) || 0), 0);
+          const done = cSum >= d.defectQty;
+          const badge = done
+            ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800 border border-emerald-200">완료</span>'
+            : '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-800 border border-amber-200">미분류</span>';
+          const isWb = String(d.partNo || '').toUpperCase().startsWith('20W') || String(d.partName || '').toUpperCase().includes('BUSH');
+          const lotDisplay = (isWb && d.boxNo && d.boxNo !== '-')
+            ? `${d.lot || '-'} <span class="text-indigo-700 font-black">(${d.boxNo})</span>`
+            : (d.lot || '-');
+          const summary = (d.classified && d.classified.length)
+            ? d.classified.map(c => `<span class="inline-block mr-1 mb-0.5 px-1.5 py-0.5 rounded bg-slate-100 text-[10px] font-bold text-slate-700">${c.defectType} ${c.qty}</span>`).join('')
+            : '<span class="text-slate-400 text-[11px]">-</span>';
+          return `<tr class="hover:bg-slate-50 cursor-pointer" data-row="${d.sourceRow}">
+            <td class="py-2.5 px-3 text-center">${badge}</td>
+            <td class="py-2.5 px-2 text-center font-bold">${d.shift || '-'}</td>
+            <td class="py-2.5 px-2 font-black text-slate-800">${d.machine || '-'}</td>
+            <td class="py-2.5 px-2 text-center font-bold">${d.process || '-'}</td>
+            <td class="py-2.5 px-2 font-bold">${d.partNo} <span class="text-slate-400 font-normal">${d.partName || ''}</span></td>
+            <td class="py-2.5 px-2 text-center font-bold">${lotDisplay}</td>
+            <td class="py-2.5 px-2 text-right font-black text-rose-700">${fmt(d.defectQty)} EA</td>
+            <td class="py-2.5 px-3">${summary}</td>
+            <td class="py-2.5 px-3 text-center">
+              <button type="button" data-open="${d.sourceRow}" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-black transition">${done ? '수정' : '유형분류'}</button>
+            </td>
+          </tr>`;
+        }).join('');
+
+        tbody.querySelectorAll('tr[data-row]').forEach(tr => {
+          tr.addEventListener('click', () => {
+            const target = state.defects.find(x => x.sourceRow === Number(tr.dataset.row));
+            if (target) openClassifyModal(target);
+          });
+        });
+      }
+
+      function renderModalChips() {
+        document.getElementById('defectTypeChips').innerHTML = DEFECT_TYPES.map(t =>
+          `<button type="button" data-type="${t}" class="chip-btn px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-extrabold transition ${state.selectedType === t ? 'active' : 'bg-white text-slate-700'}">${t}</button>`
+        ).join('');
+        document.querySelectorAll('#defectTypeChips .chip-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.selectedType = btn.dataset.type;
+            renderModalChips();
+          });
+        });
+
+        document.getElementById('blameChips').innerHTML = BLAME_TYPES.map(b =>
+          `<button type="button" data-blame="${b}" class="blame-btn px-2 py-1.5 rounded-lg border border-slate-300 text-[11px] font-extrabold transition ${state.selectedBlame === b ? 'active' : 'bg-white text-slate-700'}">${b}</button>`
+        ).join('');
+        document.querySelectorAll('#blameChips .blame-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.selectedBlame = btn.dataset.blame;
+            renderModalChips();
+          });
+        });
+      }
+
+      function renderSplitList() {
+        const target = state.activeTarget;
+        const sum = state.tempItems.reduce((s, x) => s + (Number(x.qty) || 0), 0);
+        document.getElementById('modalSumCheck').textContent = `${sum} / ${target.defectQty} EA`;
+        document.getElementById('modalSumCheck').className = sum === target.defectQty
+          ? 'tabular text-emerald-700 font-black'
+          : 'tabular text-amber-700 font-black';
+
+        const wrap = document.getElementById('splitListWrap');
+        if (!state.tempItems.length) {
+          wrap.innerHTML = '<div class="py-3 text-center text-slate-400 font-bold">아직 추가된 유형이 없습니다.</div>';
+          return;
+        }
+        wrap.innerHTML = state.tempItems.map((it, idx) =>
+          `<div class="flex items-center justify-between bg-white border border-slate-200 rounded-lg px-2.5 py-1.5">
+            <div>
+              <strong class="text-slate-800">${it.defectType}</strong>
+              <span class="ml-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-600">${it.blame}</span>
+              ${it.memo ? `<span class="ml-1 text-slate-400">${it.memo}</span>` : ''}
+            </div>
+            <div class="flex items-center gap-2">
+              <strong class="tabular text-rose-700">${it.qty} EA</strong>
+              <button type="button" data-del="${idx}" class="text-rose-500 hover:text-rose-700 font-black px-1">×</button>
+            </div>
+          </div>`
+        ).join('');
+        wrap.querySelectorAll('button[data-del]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.tempItems.splice(Number(btn.dataset.del), 1);
+            renderSplitList();
+          });
+        });
+      }
+
+      function openClassifyModal(target) {
+        state.activeTarget = target;
+        state.tempItems = (target.classified || []).map(c => Object.assign({}, c));
+        const isWb = String(target.partNo || '').toUpperCase().startsWith('20W') || String(target.partName || '').toUpperCase().includes('BUSH');
+        const lotLabel = (isWb && target.boxNo && target.boxNo !== '-')
+          ? `${target.lot} (${target.boxNo})`
+          : target.lot;
+        document.getElementById('modalSubtitle').textContent = `${target.machine} · ${target.partNo} (${target.partName}) · LOT ${lotLabel}`;
+        document.getElementById('modalTargetQty').textContent = `${target.defectQty} EA`;
+        document.getElementById('inputSplitQty').value = target.defectQty;
+        document.getElementById('inputMemo').value = '';
+        renderModalChips();
+        renderSplitList();
+        const modal = document.getElementById('classifyModal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+
+      function closeClassifyModal() {
+        const modal = document.getElementById('classifyModal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+
+      function fetchDefects() {
+        const dateVal = document.getElementById('datePicker').value || getYesterdayIso();
+        const dayKey = dateVal.replace(/-/g, '');
+        state.dayKey = dayKey;
+        showToast(`${dateVal} 불량 내역 조회 중...`);
+        fetch(`${GOOGLE_SHEET_URL}?action=defectList&dayKey=${encodeURIComponent(dayKey)}`)
+          .then(r => r.json())
+          .then(res => {
+            if (res && res.ok) {
+              state.isSample = false;
+              state.totalProduced = res.totalProduced || 0;
+              state.defects = res.defects || [];
+              renderAll();
+              showToast(`불량 ${state.defects.length}건 불러오기 완료!`);
+            } else {
+              showToast('시트 조회 실패 (Code.gs 새 버전 배포 확인)', 'error');
+            }
+          })
+          .catch(() => showToast('네트워크 오류 — 샘플 보기로 확인 가능합니다.', 'error'));
+      }
+
+      function fetchMonthly() {
+        const monthVal = document.getElementById('monthPicker').value || getYesterdayIso().slice(0, 7);
+        showToast(`${monthVal} 월간 누적 품질실적 조회 중...`);
+        fetch(`${GOOGLE_SHEET_URL}?action=defectMonthly&month=${encodeURIComponent(monthVal)}`)
+          .then(r => r.json())
+          .then(res => {
+            if (res && res.ok) {
+              state.isSample = false;
+              state.monthly = res;
+              renderAll();
+              showToast(`${monthVal} 월간 누적 집계 완료!`);
+            } else {
+              showToast('월간 데이터 조회 실패 (Code.gs 새 버전 배포 확인)', 'error');
+            }
+          })
+          .catch(() => showToast('네트워크 오류 — 샘플 보기로 확인 가능합니다.', 'error'));
+      }
+
+      function switchMode(mode) {
+        state.mode = mode;
+        const isMonthly = mode === 'monthly';
+        document.getElementById('tabDaily').className = !isMonthly
+          ? 'px-3 py-1.5 rounded-lg text-xs font-extrabold bg-rose-600 text-white transition'
+          : 'px-3 py-1.5 rounded-lg text-xs font-extrabold text-slate-300 hover:text-white transition';
+        document.getElementById('tabMonthly').className = isMonthly
+          ? 'px-3 py-1.5 rounded-lg text-xs font-extrabold bg-rose-600 text-white transition'
+          : 'px-3 py-1.5 rounded-lg text-xs font-extrabold text-slate-300 hover:text-white transition';
+        document.getElementById('datePicker').classList.toggle('hidden', isMonthly);
+        document.getElementById('monthPicker').classList.toggle('hidden', !isMonthly);
+        renderAll();
+      }
+
+      document.getElementById('btnAddSplit').addEventListener('click', () => {
+        const qty = Math.max(1, Number(document.getElementById('inputSplitQty').value) || 1);
+        const memo = document.getElementById('inputMemo').value.trim();
+        state.tempItems.push({
+          shift: state.activeTarget.shift,
+          machine: state.activeTarget.machine,
+          process: state.activeTarget.process,
+          partNo: state.activeTarget.partNo,
+          partName: state.activeTarget.partName,
+          lot: state.activeTarget.lot,
+          boxNo: state.activeTarget.boxNo,
+          defectType: state.selectedType,
+          qty,
+          blame: state.selectedBlame,
+          memo
+        });
+        document.getElementById('inputMemo').value = '';
+        renderSplitList();
+      });
+
+      document.getElementById('btnSaveClassify').addEventListener('click', () => {
+        const target = state.activeTarget;
+        if (!target) return;
+        target.classified = state.tempItems.slice();
+        if (state.isSample) {
+          closeClassifyModal();
+          renderAll();
+          showToast('샘플 화면에 분류 결과를 반영했습니다.');
+          return;
+        }
+        fetch(GOOGLE_SHEET_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            type: 'saveDefects',
+            dayKey: state.dayKey,
+            sourceRow: target.sourceRow,
+            items: state.tempItems
+          })
+        })
+          .then(() => {
+            closeClassifyModal();
+            renderAll();
+            showToast('YYYY_MM_품질불량 시트에 저장되었습니다!');
+          })
+          .catch(() => showToast('저장 중 오류 발생', 'error'));
+      });
+
+      document.getElementById('btnCloseModal').addEventListener('click', closeClassifyModal);
+      document.querySelectorAll('#groupFilterBar [data-group]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#groupFilterBar [data-group]').forEach(b => {
+            b.classList.remove('active');
+            b.classList.add('bg-white');
+          });
+          btn.classList.add('active');
+          btn.classList.remove('bg-white');
+          state.groupFilter = btn.dataset.group;
+          state.processFilter = 'ALL';
+          renderProcessFilters();
+          renderAll();
+        });
+      });
+
+      document.querySelectorAll('#dailyTableSection .filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#dailyTableSection .filter-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          state.statusFilter = btn.dataset.filter;
+          renderAll();
+        });
+      });
+
+      document.getElementById('tabDaily').addEventListener('click', () => switchMode('daily'));
+      document.getElementById('tabMonthly').addEventListener('click', () => switchMode('monthly'));
+      document.getElementById('btnRefresh').addEventListener('click', () => {
+        if (state.mode === 'monthly') fetchMonthly();
+        else fetchDefects();
+      });
+      document.getElementById('btnSample').addEventListener('click', () => {
+        state.isSample = true;
+        if (state.mode === 'monthly') {
+          state.monthly = JSON.parse(JSON.stringify(SAMPLE_MONTHLY));
+        } else {
+          state.totalProduced = 12450;
+          state.defects = JSON.parse(JSON.stringify(SAMPLE_DEFECTS));
+        }
+        renderAll();
+        showToast(state.mode === 'monthly' ? '월간 누적 샘플 데이터를 불러왔습니다.' : '품질 불량 샘플 데이터를 불러왔습니다.');
+      });
+
+      // 초기 세팅 (전날 날짜 + 이번 달 + 샘플 표시)
+      const yIso = getYesterdayIso();
+      document.getElementById('datePicker').value = yIso;
+      document.getElementById('monthPicker').value = yIso.slice(0, 7);
+      state.dayKey = yIso.replace(/-/g, '');
+      state.defects = JSON.parse(JSON.stringify(SAMPLE_DEFECTS));
+      state.monthly = JSON.parse(JSON.stringify(SAMPLE_MONTHLY));
+      renderProcessFilters();
+      renderAll();
+    })();
+  </script>
+</body>
+</html>

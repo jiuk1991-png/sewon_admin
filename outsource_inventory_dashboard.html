@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>외주 재고현황판 (성철엠텍 · 대산ENG)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", "Malgun Gothic", sans-serif;
+    }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .vendor-btn.active { background-color: #6d28d9; color: #ffffff; border-color: #6d28d9; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen p-3 sm:p-5">
+  <div class="max-w-7xl mx-auto space-y-4">
+    <!-- 상단 헤더 -->
+    <header class="bg-slate-900 text-white rounded-2xl p-4 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <h1 class="text-xl font-black">🏭 외주 재고현황판</h1>
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-purple-600 text-white">성철엠텍 · 대산ENG</span>
+        </div>
+        <p class="text-xs text-slate-300 mt-1">
+          소재입고 → 외주가공출고 → 외주완성품입고(매입) → 세원금속 납품(매출) 실시간 흐름
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <span id="updatedAtBadge" class="text-[11px] font-bold text-slate-300 mr-1">샘플 미리보기 모드</span>
+        <button id="btnSample" type="button" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs sm:text-sm font-black shadow transition">
+          🧪 샘플 보기
+        </button>
+        <button id="btnRefresh" type="button" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-black shadow transition">
+          🔄 시트 새로고침
+        </button>
+      </div>
+    </header>
+
+    <!-- 업체 전환 탭 + 검색 -->
+    <section class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+      <div class="flex flex-wrap gap-2">
+        <button type="button" data-vendor="ALL" class="vendor-btn active px-4 py-2 rounded-xl bg-white border border-slate-300 text-xs sm:text-sm font-black transition">전체 (12종)</button>
+        <button type="button" data-vendor="성철엠텍" class="vendor-btn px-4 py-2 rounded-xl bg-white border border-slate-300 text-xs sm:text-sm font-black transition">성철엠텍 (9종)</button>
+        <button type="button" data-vendor="대산ENG" class="vendor-btn px-4 py-2 rounded-xl bg-white border border-slate-300 text-xs sm:text-sm font-black transition">대산ENG (3종)</button>
+      </div>
+      <input id="searchInput" type="text" placeholder="🔍 품번 또는 품명 검색..." class="h-10 px-3.5 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-bold sm:w-64 focus:outline-none focus:border-purple-500" />
+    </section>
+
+    <!-- 4단계 물류 흐름 KPI 카드 -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div class="bg-white rounded-2xl border-2 border-slate-200 p-4 shadow-sm">
+        <div class="text-xs font-extrabold text-slate-500">① 소재입고 대기 (우리 공장)</div>
+        <div id="kpiWaitRaw" class="text-2xl sm:text-3xl font-black text-slate-900 mt-1 tabular">0 EA</div>
+        <div class="text-[11px] font-bold text-slate-400 mt-1">소재입고 − 외주가공출고</div>
+      </div>
+
+      <div class="bg-white rounded-2xl border-2 border-purple-200 p-4 shadow-sm">
+        <div class="text-xs font-extrabold text-purple-700">② 외주 가공중 (외주재고)</div>
+        <div id="kpiOutWork" class="text-2xl sm:text-3xl font-black text-purple-700 mt-1 tabular">0 EA</div>
+        <div class="text-[11px] font-bold text-purple-400 mt-1">외주가공출고 − 외주완성입고</div>
+      </div>
+
+      <div class="bg-white rounded-2xl border-2 border-blue-200 p-4 shadow-sm">
+        <div class="text-xs font-extrabold text-blue-700">③ 납품 대기 (완성품 재고)</div>
+        <div id="kpiWaitShip" class="text-2xl sm:text-3xl font-black text-blue-700 mt-1 tabular">0 EA</div>
+        <div class="text-[11px] font-bold text-blue-400 mt-1">외주완성입고 − 세원금속 출하</div>
+      </div>
+
+      <div class="bg-white rounded-2xl border-2 border-emerald-200 p-4 shadow-sm">
+        <div class="text-xs font-extrabold text-emerald-700">④ 당월 출하 · 매입 정산액</div>
+        <div id="kpiMonthShip" class="text-2xl sm:text-3xl font-black text-emerald-700 mt-1 tabular">0 EA</div>
+        <div id="kpiBuyAmount" class="text-[11px] font-black text-amber-700 mt-1 tabular">매입 예상: 0원</div>
+      </div>
+    </section>
+
+    <!-- 물류 흐름 요약 바 -->
+    <section class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+      <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-extrabold">
+        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+          <span class="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-800 border border-slate-200">소재입고 <strong id="flowRaw" class="tabular">0</strong></span>
+          <span class="text-slate-300">▶</span>
+          <span class="px-3 py-1.5 rounded-xl bg-purple-50 text-purple-800 border border-purple-200">외주출고 <strong id="flowSent" class="tabular">0</strong></span>
+          <span class="text-slate-300">▶</span>
+          <span class="px-3 py-1.5 rounded-xl bg-indigo-50 text-indigo-800 border border-indigo-200">완성입고(매입) <strong id="flowDone" class="tabular">0</strong></span>
+          <span class="text-slate-300">▶</span>
+          <span class="px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200">세원금속 출하 <strong id="flowShip" class="tabular">0</strong></span>
+        </div>
+        <span class="text-[11px] text-slate-400">※ 품목마스터 G열 외주매입단가 기준 정산</span>
+      </div>
+    </section>
+
+    <!-- 품번별 재고/입출고 상세 테이블 -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+        <h2 class="text-sm font-black text-slate-900">📋 품번별 외주 재고 · 입출고 현황</h2>
+        <span id="tableCountBadge" class="text-xs font-bold text-slate-500">0종</span>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-xs border-collapse min-w-[920px]">
+          <thead class="bg-slate-50/70 text-slate-600 font-bold border-b border-slate-200">
+            <tr>
+              <th class="py-2.5 px-3 text-center w-24">업체</th>
+              <th class="py-2.5 px-3 text-left w-36">품번</th>
+              <th class="py-2.5 px-3 text-left">품명</th>
+              <th class="py-2.5 px-2 text-right">매입단가</th>
+              <th class="py-2.5 px-2 text-right bg-slate-100/70">① 소재대기</th>
+              <th class="py-2.5 px-2 text-right bg-purple-50/70 text-purple-900">② 외주 가공중</th>
+              <th class="py-2.5 px-2 text-right bg-blue-50/70 text-blue-900">③ 납품대기</th>
+              <th class="py-2.5 px-2 text-right bg-emerald-50/70 text-emerald-900">④ 누적 출하</th>
+              <th class="py-2.5 px-3 text-right">매입 정산액(원)</th>
+            </tr>
+          </thead>
+          <tbody id="invTableBody" class="divide-y divide-slate-100 tabular"></tbody>
+          <tfoot id="invTableFoot" class="bg-slate-900 text-white font-black tabular"></tfoot>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- 토스트 메시지 -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-5 py-2.5 rounded-full text-sm font-bold shadow-lg opacity-0 pointer-events-none transition-opacity duration-200 z-50"></div>
+
+  <script>
+    (function () {
+      const GOOGLE_SHEET_URL = 'https://script.google.com/macros/s/AKfycbxuJ_5DnbLc4sFoU_wkjVOLKZY1jpf5_fq_CnoszyJKvMjQBHWpZQiIRxFYJlhtHm1LBw/exec';
+
+      const SAMPLE_ITEMS = [
+        // 성철엠텍 (9종)
+        { vendor: '성철엠텍', partNo: '9382B270', partName: '4.5INNER', buyPrice: 350, rawIn: 4000, outSent: 3500, outDone: 2800, shipped: 2200, monthShipped: 1200 },
+        { vendor: '성철엠텍', partNo: '9385B460', partName: '4.0OUTER', buyPrice: 300, rawIn: 3200, outSent: 3000, outDone: 2400, shipped: 1800, monthShipped: 900 },
+        { vendor: '성철엠텍', partNo: '9384B460', partName: '4.0INNER', buyPrice: 300, rawIn: 3200, outSent: 2800, outDone: 2100, shipped: 1800, monthShipped: 900 },
+        { vendor: '성철엠텍', partNo: '97136500', partName: '3.5OUTER', buyPrice: 290, rawIn: 2500, outSent: 2000, outDone: 1600, shipped: 1400, monthShipped: 600 },
+        { vendor: '성철엠텍', partNo: '97146500', partName: '3.5INNER', buyPrice: 290, rawIn: 2500, outSent: 2000, outDone: 1600, shipped: 1400, monthShipped: 600 },
+        { vendor: '성철엠텍', partNo: '97198400', partName: '3.0OUTER', buyPrice: 290, rawIn: 1800, outSent: 1500, outDone: 1000, shipped: 800, monthShipped: 400 },
+        { vendor: '성철엠텍', partNo: '97208400', partName: '3.0INNER', buyPrice: 290, rawIn: 1800, outSent: 1500, outDone: 1000, shipped: 800, monthShipped: 400 },
+        { vendor: '성철엠텍', partNo: 'A167331563-S', partName: 'STEEL BUSHING', buyPrice: 0, rawIn: 1000, outSent: 800, outDone: 500, shipped: 300, monthShipped: 300 },
+        { vendor: '성철엠텍', partNo: 'HC3W-5783-AA-S', partName: 'SEAT REAR SPRING', buyPrice: 0, rawIn: 1200, outSent: 1000, outDone: 800, shipped: 500, monthShipped: 200 },
+        // 대산ENG (3종)
+        { vendor: '대산ENG', partNo: '62923F', partName: 'TIE ROD', buyPrice: 600, rawIn: 1500, outSent: 1200, outDone: 900, shipped: 700, monthShipped: 400 },
+        { vendor: '대산ENG', partNo: '63545F', partName: 'TIE ROD', buyPrice: 500, rawIn: 1000, outSent: 800, outDone: 600, shipped: 400, monthShipped: 200 },
+        { vendor: '대산ENG', partNo: '63612F', partName: 'TIE ROD', buyPrice: 500, rawIn: 800, outSent: 600, outDone: 400, shipped: 300, monthShipped: 150 }
+      ];
+
+      let allItems = SAMPLE_ITEMS.slice();
+      let currentVendor = 'ALL';
+      const fmt = (n) => (Number(n) || 0).toLocaleString('ko-KR');
+
+      let toastTimer = null;
+      function showToast(msg, type) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.className = 'fixed bottom-6 left-1/2 -translate-x-1/2 px-5 py-2.5 rounded-full text-sm font-bold shadow-lg transition-opacity duration-200 z-50 text-white ' +
+          (type === 'error' ? 'bg-rose-600 opacity-100' : 'bg-slate-900 opacity-100');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { el.classList.remove('opacity-100'); el.classList.add('opacity-0'); }, 2200);
+      }
+
+      function render() {
+        const q = document.getElementById('searchInput').value.trim().toLowerCase();
+        const filtered = allItems.filter(it => {
+          if (currentVendor !== 'ALL' && it.vendor !== currentVendor) return false;
+          if (q && !`${it.partNo} ${it.partName} ${it.vendor}`.toLowerCase().includes(q)) return false;
+          return true;
+        });
+
+        let sumRaw = 0, sumSent = 0, sumDone = 0, sumShip = 0, sumMonthShip = 0;
+        let sumWaitRaw = 0, sumOutWork = 0, sumWaitShip = 0, sumBuyAmt = 0;
+
+        const tbody = document.getElementById('invTableBody');
+        const tfoot = document.getElementById('invTableFoot');
+
+        if (filtered.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="9" class="py-10 text-center text-slate-400 font-bold">조건에 맞는 품목이 없습니다.</td></tr>';
+          tfoot.innerHTML = '';
+        } else {
+          tbody.innerHTML = filtered.map(it => {
+            const rawIn = Number(it.rawIn) || 0;
+            const outSent = Number(it.outSent) || 0;
+            const outDone = Number(it.outDone) || 0;
+            const shipped = Number(it.shipped) || 0;
+            const monthShipped = Number(it.monthShipped) || 0;
+            const buyPrice = Number(it.buyPrice) || 0;
+
+            const waitRaw = Math.max(0, rawIn - outSent);
+            const outWork = Math.max(0, outSent - outDone);
+            const waitShip = Math.max(0, outDone - shipped);
+            const buyAmt = outDone * buyPrice;
+
+            sumRaw += rawIn;
+            sumSent += outSent;
+            sumDone += outDone;
+            sumShip += shipped;
+            sumMonthShip += monthShipped;
+            sumWaitRaw += waitRaw;
+            sumOutWork += outWork;
+            sumWaitShip += waitShip;
+            sumBuyAmt += buyAmt;
+
+            const vendorCls = it.vendor === '대산ENG'
+              ? 'bg-indigo-100 text-indigo-800 border-indigo-200'
+              : 'bg-purple-100 text-purple-800 border-purple-200';
+
+            return `<tr class="hover:bg-slate-50">
+              <td class="py-2.5 px-3 text-center">
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-black border ${vendorCls}">${it.vendor}</span>
+              </td>
+              <td class="py-2.5 px-3 font-black text-slate-900">${it.partNo}</td>
+              <td class="py-2.5 px-3 font-bold text-slate-700">${it.partName}</td>
+              <td class="py-2.5 px-2 text-right font-bold text-slate-500">${buyPrice > 0 ? `${fmt(buyPrice)}원` : '-'}</td>
+              <td class="py-2.5 px-2 text-right font-black bg-slate-50/70 text-slate-800">${fmt(waitRaw)}</td>
+              <td class="py-2.5 px-2 text-right font-black bg-purple-50/40 text-purple-700">${fmt(outWork)}</td>
+              <td class="py-2.5 px-2 text-right font-black bg-blue-50/40 text-blue-700">${fmt(waitShip)}</td>
+              <td class="py-2.5 px-2 text-right font-black bg-emerald-50/40 text-emerald-700">${fmt(shipped)}</td>
+              <td class="py-2.5 px-3 text-right font-black text-amber-800">${buyAmt > 0 ? `${fmt(buyAmt)}원` : '-'}</td>
+            </tr>`;
+          }).join('');
+
+          tfoot.innerHTML = `<tr>
+            <td colspan="4" class="py-3 px-3 text-center">합계 (${filtered.length}종)</td>
+            <td class="py-3 px-2 text-right">${fmt(sumWaitRaw)}</td>
+            <td class="py-3 px-2 text-right">${fmt(sumOutWork)}</td>
+            <td class="py-3 px-2 text-right">${fmt(sumWaitShip)}</td>
+            <td class="py-3 px-2 text-right">${fmt(sumShip)}</td>
+            <td class="py-3 px-3 text-right">${fmt(sumBuyAmt)}원</td>
+          </tr>`;
+        }
+
+        document.getElementById('tableCountBadge').textContent = `${filtered.length}종`;
+        document.getElementById('kpiWaitRaw').textContent = `${fmt(sumWaitRaw)} EA`;
+        document.getElementById('kpiOutWork').textContent = `${fmt(sumOutWork)} EA`;
+        document.getElementById('kpiWaitShip').textContent = `${fmt(sumWaitShip)} EA`;
+        document.getElementById('kpiMonthShip').textContent = `${fmt(sumMonthShip)} EA`;
+        document.getElementById('kpiBuyAmount').textContent = `매입 예상: ${fmt(sumBuyAmt)}원`;
+
+        document.getElementById('flowRaw').textContent = fmt(sumRaw);
+        document.getElementById('flowSent').textContent = fmt(sumSent);
+        document.getElementById('flowDone').textContent = fmt(sumDone);
+        document.getElementById('flowShip').textContent = fmt(sumShip);
+      }
+
+      function fetchInventory() {
+        showToast('구글 시트 외주 재고현황 조회 중...');
+        fetch(`${GOOGLE_SHEET_URL}?action=seongcheolInventory`)
+          .then(r => r.json())
+          .then(res => {
+            if (res && res.ok && Array.isArray(res.items)) {
+              allItems = res.items;
+              document.getElementById('updatedAtBadge').textContent = `업데이트: ${res.updatedAt || '-'}`;
+              render();
+              showToast(`외주 재고현황 ${allItems.length}종 조회 완료!`);
+            } else {
+              showToast('데이터 조회 실패 (Code.gs 재배포 확인)', 'error');
+            }
+          })
+          .catch(() => showToast('네트워크 오류 — 샘플 보기로 확인 가능합니다.', 'error'));
+      }
+
+      document.querySelectorAll('.vendor-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.vendor-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          currentVendor = btn.dataset.vendor;
+          render();
+        });
+      });
+
+      document.getElementById('searchInput').addEventListener('input', render);
+      document.getElementById('btnRefresh').addEventListener('click', fetchInventory);
+      document.getElementById('btnSample').addEventListener('click', () => {
+        allItems = SAMPLE_ITEMS.slice();
+        document.getElementById('updatedAtBadge').textContent = '샘플 미리보기 모드';
+        render();
+        showToast('성철엠텍(9종) + 대산ENG(3종) 샘플 데이터를 불러왔습니다.');
+      });
+
+      // 초기 화면은 바로 컨셉 확인이 가능하도록 샘플 표시
+      render();
+    })();
+  </script>
+</body>
+</html>

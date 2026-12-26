@@ -117,6 +117,15 @@
         <div id="wbLotButtons" class="flex flex-wrap items-center gap-1.5 ml-1"></div>
       </div>
 
+      <!-- TOP CNC 3대 1인 (선삭) 품번 + LOT 불러오기 바 (top_* 전용) -->
+      <div id="topLotBar" class="hidden bg-emerald-50 border border-emerald-200 rounded-xl p-2.5 flex flex-wrap items-center gap-2">
+        <span class="text-xs font-black text-emerald-900 whitespace-nowrap">⚙️ TOP 선삭 (CNC 3대 1인)</span>
+        <button type="button" data-top-part="P6148T11" class="top-part-btn px-3 py-1.5 rounded-lg bg-white border border-emerald-300 text-emerald-900 hover:bg-emerald-600 hover:text-white text-xs font-black transition">P6148T11</button>
+        <button type="button" data-top-part="P6249T00" class="top-part-btn px-3 py-1.5 rounded-lg bg-white border border-emerald-300 text-emerald-900 hover:bg-emerald-600 hover:text-white text-xs font-black transition">P6249T00</button>
+        <button type="button" data-top-part="P6153T01" class="top-part-btn px-3 py-1.5 rounded-lg bg-white border border-emerald-300 text-emerald-900 hover:bg-emerald-600 hover:text-white text-xs font-black transition">P6153T01</button>
+        <div id="topLotButtons" class="flex flex-wrap items-center gap-1.5 ml-1"></div>
+      </div>
+
       <!-- 호성단조 외주단조 예외 3종 빠른 선택 바 (핀홀 1~12호기, 면삭 1~6호기 전용) -->
       <div id="forgingBar" class="hidden bg-orange-50 border border-orange-200 rounded-xl p-2.5 flex flex-wrap items-center gap-2">
         <span class="text-xs font-black text-orange-800 whitespace-nowrap">🏭 호성단조 (P5875: 250 / P5982·P6120: 200EA)</span>
@@ -173,8 +182,7 @@
           <input type="number" id="defectQtyInput" inputmode="numeric" min="0" value="0" class="w-full h-14 px-4 rounded-xl border-2 border-rose-300 text-2xl font-black text-rose-800 bg-rose-50/30 tabular focus:outline-none focus:ring-4 focus:ring-rose-200" />
         </div>
       </div>
-
-      <button type="button" id="submitBtn" class="w-full h-14 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-lg font-black shadow-md transition">
+      <button type="button" id="submitBtn" class="w-full h-14 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-lg font-black shadow-md transition disabled:bg-slate-300 disabled:text-slate-500 disabled:cursor-not-allowed">
         [MCT23호기] 제출 / 기록 저장
       </button>
     </section>
@@ -229,9 +237,11 @@
         <button type="button" id="closeSettingsBtn" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 font-bold text-sm">닫기</button>
       </div>
       <p class="text-xs text-slate-500 shrink-0">이 패드가 현장에서 담당하는 설비 그룹을 선택하세요. 주소 뒤에 <code>?pad=ms_1_4</code> 처럼 붙여 고정할 수도 있습니다.</p>
-      <div id="presetGroupTabs" class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200 shrink-0">
-        <button type="button" data-group-tab="skirt_lvd" class="py-2 rounded-lg text-xs font-extrabold transition">SKIRT · LVD</button>
+      <div id="presetGroupTabs" class="grid grid-cols-4 gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200 shrink-0">
+        <button type="button" data-group-tab="skirt" class="py-2 rounded-lg text-xs font-extrabold transition">SKIRT</button>
+        <button type="button" data-group-tab="lvd" class="py-2 rounded-lg text-xs font-extrabold transition">LVD</button>
         <button type="button" data-group-tab="wing_bush" class="py-2 rounded-lg text-xs font-extrabold transition">WING BUSH</button>
+        <button type="button" data-group-tab="top" class="py-2 rounded-lg text-xs font-extrabold transition">TOP</button>
       </div>
       <div id="presetList" class="space-y-2 overflow-y-auto pr-1 flex-1 min-h-0"></div>
       <div class="pt-3 border-t border-slate-200 space-y-2 shrink-0">
@@ -320,6 +330,25 @@
   <!-- 토스트 메시지 -->
   <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-5 py-2.5 rounded-full text-sm font-bold shadow-lg opacity-0 pointer-events-none transition-opacity duration-200 z-50"></div>
 
+  <!-- 품번 변경 / 타 설비 품번 경고 모달 (confirm 대체) -->
+  <div id="partConfirmModal" class="hidden fixed inset-0 bg-slate-900/60 items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl p-5 max-w-md w-full shadow-2xl space-y-4 border-2 border-amber-400">
+      <div class="flex items-center gap-2 text-amber-600 font-black text-lg">
+        <span>⚠️</span>
+        <span id="partConfirmTitle">품번 확인</span>
+      </div>
+      <div id="partConfirmMessage" class="text-sm font-bold text-slate-700 whitespace-pre-line leading-relaxed bg-amber-50 border border-amber-200 rounded-xl p-3.5"></div>
+      <div class="grid grid-cols-2 gap-2.5">
+        <button type="button" id="partConfirmCancelBtn" class="h-12 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-sm transition">
+          취소 (저장 안함)
+        </button>
+        <button type="button" id="partConfirmOkBtn" class="h-12 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-black text-sm shadow transition">
+          확인 (그대로 저장)
+        </button>
+      </div>
+    </div>
+  </div>
+
   <script>
     (function () {
       const GOOGLE_SHEET_URL = 'https://script.google.com/macros/s/AKfycbxuJ_5DnbLc4sFoU_wkjVOLKZY1jpf5_fq_CnoszyJKvMjQBHWpZQiIRxFYJlhtHm1LBw/exec';
@@ -332,84 +361,105 @@
       const PAD_PRESETS = {
         mct_23_24: {
           key: 'mct_23_24',
-          label: 'MCT 23·24호기 (2대 1인)',
+          group: 'lvd',
+          label: '[LVD] MCT 23·24호기 (2대 1인)',
           machines: ['MCT23호기', 'MCT24호기'],
+          processes: ['핀홀']
+        },
+        mct_19_20: {
+          key: 'mct_19_20',
+          group: 'lvd',
+          label: '[LVD] MCT 19·20호기 (2대 1인)',
+          machines: ['MCT19호기', 'MCT20호기'],
           processes: ['핀홀']
         },
         mct_9_14: {
           key: 'mct_9_14',
-          label: 'MCT 9·14호기 (2대 1인)',
+          group: 'skirt',
+          label: '[SKIRT] MCT 9·14호기 (2대 1인)',
           machines: ['MCT9호기', 'MCT14호기'],
           processes: ['면삭']
         },
         ms_1_4: {
           key: 'ms_1_4',
-          label: '면삭 1~4호기 (4대 1인)',
+          group: 'skirt',
+          label: '[SKIRT] 면삭 1~4호기 (4대 1인)',
           machines: ['면삭1호기', '면삭2호기', '면삭3호기', '면삭4호기'],
           processes: ['면삭']
         },
         ms_5_6: {
           key: 'ms_5_6',
-          label: '면삭 5·6호기 (2대 1인)',
+          group: 'skirt',
+          label: '[SKIRT] 면삭 5·6호기 (2대 1인)',
           machines: ['면삭5호기', '면삭6호기'],
           processes: ['면삭']
         },
         milling_ms_7: {
           key: 'milling_ms_7',
-          label: '밀링면삭 7호기 (1대 1인)',
+          group: 'skirt',
+          label: '[SKIRT] 밀링면삭 7호기 (1대 1인)',
           machines: ['밀링면삭7호기'],
           processes: ['면삭']
         },
         auto_1_2: {
           key: 'auto_1_2',
-          label: '자동 1·2호기 (2대 1인)',
+          group: 'lvd',
+          label: '[LVD] 자동 1·2호기 (2대 1인)',
           machines: ['자동1호기', '자동2호기'],
           processes: ['핀홀']
         },
         pinhole_1_2: {
           key: 'pinhole_1_2',
-          label: '핀홀 1·2호기 (2대 1인)',
+          group: 'skirt',
+          label: '[SKIRT] 핀홀 1·2호기 (2대 1인)',
           machines: ['핀홀1호기', '핀홀2호기'],
           processes: ['핀홀']
         },
         pinhole_3_4: {
           key: 'pinhole_3_4',
-          label: '핀홀 3·4호기 (2대 1인)',
+          group: 'skirt',
+          label: '[SKIRT] 핀홀 3·4호기 (2대 1인)',
           machines: ['핀홀3호기', '핀홀4호기'],
           processes: ['핀홀']
         },
         pinhole_5_6: {
           key: 'pinhole_5_6',
-          label: '핀홀 5·6호기 (2대 1인)',
+          group: 'skirt',
+          label: '[SKIRT] 핀홀 5·6호기 (2대 1인)',
           machines: ['핀홀5호기', '핀홀6호기'],
           processes: ['핀홀']
         },
         pinhole_7_8: {
           key: 'pinhole_7_8',
-          label: '핀홀 7·8호기 (2대 1인)',
+          group: 'skirt',
+          label: '[SKIRT] 핀홀 7·8호기 (2대 1인)',
           machines: ['핀홀7호기', '핀홀8호기'],
           processes: ['핀홀']
         },
         pinhole_9_10: {
           key: 'pinhole_9_10',
-          label: '핀홀 9·10호기 (2대 1인)',
+          group: 'skirt',
+          label: '[SKIRT] 핀홀 9·10호기 (2대 1인)',
           machines: ['핀홀9호기', '핀홀10호기'],
           processes: ['핀홀']
         },
         pinhole_11_12: {
           key: 'pinhole_11_12',
-          label: '핀홀 11·12호기 (2대 1인)',
+          group: 'skirt',
+          label: '[SKIRT] 핀홀 11·12호기 (2대 1인)',
           machines: ['핀홀11호기', '핀홀12호기'],
           processes: ['핀홀']
         },
         wb_marking: {
           key: 'wb_marking',
+          group: 'wing_bush',
           label: '[윙부싱] 마킹 1·2호기',
           machines: ['마킹1호기', '마킹2호기'],
           processes: ['마킹']
         },
         wb_mct_1_8: {
           key: 'wb_mct_1_8',
+          group: 'wing_bush',
           label: '[윙부싱] MCT 통합 (1~8호기 · KEY.DR.SPOTFACE)',
           machines: ['WB_MCT통합'],
           processes: ['KEY.DR.SPOTFACE'],
@@ -417,6 +467,7 @@
         },
         wb_grind_1_5: {
           key: 'wb_grind_1_5',
+          group: 'wing_bush',
           label: '[윙부싱] 연마 통합 (1~5호기 · 내경연마)',
           machines: ['WB_연마통합'],
           processes: ['내경연마'],
@@ -424,15 +475,25 @@
         },
         wb_ms_1_2: {
           key: 'wb_ms_1_2',
+          group: 'wing_bush',
           label: '[윙부싱] 단면면삭 1·2호기',
           machines: ['WB면삭1호기', 'WB면삭2호기'],
           processes: ['단면면삭']
         },
         wb_packing: {
           key: 'wb_packing',
+          group: 'wing_bush',
           label: '[윙부싱] 포장 (수작업)',
           machines: ['포장작업대'],
           processes: ['포장']
+        },
+        top_cnc_3: {
+          key: 'top_cnc_3',
+          group: 'top',
+          label: '[TOP] CNC 통합 (3대 1인 · 선삭)',
+          machines: ['선삭_CNC'],
+          processes: ['선삭'],
+          maxUnits: 3
         }
       };
 
@@ -872,7 +933,7 @@
       const savedPreset = localStorage.getItem(STORAGE_PRESET);
       let currentPresetKey = (urlPad && PAD_PRESETS[urlPad]) ? urlPad
         : ((savedPreset && PAD_PRESETS[savedPreset]) ? savedPreset : 'mct_23_24');
-      let currentPresetTab = currentPresetKey.startsWith('wb_') ? 'wing_bush' : 'skirt_lvd';
+      let currentPresetTab = PAD_PRESETS[currentPresetKey].group || 'skirt';
       let currentLang = 'ko';
       let currentShift = detectShiftByTime();
       let currentTeam = 'A조';
@@ -895,10 +956,146 @@
 
       function updateSubmitBtnLabel() {
         const t = I18N[currentLang];
-        const btn = document.getElementById('submitBtn');
-        if (btn) {
-          btn.textContent = '[' + formatMachineLabel(currentMachine, currentLang) + '] ' + t.submit;
+        const singleBtn = document.getElementById('submitBtn');
+        if (!singleBtn) return;
+
+        if (!currentMachine) {
+          singleBtn.disabled = true;
+          singleBtn.textContent = '⚠️ 위에서 설비를 먼저 선택해주세요';
+        } else {
+          singleBtn.disabled = false;
+          singleBtn.textContent = '[' + formatMachineLabel(currentMachine, currentLang) + '] ' + t.submit;
         }
+      }
+
+      function handleSubmitForMachine(targetMachine) {
+        if (!targetMachine && !currentMachine) {
+          showToast('⚠️ 위에서 설비를 먼저 선택해주세요!', 'error');
+          return;
+        }
+        const raw = document.getElementById('qrInput').value.trim();
+        if (!raw) {
+          showToast('쇼트번호(S/N)를 입력해주세요.', 'error');
+          return;
+        }
+        const doSaveWithParsed = (p, overrideMachine, skipConfirm) => {
+          const saveMachine = overrideMachine || targetMachine || currentMachine;
+          // [스마트 경고] 같은 설비에서 직전 품번과 다른 품번을 저장하려 할 때 자체 모달로 확인
+          if (!overrideMachine && !skipConfirm && p.partNo) {
+            const preset = PAD_PRESETS[currentPresetKey];
+            const otherMachines = (preset && preset.machines ? preset.machines : []).filter(m => m !== saveMachine);
+            const logs = loadLogs();
+            const lastByMachine = {};
+            logs.forEach(l => { if (l.machine && l.partNo) lastByMachine[l.machine] = l.partNo; });
+            const currentLast = lastByMachine[saveMachine];
+            if (currentLast && currentLast !== p.partNo) {
+              const matchedOther = otherMachines.find(m => lastByMachine[m] === p.partNo);
+              const titleEl = document.getElementById('partConfirmTitle');
+              const msgEl = document.getElementById('partConfirmMessage');
+              const modalEl = document.getElementById('partConfirmModal');
+              if (titleEl && msgEl && modalEl) {
+                titleEl.textContent = matchedOther ? '타 설비 품번 감지' : '품번 변경 확인';
+                msgEl.textContent = matchedOther
+                  ? `입력한 품번 [${p.partNo}]은(는)\n방금 [${matchedOther}]에서 작업하던 품번입니다.\n\n정말 [${saveMachine}]로 저장하시겠습니까?`
+                  : `[${saveMachine}]의 직전 품번은 [${currentLast}]입니다.\n이번에 입력한 품번 [${p.partNo}]으로 변경하여 저장하시겠습니까?`;
+                modalEl.classList.remove('hidden');
+                modalEl.classList.add('flex');
+
+                const okBtn = document.getElementById('partConfirmOkBtn');
+                const cancelBtn = document.getElementById('partConfirmCancelBtn');
+                const closeModal = () => {
+                  modalEl.classList.add('hidden');
+                  modalEl.classList.remove('flex');
+                };
+                okBtn.onclick = () => {
+                  closeModal();
+                  doSaveWithParsed(p, overrideMachine, true);
+                };
+                cancelBtn.onclick = () => {
+                  closeModal();
+                };
+                return;
+              }
+            }
+          }
+
+          const goodQty = Number(document.getElementById('goodQtyInput').value) || 0;
+          const defectQty = Number(document.getElementById('defectQtyInput').value) || 0;
+          const weighedQty = Number(p.weighedQty) || 0;
+          const diffQty = weighedQty > 0 ? (goodQty + defectQty) - weighedQty : '';
+          const logs = loadLogs();
+          const newRow = {
+            id: Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+            timestamp: getNowFormatted(),
+            dayKey: getTodayKey(),
+            shiftKey: currentShift,
+            shift: currentShift === 'night' ? '야간' : '주간',
+            machine: saveMachine,
+            process: currentProcess,
+            team: currentTeam,
+            receiptDate: p.receiptDate,
+            partName: p.partName,
+            partNo: p.partNo,
+            lot: p.lot,
+            boxNo: p.boxNo,
+            weighedQty,
+            goodQty,
+            defectQty,
+            diffQty,
+            rawQR: p.rawQR
+          };
+          logs.push(newRow);
+          saveLogs(logs);
+          sendToGoogleSheet({ type: 'log', row: newRow });
+          renderLogs();
+          document.getElementById('qrInput').value = '';
+          document.getElementById('goodQtyInput').value = 0;
+          document.getElementById('defectQtyInput').value = 0;
+          parsedQR = null;
+          renderParsedQR();
+          showToast('[' + formatMachineLabel(saveMachine, currentLang) + '] 기록이 저장되었습니다.');
+          // [4번 방식] 다중 설비(2대 이상) 패드에서는 저장 후 설비 선택을 초기화하여 다음 입력 시 재확인 유도
+          const presetAfter = PAD_PRESETS[currentPresetKey];
+          if (presetAfter && Array.isArray(presetAfter.machines) && presetAfter.machines.length > 1) {
+            currentMachine = '';
+            renderMachineButtons();
+            updateSubmitBtnLabel();
+          }
+          document.getElementById('qrInput').focus();
+        };
+
+        const p = parseQR(raw);
+        if (p) {
+          doSaveWithParsed(p);
+          return;
+        }
+
+        if (GOOGLE_SHEET_URL) {
+          showToast(`S/N [${raw}] 입고DB 자동 조회 중...`);
+          fetch(`${GOOGLE_SHEET_URL}?action=sewonLookup&sn=${encodeURIComponent(raw)}`)
+            .then(r => r.json())
+            .then(res => {
+              if (res && res.ok && res.found) {
+                const f = res.found;
+                const built = `${getTodayKey()}|${f.partName}|${f.partNo}|${f.lot}|${f.boxNo}|${f.weighedQty}`;
+                document.getElementById('qrInput').value = built;
+                const p2 = parseQR(built);
+                parsedQR = p2;
+                renderParsedQR();
+                const gInp = document.getElementById('goodQtyInput');
+                if ((Number(gInp.value) || 0) === 0 && f.weighedQty) {
+                  gInp.value = f.weighedQty;
+                }
+                doSaveWithParsed(p2);
+              } else {
+                showToast(`S/N [${raw}] 데이터를 세원금속_입고DB에서 찾지 못했습니다.`, 'error');
+              }
+            })
+            .catch(() => showToast('세원금속_입고DB 조회 오류', 'error'));
+          return;
+        }
+
+        showToast('입력 형식을 확인해주세요. (쇼트번호 숫자 입력)', 'error');
       }
 
       function renderMachineButtons() {
@@ -959,12 +1156,19 @@
           }
         }
 
-        // 윙부싱 모드일 때 입력 안내 및 라벨 자동 전환 (계근수량 숨김)
+        // TOP CNC 바는 top_* 패드에서만 표시
+        const topBar = document.getElementById('topLotBar');
+        const isTop = currentPresetKey.startsWith('top_');
+        if (topBar) {
+          topBar.classList.toggle('hidden', !isTop);
+        }
         const qrInputEl = document.getElementById('qrInput');
         if (qrInputEl) {
-          qrInputEl.placeholder = isWb
-            ? '위 [LOT 불러오기]에서 소재LOT를 선택하세요'
-            : t.qrPlaceholder;
+          qrInputEl.placeholder = isTop
+            ? '위 품번 버튼 → 진행중 LOT 버튼을 선택하세요 (직접 입력 가능)'
+            : (isWb
+              ? '위 [LOT 불러오기] 버튼으로 사내LOT를 선택하세요'
+              : t.qrPlaceholder);
         }
         const pLblLot = document.getElementById('pLblLot');
         const pLblBox = document.getElementById('pLblBox');
@@ -1355,26 +1559,67 @@
                 return;
               }
               wrap.innerHTML = list.map(item =>
-                `<button type="button" data-fg-lot="${escapeHtml(item.lot)}" data-fg-qty="${item.qtyPerBox || (partNo === 'P5875E00' ? 250 : 200)}" data-fg-name="${escapeHtml(item.partName || partNo)}" class="px-3 py-1.5 rounded-lg bg-orange-600 hover:bg-orange-700 text-white text-xs font-black shadow-sm transition">LOT: ${escapeHtml(item.lot)} (${item.qtyPerBox || (partNo === 'P5875E00' ? 250 : 200)}EA)</button>`
+                `<button type="button" data-fg-lot="${escapeHtml(item.lot)}" data-fg-qty="${item.qtyPerBox || 200}" data-fg-part="${escapeHtml(item.partNo)}" class="px-3 py-1.5 rounded-lg bg-orange-600 hover:bg-orange-700 text-white text-xs font-black shadow-sm transition">${escapeHtml(item.lot)} (${item.qtyPerBox || 200}EA)</button>`
               ).join('');
               wrap.querySelectorAll('[data-fg-lot]').forEach(lBtn => {
                 lBtn.addEventListener('click', () => {
                   const lot = lBtn.dataset.fgLot;
-                  const qty = Number(lBtn.dataset.fgQty) || (partNo === 'P5875E00' ? 250 : 200);
-                  const pName = lBtn.dataset.fgName || partNo;
-                  const builtQR = `${getTodayKey()}|${pName}|${partNo}|${lot}|호성단조|${qty}`;
+                  const qty = Number(lBtn.dataset.fgQty) || 200;
+                  const pNo = lBtn.dataset.fgPart;
+                  const builtQR = `${getTodayKey()}|호성단조|${pNo}|${lot}|호성단조|${qty}`;
                   document.getElementById('qrInput').value = builtQR;
                   parsedQR = parseQR(builtQR);
                   renderParsedQR();
                   document.getElementById('goodQtyInput').value = qty;
                   document.getElementById('defectQtyInput').value = 0;
                   updateLiveDiffBanner();
-                  showToast(`[호성단조 ${partNo} / LOT ${lot}] ${qty}EA 세팅 (예외 시 수량 수정)`);
+                  showToast(`[호성단조 / ${pNo} / LOT ${lot}] 선택 완료`);
                 });
               });
             })
             .catch(() => {
               wrap.innerHTML = '<span class="text-xs font-bold text-rose-600">LOT 조회 실패</span>';
+            });
+        });
+      });
+
+      // TOP 품번 선택 시 DB에서 진행중 LOT 버튼 로드 (호성단조와 동일 방식)
+      document.querySelectorAll('.top-part-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const partNo = btn.dataset.topPart;
+          const wrap = document.getElementById('topLotButtons');
+          wrap.innerHTML = '<span class="text-xs font-bold text-emerald-700">LOT 조회 중...</span>';
+          fetch(`${GOOGLE_SHEET_URL}?action=topLots`)
+            .then(r => r.json())
+            .then(res => {
+              const list = (res && res.ok && Array.isArray(res.lots))
+                ? res.lots.filter(x => x.partNo === partNo)
+                : [];
+              if (list.length === 0) {
+                wrap.innerHTML = `<span class="text-xs font-bold text-rose-600">[${partNo}] 진행중 LOT 없음 (시트 확인)</span>`;
+                return;
+              }
+              wrap.innerHTML = list.map(item =>
+                `<button type="button" data-top-lot="${escapeHtml(item.lot)}" data-top-qty="${item.inQty || 0}" data-top-part="${escapeHtml(item.partNo)}" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-sm transition">${escapeHtml(item.lot)}${item.inQty ? ` (${item.inQty}EA)` : ''}</button>`
+              ).join('');
+              wrap.querySelectorAll('[data-top-lot]').forEach(lBtn => {
+                lBtn.addEventListener('click', () => {
+                  const lot = lBtn.dataset.topLot;
+                  const qty = Number(lBtn.dataset.topQty) || 0;
+                  const pNo = lBtn.dataset.topPart;
+                  const builtQR = `${getTodayKey()}|TOP|${pNo}|${lot}|선삭|${qty}`;
+                  document.getElementById('qrInput').value = builtQR;
+                  parsedQR = parseQR(builtQR);
+                  renderParsedQR();
+                  if (qty > 0) document.getElementById('goodQtyInput').value = qty;
+                  document.getElementById('defectQtyInput').value = 0;
+                  updateLiveDiffBanner();
+                  showToast(`[TOP / ${pNo} / LOT ${lot}] 선택 완료`);
+                });
+              });
+            })
+            .catch(() => {
+              wrap.innerHTML = '<span class="text-xs font-bold text-rose-600">LOT 조회 실패 (Code.gs topLots 추가 필요)</span>';
             });
         });
       });
@@ -1451,83 +1696,7 @@
       });
 
       document.getElementById('submitBtn').addEventListener('click', () => {
-        const raw = document.getElementById('qrInput').value.trim();
-        if (!raw) {
-          showToast('쇼트번호(S/N)를 입력해주세요.', 'error');
-          return;
-        }
-        const doSaveWithParsed = (p) => {
-          const goodQty = Number(document.getElementById('goodQtyInput').value) || 0;
-          const defectQty = Number(document.getElementById('defectQtyInput').value) || 0;
-          const weighedQty = Number(p.weighedQty) || 0;
-          const diffQty = weighedQty > 0 ? (goodQty + defectQty) - weighedQty : '';
-          const logs = loadLogs();
-          const newRow = {
-            id: Date.now() + '-' + Math.random().toString(36).slice(2, 6),
-            timestamp: getNowFormatted(),
-            dayKey: getTodayKey(),
-            shiftKey: currentShift,
-            shift: currentShift === 'night' ? '야간' : '주간',
-            machine: currentMachine,
-            process: currentProcess,
-            team: currentTeam,
-            receiptDate: p.receiptDate,
-            partName: p.partName,
-            partNo: p.partNo,
-            lot: p.lot,
-            boxNo: p.boxNo,
-            weighedQty,
-            goodQty,
-            defectQty,
-            diffQty,
-            rawQR: p.rawQR
-          };
-          logs.push(newRow);
-          saveLogs(logs);
-          sendToGoogleSheet({ type: 'log', row: newRow });
-          renderLogs();
-          document.getElementById('qrInput').value = '';
-          document.getElementById('goodQtyInput').value = 0;
-          document.getElementById('defectQtyInput').value = 0;
-          parsedQR = null;
-          renderParsedQR();
-          showToast('[' + formatMachineLabel(currentMachine, currentLang) + '] 기록이 저장되었습니다.');
-          document.getElementById('qrInput').focus();
-        };
-
-        const p = parseQR(raw);
-        if (p) {
-          doSaveWithParsed(p);
-          return;
-        }
-
-        // '|'가 없는 쇼트번호(S/N)만 입력된 상태에서 바로 제출을 누른 경우 자동 조회 후 저장
-        if (GOOGLE_SHEET_URL) {
-          showToast(`S/N [${raw}] 입고DB 자동 조회 중...`);
-          fetch(`${GOOGLE_SHEET_URL}?action=sewonLookup&sn=${encodeURIComponent(raw)}`)
-            .then(r => r.json())
-            .then(res => {
-              if (res && res.ok && res.found) {
-                const f = res.found;
-                const built = `${getTodayKey()}|${f.partName}|${f.partNo}|${f.lot}|${f.boxNo}|${f.weighedQty}`;
-                document.getElementById('qrInput').value = built;
-                const p2 = parseQR(built);
-                parsedQR = p2;
-                renderParsedQR();
-                const gInp = document.getElementById('goodQtyInput');
-                if ((Number(gInp.value) || 0) === 0 && f.weighedQty) {
-                  gInp.value = f.weighedQty;
-                }
-                doSaveWithParsed(p2);
-              } else {
-                showToast(`S/N [${raw}] 데이터를 세원금속_입고DB에서 찾지 못했습니다.`, 'error');
-              }
-            })
-            .catch(() => showToast('세원금속_입고DB 조회 오류', 'error'));
-          return;
-        }
-
-        showToast('입력 형식을 확인해주세요. (쇼트번호 숫자 입력)', 'error');
+        handleSubmitForMachine(currentMachine);
       });
 
       // 비가동 상시 기록 모달 (설비별 분리 입력)
@@ -1780,8 +1949,7 @@
         });
 
         const filteredPresets = Object.values(PAD_PRESETS).filter(preset => {
-          const isWb = preset.key.startsWith('wb_');
-          return currentPresetTab === 'wing_bush' ? isWb : !isWb;
+          return (preset.group || 'skirt') === currentPresetTab;
         });
 
         listEl.innerHTML = filteredPresets.map(preset => {
@@ -1818,7 +1986,7 @@
       });
 
       document.getElementById('openSettingsBtn').addEventListener('click', () => {
-        currentPresetTab = currentPresetKey.startsWith('wb_') ? 'wing_bush' : 'skirt_lvd';
+        currentPresetTab = (PAD_PRESETS[currentPresetKey] && PAD_PRESETS[currentPresetKey].group) || 'skirt';
         renderPresetList();
         document.getElementById('settingsModal').classList.remove('hidden');
         document.getElementById('settingsModal').classList.add('flex');

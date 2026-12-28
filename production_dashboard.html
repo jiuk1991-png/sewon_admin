@@ -3,295 +3,1278 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>생산현황판 대시보드 (납기 · 계획 대비 실적)</title>
+  <title>생산현황판 · 주간 생산실적 및 계획 (결재서류)</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230d9488'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-size='18' font-weight='900' fill='white' font-family='sans-serif'%3ES%3C/text%3E%3C/svg%3E" />
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", "Malgun Gothic", sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Segoe UI", Roboto, "Noto Sans KR", "Malgun Gothic", sans-serif;
     }
     .tabular { font-variant-numeric: tabular-nums; }
-    .kpi-btn.active {
-      border-color: #2563eb;
-      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16);
+
+    /* 메인 탭 */
+    .top-tab.active {
+      background-color: #0d9488;
+      color: #ffffff;
+      border-color: #0d9488;
     }
+    .brush-btn.active {
+      ring: 2px;
+      border-color: #0f172a;
+      box-shadow: 0 0 0 2px rgba(15, 23, 42, 0.2);
+    }
+    .kpi-btn.active {
+      border-color: #0d9488;
+      box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.16);
+    }
+
+    /* 결재 엑셀 표 스타일 */
+    .sheet-table {
+      border-collapse: collapse;
+      width: 100%;
+      font-size: 11px;
+    }
+    .sheet-table th, .sheet-table td {
+      border: 1px solid #94a3b8;
+      padding: 2px 4px;
+      vertical-align: middle;
+    }
+    .sheet-table th {
+      background-color: #f1f5f9;
+      font-weight: 800;
+      color: #1e293b;
+      text-align: center;
+      white-space: nowrap;
+    }
+    .sheet-table th.th-pink {
+      background-color: #fce7f3;
+      color: #831843;
+    }
+    .sheet-table th.th-blue {
+      background-color: #e0f2fe;
+      color: #0c4a6e;
+    }
+    .cell-inp {
+      width: 100%;
+      background: transparent;
+      border: none;
+      outline: none;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 3px;
+      min-width: 0;
+    }
+    .cell-inp:focus {
+      background: #fef9c3;
+      border-radius: 3px;
+    }
+    .cell-num {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    .cell-center {
+      text-align: center;
+    }
+    /* 일별 셀 상태: 기종교환(노랑) / 종료(회색) */
+    td.day-change { background-color: #fef08a !important; }
+    td.day-end { background-color: #cbd5e1 !important; color: #475569; }
+    .brush-mode-on td.day-cell { cursor: crosshair !important; }
+    .brush-mode-on td.day-cell input { pointer-events: none; }
+
+    /* 결재란 */
+    .approval-box {
+      border-collapse: collapse;
+    }
+    .approval-box th, .approval-box td {
+      border: 1.5px solid #334155;
+      text-align: center;
+    }
+
+    /* A4 가로 인쇄 최적화 */
     @media print {
-      @page { size: A4 landscape; margin: 10mm; }
-      body { background: #ffffff !important; }
+      @page { size: A4 landscape; margin: 7mm; }
+      body { background: #ffffff !important; color: #000000 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       .no-print { display: none !important; }
+      #weeklyPanel { padding: 0 !important; margin: 0 !important; max-width: none !important; }
+      #approvalDoc { border: none !important; box-shadow: none !important; padding: 0 !important; border-radius: 0 !important; }
+      .sheet-table { font-size: 9.5px !important; }
+      .sheet-table th, .sheet-table td { padding: 1.5px 3px !important; border-color: #475569 !important; }
+      .cell-inp { font-size: 9.5px !important; padding: 0 2px !important; }
+      .sec-block { break-inside: avoid; page-break-inside: avoid; }
+      .print-grid-2 { display: grid !important; grid-template-columns: 72% 28% !important; gap: 6px !important; }
     }
   </style>
 </head>
 <body class="bg-slate-100 text-slate-900 min-h-screen">
-  <div class="max-w-7xl mx-auto p-3 sm:p-5 space-y-4">
-    <!-- 상단 헤더 -->
-    <header class="bg-slate-900 text-white rounded-2xl p-4 sm:p-5 shadow-md flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-      <div>
-        <div class="flex flex-wrap items-center gap-2">
-          <h1 class="text-xl sm:text-2xl font-black">생산현황판 (납기 · 계획 관리)</h1>
-          <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-emerald-500 text-white">읽기 전용 · 시트 연동</span>
+  <div class="max-w-[1520px] mx-auto p-3 sm:p-4 space-y-3">
+
+    <!-- ==================== 상단 헤더 & 2개 탭 (인쇄 시 숨김) ==================== -->
+    <header class="no-print bg-slate-900 text-white rounded-2xl p-4 shadow-md flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-3">
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-lg sm:text-xl font-black">📊 생산현황판 · 주간 생산실적 및 계획</h1>
+            <span id="syncStatusBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-teal-500 text-white">시트 연동</span>
+            <span id="dirtyBadge" class="hidden px-2.5 py-0.5 rounded-full text-[11px] font-black bg-amber-400 text-slate-950">● 미저장 변경</span>
+          </div>
+          <p class="text-[11px] text-slate-300 mt-0.5">
+            웹에서 계획을 직접 등록·수정하면 구글 시트(<code>주간생산계획</code> / <code>생산계획</code>)에 저장되고, 현장 <code>생산기록</code> 월 누적 실적이 자동 집계됩니다.
+          </p>
         </div>
-        <p class="text-xs text-slate-300 mt-1">
-          구글 시트 <code>생산계획</code> 탭 기준 · 일정 수정은 시트에서 담당자만 변경하며, 여기서는 <strong>납기 지연(빨강) · D-1 임박(주황)</strong>을 한눈에 확인합니다.
-        </p>
       </div>
-      <div class="no-print flex flex-wrap items-center gap-2">
-        <button id="btnSample" type="button" class="px-3.5 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-xs sm:text-sm font-extrabold transition">
-          샘플 보기
-        </button>
-        <button id="btnRefresh" type="button" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-black shadow transition">
-          🔄 시트 새로고침
-        </button>
-        <button id="btnPrint" type="button" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-black transition">
-          🖨️ 현황 인쇄
-        </button>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="inline-flex bg-slate-800 p-1 rounded-xl gap-1">
+          <button type="button" data-top-tab="weekly" class="top-tab active px-3.5 py-1.5 rounded-lg text-xs font-black transition">📋 주간 결재서류</button>
+          <button type="button" data-top-tab="duedate" class="top-tab px-3.5 py-1.5 rounded-lg text-xs font-black text-slate-300 hover:text-white transition">🚦 납기 신호등 관리</button>
+        </div>
       </div>
     </header>
 
-    <!-- 납기 상태 신호등 요약 카드 (원클릭 필터) -->
-    <section class="grid grid-cols-2 lg:grid-cols-5 gap-3">
-      <button type="button" data-filter="all" class="kpi-btn active bg-white rounded-2xl border-2 border-slate-200 p-3.5 text-left shadow-sm transition">
-        <div class="text-xs font-extrabold text-slate-500">📋 전체 계획</div>
-        <div id="kpiAll" class="text-2xl font-black text-slate-900 mt-1 tabular">0</div>
-      </button>
-      <button type="button" data-filter="지연" class="kpi-btn bg-white rounded-2xl border-2 border-rose-200 p-3.5 text-left shadow-sm transition">
-        <div class="text-xs font-extrabold text-rose-700">🔴 납기 지연</div>
-        <div id="kpiDelay" class="text-2xl font-black text-rose-600 mt-1 tabular">0</div>
-      </button>
-      <button type="button" data-filter="임박" class="kpi-btn bg-white rounded-2xl border-2 border-amber-200 p-3.5 text-left shadow-sm transition">
-        <div class="text-xs font-extrabold text-amber-700">🟠 D-1 임박</div>
-        <div id="kpiSoon" class="text-2xl font-black text-amber-600 mt-1 tabular">0</div>
-      </button>
-      <button type="button" data-filter="진행중" class="kpi-btn bg-white rounded-2xl border-2 border-blue-200 p-3.5 text-left shadow-sm transition">
-        <div class="text-xs font-extrabold text-blue-700">🔵 정상 진행</div>
-        <div id="kpiProgress" class="text-2xl font-black text-blue-600 mt-1 tabular">0</div>
-      </button>
-      <button type="button" data-filter="완료" class="kpi-btn col-span-2 lg:col-span-1 bg-white rounded-2xl border-2 border-emerald-200 p-3.5 text-left shadow-sm transition">
-        <div class="text-xs font-extrabold text-emerald-700">🟢 달성 완료</div>
-        <div id="kpiDone" class="text-2xl font-black text-emerald-600 mt-1 tabular">0</div>
-      </button>
-    </section>
+    <!-- ====================================================================== -->
+    <!-- TAB 1: 주간 생산실적 및 계획 (엑셀 결재 서류 구조) -->
+    <!-- ====================================================================== -->
+    <div id="weeklyPanel" class="space-y-3">
+      <!-- 주차 컨트롤 & 브러시 도구바 (인쇄 시 숨김) -->
+      <section class="no-print bg-white rounded-2xl border border-slate-200 p-3 shadow-sm flex flex-col gap-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <!-- 좌측: 주차/날짜 선택 -->
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="selYear" class="h-9 px-2.5 rounded-xl border border-slate-300 bg-white text-xs font-black">
+              <option value="2026">2026년</option>
+              <option value="2027">2027년</option>
+              <option value="2028">2028년</option>
+            </select>
+            <select id="selMonth" class="h-9 px-2.5 rounded-xl border border-slate-300 bg-white text-xs font-black"></select>
+            <select id="selWeek" class="h-9 px-2.5 rounded-xl border border-slate-300 bg-white text-xs font-black">
+              <option value="1">1주</option>
+              <option value="2">2주</option>
+              <option value="3">3주</option>
+              <option value="4">4주</option>
+              <option value="5">5주</option>
+            </select>
+            <div class="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 h-9">
+              <span class="text-[11px] font-extrabold text-slate-500">월요일 시작일</span>
+              <input id="inpStartMonday" type="date" class="bg-transparent text-xs font-black text-slate-800 focus:outline-none" />
+            </div>
+            <select id="selSavedWeeks" class="h-9 px-2.5 rounded-xl border border-slate-300 bg-slate-50 text-xs font-bold text-slate-700">
+              <option value="">📂 저장된 과거 주차 불러오기</option>
+            </select>
+          </div>
 
-    <!-- 검색 바 -->
-    <section class="no-print bg-white rounded-2xl border border-slate-200 p-3 shadow-sm flex flex-col sm:flex-row gap-2.5 items-center justify-between">
-      <input id="searchInput" type="text" class="w-full sm:flex-1 h-10 px-4 rounded-xl border-2 border-slate-200 focus:border-blue-500 focus:outline-none text-sm font-bold" placeholder="🔍 품번, 품명, 비고(긴급 등) 검색..." />
-      <div class="text-xs font-bold text-slate-500 shrink-0 px-1">
-        기준일: <strong id="todayLabel" class="text-slate-800 tabular">-</strong> (D-1 이하 주황 / 초과 빨강)
-      </div>
-    </section>
+          <!-- 우측: 액션 버튼 -->
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button id="btnCopyPrevWeek" type="button" class="h-9 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-black transition">📋 지난주 복사</button>
+            <button id="btnApplyActuals" type="button" class="h-9 px-3 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-800 text-xs font-black transition">⚡ 월 누적실적 자동반영</button>
+            <button id="btnSaveWeekly" type="button" class="h-9 px-4 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs sm:text-sm font-black shadow transition">💾 구글시트 저장</button>
+            <button id="btnPrintWeekly" type="button" class="h-9 px-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-black shadow transition">🖨️ A4 결재서류 출력</button>
+          </div>
+        </div>
 
-    <!-- 생산계획 대비 실적 테이블 (납기일 오름차순 자동 정렬) -->
-    <section class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
-      <div class="flex items-center justify-between">
-        <h2 class="text-sm sm:text-base font-black text-slate-900">납기일별 생산계획 대비 실적</h2>
-        <span class="text-xs font-bold text-slate-400">납기 급한 순 자동 정렬</span>
-      </div>
-      <div class="overflow-x-auto border border-slate-200 rounded-xl">
-        <table class="w-full text-xs sm:text-sm border-collapse min-w-[820px]">
-          <thead>
-            <tr class="bg-slate-50 text-slate-600 border-b border-slate-200">
-              <th class="py-2.5 px-3 text-center font-black w-28">납기 상태</th>
-              <th class="py-2.5 px-3 text-center font-black">입고예정일</th>
-              <th class="py-2.5 px-3 text-center font-black">납기일 (D-Day)</th>
-              <th class="py-2.5 px-3 text-left font-black">품번</th>
-              <th class="py-2.5 px-3 text-left font-black">품명</th>
-              <th class="py-2.5 px-3 text-right font-black">계획수량</th>
-              <th class="py-2.5 px-3 text-right font-black text-emerald-700">실적(양품)</th>
-              <th class="py-2.5 px-3 text-right font-black">잔여수량</th>
-              <th class="py-2.5 px-3 text-left font-black w-48">진행률</th>
-              <th class="py-2.5 px-3 text-left font-black">비고</th>
-            </tr>
-          </thead>
-          <tbody id="planTableBody" class="divide-y divide-slate-100 tabular"></tbody>
-        </table>
-      </div>
-    </section>
+        <!-- 일별 셀 색상 마킹 도구바 -->
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="font-extrabold text-slate-500 mr-1">일별 셀 편집 모드:</span>
+            <button type="button" data-brush="edit" class="brush-btn active px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-slate-800 text-[11px] font-black transition">✏️ 숫자 입력</button>
+            <button type="button" data-brush="change" class="brush-btn px-2.5 py-1 rounded-lg border border-amber-300 bg-yellow-200 text-slate-900 text-[11px] font-black transition">🟡 기종교환 칠하기</button>
+            <button type="button" data-brush="end" class="brush-btn px-2.5 py-1 rounded-lg border border-slate-400 bg-slate-300 text-slate-900 text-[11px] font-black transition">⬜ 종료 칠하기</button>
+            <span class="text-[11px] font-semibold text-slate-400 ml-1 hidden sm:inline">※ 칠하기 선택 후 일별 목표량 칸을 클릭하면 색상이 토글됩니다.</span>
+          </div>
+          <span id="weeklyUpdatedText" class="text-[11px] font-bold text-slate-400">-</span>
+        </div>
+      </section>
+
+      <!-- ==================== A4 결재 서류 본문 ==================== -->
+      <article id="approvalDoc" class="bg-white rounded-2xl border border-slate-300 shadow-sm p-4 sm:p-5 space-y-4">
+        <!-- 문서 최상단: 제목 + 3칸 결재란 (주임 / 차장 / 상무) -->
+        <div class="flex items-start justify-between gap-4 border-b-2 border-slate-800 pb-3">
+          <div class="text-xs space-y-1 pt-1 min-w-[160px]">
+            <div class="font-extrabold text-slate-600">단위 : EA</div>
+            <div class="flex items-center gap-1">
+              <span class="text-[11px] font-bold text-slate-500">소재기준:</span>
+              <input id="inpMaterialNote" type="text" value="26. 12. 28 소재수량 입력" class="border-b border-slate-300 text-[11px] font-black text-slate-800 w-36 focus:outline-none focus:border-teal-600" />
+            </div>
+          </div>
+
+          <div class="flex-1 text-center pt-1">
+            <input id="inpDocTitle" type="text" value="12월 5주 생산실적 및 계획" class="w-full text-center text-xl sm:text-2xl font-black text-slate-900 bg-transparent border-b border-transparent hover:border-slate-300 focus:border-teal-600 focus:outline-none" />
+            <div class="flex items-center justify-center gap-3 mt-1 text-[11px] font-bold text-slate-500">
+              <span>금주 기간: <strong id="docWeekRange" class="text-slate-800 tabular">-</strong></span>
+              <span class="inline-flex items-center gap-1"><span class="inline-block w-3 h-3 rounded-sm bg-yellow-200 border border-amber-400"></span>기종교환</span>
+              <span class="inline-flex items-center gap-1"><span class="inline-block w-3 h-3 rounded-sm bg-slate-300 border border-slate-500"></span>종료</span>
+            </div>
+          </div>
+
+          <!-- 3칸 결재란 (주임 / 차장 / 상무) -->
+          <table class="approval-box shrink-0 text-xs">
+            <tbody>
+              <tr>
+                <th rowspan="2" class="w-6 bg-slate-100 font-black text-slate-800 leading-tight px-1">결<br/>재</th>
+                <th class="w-16 h-6 bg-slate-100 font-black text-slate-800">주임</th>
+                <th class="w-16 h-6 bg-slate-100 font-black text-slate-800">차장</th>
+                <th class="w-16 h-6 bg-slate-100 font-black text-slate-800">상무</th>
+              </tr>
+              <tr>
+                <td class="h-12 bg-white"></td>
+                <td class="h-12 bg-white"></td>
+                <td class="h-12 bg-white"></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- 6개 설비 라인 블록 렌더링 영역 -->
+        <div id="weeklyBlocksContainer" class="space-y-4"></div>
+      </article>
+    </div>
+
+    <!-- ====================================================================== -->
+    <!-- TAB 2: 납기 신호등 관리 (기존 생산계획 시트 직접 등록/수정/삭제) -->
+    <!-- ====================================================================== -->
+    <div id="duedatePanel" class="hidden space-y-4">
+      <!-- 납기 상태 신호등 요약 카드 -->
+      <section class="grid grid-cols-2 lg:grid-cols-5 gap-3">
+        <button type="button" data-filter="all" class="kpi-btn active bg-white rounded-2xl border-2 border-slate-200 p-3.5 text-left shadow-sm transition">
+          <div class="text-xs font-extrabold text-slate-500">📋 전체 계획</div>
+          <div id="kpiAll" class="text-2xl font-black text-slate-900 mt-1 tabular">0</div>
+        </button>
+        <button type="button" data-filter="지연" class="kpi-btn bg-white rounded-2xl border-2 border-rose-200 p-3.5 text-left shadow-sm transition">
+          <div class="text-xs font-extrabold text-rose-700">🔴 납기 지연</div>
+          <div id="kpiDelay" class="text-2xl font-black text-rose-600 mt-1 tabular">0</div>
+        </button>
+        <button type="button" data-filter="임박" class="kpi-btn bg-white rounded-2xl border-2 border-amber-200 p-3.5 text-left shadow-sm transition">
+          <div class="text-xs font-extrabold text-amber-700">🟠 D-1 임박</div>
+          <div id="kpiSoon" class="text-2xl font-black text-amber-600 mt-1 tabular">0</div>
+        </button>
+        <button type="button" data-filter="진행중" class="kpi-btn bg-white rounded-2xl border-2 border-blue-200 p-3.5 text-left shadow-sm transition">
+          <div class="text-xs font-extrabold text-blue-700">🔵 정상 진행</div>
+          <div id="kpiProgress" class="text-2xl font-black text-blue-600 mt-1 tabular">0</div>
+        </button>
+        <button type="button" data-filter="완료" class="kpi-btn col-span-2 lg:col-span-1 bg-white rounded-2xl border-2 border-emerald-200 p-3.5 text-left shadow-sm transition">
+          <div class="text-xs font-extrabold text-emerald-700">🟢 달성 완료</div>
+          <div id="kpiDone" class="text-2xl font-black text-emerald-600 mt-1 tabular">0</div>
+        </button>
+      </section>
+
+      <!-- 생산계획 직접 등록/수정 카드 -->
+      <section class="no-print bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 id="dueFormTitle" class="text-sm sm:text-base font-black text-slate-900">➕ 납기 생산계획 등록 (구글시트 <code>생산계획</code> 직접 저장)</h2>
+          <button id="btnDueRefresh" type="button" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-black text-slate-700">🔄 새로고침</button>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-2.5 items-end">
+          <div>
+            <label class="block text-[11px] font-extrabold text-slate-600 mb-1">입고예정일</label>
+            <input id="dueReceiptDate" type="date" class="w-full h-9 px-2.5 rounded-xl border border-slate-300 text-xs font-bold" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-extrabold text-slate-600 mb-1">납기일 *</label>
+            <input id="dueDateInp" type="date" class="w-full h-9 px-2.5 rounded-xl border border-slate-300 text-xs font-bold" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-extrabold text-slate-600 mb-1">품번 *</label>
+            <input id="duePartNo" list="dueMasterList" type="text" placeholder="09543632A" class="w-full h-9 px-2.5 rounded-xl border border-slate-300 text-xs font-black" />
+            <datalist id="dueMasterList"></datalist>
+          </div>
+          <div>
+            <label class="block text-[11px] font-extrabold text-slate-600 mb-1">품명</label>
+            <input id="duePartName" type="text" placeholder="Navistar 13L" class="w-full h-9 px-2.5 rounded-xl border border-slate-300 text-xs font-bold" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-extrabold text-slate-600 mb-1">계획수량 *</label>
+            <input id="duePlanQty" type="number" min="1" placeholder="2000" class="w-full h-9 px-2.5 rounded-xl border border-slate-300 text-xs font-black tabular" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-extrabold text-slate-600 mb-1">비고</label>
+            <input id="dueMemo" type="text" placeholder="긴급 등" class="w-full h-9 px-2.5 rounded-xl border border-slate-300 text-xs font-bold" />
+          </div>
+          <div class="flex gap-1.5">
+            <button id="btnDueSubmit" type="button" class="flex-1 h-9 px-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-black shadow transition">+ 등록</button>
+            <button id="btnDueCancel" type="button" class="hidden h-9 px-2.5 rounded-xl bg-slate-200 text-slate-700 text-xs font-black">취소</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 납기 테이블 -->
+      <section class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <input id="dueSearchInput" type="text" class="w-full sm:w-72 h-9 px-3.5 rounded-xl border border-slate-300 text-xs font-bold focus:outline-none focus:border-teal-500" placeholder="🔍 품번, 품명, 비고 검색..." />
+          <div class="text-xs font-bold text-slate-500">기준일: <strong id="todayLabel" class="text-slate-800 tabular">-</strong> (납기 급한 순 정렬)</div>
+        </div>
+        <div class="overflow-x-auto border border-slate-200 rounded-xl">
+          <table class="w-full text-xs border-collapse min-w-[880px]">
+            <thead>
+              <tr class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                <th class="py-2.5 px-3 text-center font-black w-24">납기 상태</th>
+                <th class="py-2.5 px-2.5 text-center font-black">입고예정일</th>
+                <th class="py-2.5 px-2.5 text-center font-black">납기일 (D-Day)</th>
+                <th class="py-2.5 px-3 text-left font-black">품번</th>
+                <th class="py-2.5 px-3 text-left font-black">품명</th>
+                <th class="py-2.5 px-2.5 text-right font-black">계획수량</th>
+                <th class="py-2.5 px-2.5 text-right font-black text-emerald-700">실적(양품)</th>
+                <th class="py-2.5 px-2.5 text-right font-black">잔여수량</th>
+                <th class="py-2.5 px-3 text-left font-black w-40">진행률</th>
+                <th class="py-2.5 px-2.5 text-left font-black">비고</th>
+                <th class="py-2.5 px-2.5 text-center font-black w-28 no-print">관리</th>
+              </tr>
+            </thead>
+            <tbody id="planTableBody" class="divide-y divide-slate-100 tabular"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
   </div>
 
   <!-- 토스트 -->
-  <div id="toast" class="no-print fixed bottom-6 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-5 py-2.5 rounded-full text-sm font-bold shadow-lg opacity-0 pointer-events-none transition-opacity duration-200 z-50"></div>
+  <div id="toast" class="no-print fixed bottom-6 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-5 py-2.5 rounded-full text-sm font-bold shadow-xl opacity-0 pointer-events-none transition-opacity duration-200 z-50"></div>
 
   <script>
     (function () {
       const GOOGLE_SHEET_URL = 'https://script.google.com/macros/s/AKfycbxuJ_5DnbLc4sFoU_wkjVOLKZY1jpf5_fq_CnoszyJKvMjQBHWpZQiIRxFYJlhtHm1LBw/exec';
 
-      let allPlans = [];
-      let activeFilter = 'all';
-
       const pad2 = (n) => String(n).padStart(2, '0');
-      const getTodayDate = () => {
-        const now = new Date();
-        return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const fmt = (n) => {
+        if (n === '' || n === null || n === undefined) return '';
+        const num = Number(String(n).replace(/,/g, ''));
+        return isNaN(num) ? String(n) : num.toLocaleString('ko-KR');
       };
-      const getTodayStr = () => {
-        const d = getTodayDate();
-        return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+      const parseNum = (v) => {
+        if (v === '' || v === null || v === undefined) return 0;
+        const n = Number(String(v).replace(/,/g, '').trim());
+        return isNaN(n) ? 0 : n;
       };
-
-      const addDaysStr = (offset) => {
-        const d = getTodayDate();
-        d.setDate(d.getDate() + offset);
-        return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
-      };
-
-      const SAMPLE_PLANS = [
-        { receiptPlanDate: addDaysStr(-3), dueDate: addDaysStr(-1), partNo: '09543632A', partName: 'Navistar 13L', planQty: 2000, actualQty: 1420, memo: '지연 확인 필요' },
-        { receiptPlanDate: addDaysStr(-2), dueDate: addDaysStr(0), partNo: '09543201', partName: 'M9R', planQty: 1500, actualQty: 1180, memo: '오늘 오후 출하' },
-        { receiptPlanDate: addDaysStr(-1), dueDate: addDaysStr(1), partNo: '09544105', partName: 'TOP Series A', planQty: 1200, actualQty: 600, memo: '긴급 요청' },
-        { receiptPlanDate: addDaysStr(0), dueDate: addDaysStr(4), partNo: '20W4-8', partName: 'WING BUSH', planQty: 1000, actualQty: 450, memo: '매주 목요일 출하' },
-        { receiptPlanDate: addDaysStr(-4), dueDate: addDaysStr(2), partNo: '09543299', partName: 'SKIRT-C', planQty: 800, actualQty: 820, memo: '선생산 완료' }
-      ];
-
-      function escapeHtml(str) {
-        return String(str == null ? '' : str)
-          .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-      }
+      const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+      const getTodayDate = () => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate()); };
+      const getTodayStr = () => { const d = getTodayDate(); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; };
 
       let toastTimer = null;
       function showToast(msg, type) {
         const el = document.getElementById('toast');
         el.textContent = msg;
-        el.className = 'no-print fixed bottom-6 left-1/2 -translate-x-1/2 px-5 py-2.5 rounded-full text-sm font-bold shadow-lg transition-opacity duration-200 z-50 text-white ' +
-          (type === 'error' ? 'bg-rose-600 opacity-100' : 'bg-slate-900 opacity-100');
+        el.className = 'no-print fixed bottom-6 left-1/2 -translate-x-1/2 px-5 py-2.5 rounded-full text-sm font-bold shadow-xl transition-opacity duration-200 z-50 text-white ' +
+          (type === 'error' ? 'bg-rose-600 opacity-100' : type === 'warn' ? 'bg-amber-600 opacity-100' : 'bg-slate-900 opacity-100');
         clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => { el.classList.remove('opacity-100'); el.classList.add('opacity-0'); }, 2200);
+        toastTimer = setTimeout(() => { el.classList.remove('opacity-100'); el.classList.add('opacity-0'); }, 2400);
       }
 
-      function evalPlan(p) {
+      // ==================== 기본 엑셀 결재서류 템플릿 (6개 설비 라인 + 우측 보조표) ====================
+      function createDefaultWeeklyData(year, month, week, startMonday) {
+        return {
+          title: `${month}월 ${week}주 생산실적 및 계획`,
+          materialNote: `${String(year).slice(2)}. ${pad2(month)}. ${pad2(new Date().getDate())} 소재수량 입력`,
+          startMonday,
+          sections: [
+            {
+              id: 'wb',
+              title: '1. W/BUSH(月)',
+              mode: 'wb',
+              rightType: 'wbStock',
+              rows: [
+                { equip: 'KEY & HOLE', model: '20W4-8', matchKey: 'wb_keyHole', plan: 40000, material: '', actual: 0, days: [8000, 8000, 8000, 8000, '', ''], dayFlags: ['', '', '', '', '', ''], note: '' },
+                { equip: '연마', model: '20W4-8', matchKey: 'wb_grind', plan: 40000, material: '', actual: 0, days: [8000, 8000, 8000, 8000, '', ''], dayFlags: ['', '', '', '', '', ''], note: '' },
+                { equip: '면삭 & 포장', model: '20W4-8', matchKey: 'wb_facePack', plan: 40000, material: '', actual: 0, days: [8000, 8000, 8000, 8000, '', ''], dayFlags: ['', '', '', '', '', ''], note: '' }
+              ],
+              wbStockBase: 70172,
+              wbStockNote: `${pad2(month)}.${pad2(new Date().getDate())} 08:00 기준`,
+              wbWeeks: [
+                { label: '1주', prod: 34708, shipPlan: 32000, shipDone: 32000 },
+                { label: '2주', prod: 37566, shipPlan: 32000, shipDone: 32000 },
+                { label: '3주', prod: 37781, shipPlan: 32000, shipDone: 32000 },
+                { label: '4주', prod: 30550, shipPlan: 32000, shipDone: 32000 },
+                { label: '5주', prod: 0, shipPlan: 32000, shipDone: 0 }
+              ]
+            },
+            {
+              id: 'skirt',
+              title: '2. SKIRT 전용기',
+              mode: 'standard',
+              rightType: 'nextPlan',
+              rows: [
+                { equip: '전용 1~4호기', model: '5834E144(로봇)', matchKey: 'P5834E144', plan: 140000, material: 14466, actual: 113882, days: [4400, 4400, 3880, 4400, '', ''], dayFlags: ['', '', '', '', '', ''], ship1Date: '12월 29일', ship1Qty: '완료', ship2Date: '01월 05일', ship2Qty: '8,000' },
+                { equip: '전용 5~6호기', model: '6125(로봇)', matchKey: '09356125', plan: 45651, material: 13170, actual: 32481, days: [2200, 2200, 1940, 2200, '', ''], dayFlags: ['', '', '', '', '', ''], ship1Date: '', ship1Qty: '', ship2Date: '', ship2Qty: '' },
+                { equip: '전용 7~8호기', model: '1079384A', matchKey: '1079384A', plan: 40850, material: -56, actual: 20906, days: [2200, 2200, 1940, 2200, '', ''], dayFlags: ['change', '', '', '', '', ''], ship1Date: '12월 29일', ship1Qty: '완료', ship2Date: '01월 05일', ship2Qty: '5,040' },
+                { equip: '전용 9호기', model: '1736', matchKey: '09541736', plan: 12000, material: 0, actual: 0, days: [1100, 1100, 970, 1100, '', ''], dayFlags: ['change', '', '', '', '', ''], ship1Date: '01월 12일', ship1Qty: '5,040', ship2Date: '', ship2Qty: '' },
+                { equip: '전용 10호기', model: '3441', matchKey: '09543441', plan: 32064, material: 11616, actual: 20448, days: [1100, 1100, 970, 1100, '', ''], dayFlags: ['', '', '', '', '', ''], ship1Date: '12월 29일', ship1Qty: '3,000', ship2Date: '01월 05일', ship2Qty: '5,040' },
+                { equip: '전용 11~12호기', model: '3632A', matchKey: '09543632A', plan: 26036, material: -227, actual: 26263, days: ['', '', '', '', '', ''], dayFlags: ['end', 'end', 'end', 'end', '', ''], ship1Date: '12월 29일', ship1Qty: '완료', ship2Date: '01월 05일', ship2Qty: '완료' }
+              ],
+              nextPlans: [
+                { inDate: '1월2주차', model: '5834E144(수동)', qty: '', shipDate: '', shipQty: '', matQty: '128,348' },
+                { inDate: '', model: '1079384A', qty: '20,000', shipDate: '', shipQty: '', matQty: '20,850' },
+                { inDate: '', model: '3441', qty: '', shipDate: '', shipQty: '', matQty: '32,064' }
+              ]
+            },
+            {
+              id: 'top',
+              title: '3. QSK Top',
+              mode: 'standard',
+              rightType: 'topStock',
+              rows: [
+                { equip: '1,2,3호기 탱핑,포장', model: 'P6148T11', matchKey: 'P6148T11', plan: 4912, material: 452, actual: 4460, days: [165, 165, 120, 165, '', ''], dayFlags: ['', '', 'change', '', '', ''], ship1Date: '12월 29일', ship1Qty: '완료', ship2Date: '12월 29일', ship2Qty: '810' }
+              ],
+              nextPlans: [
+                { inDate: '입고대기', model: 'P6249T00', qty: '3,142', shipDate: '01월 07일', shipQty: '540', matQty: '4,912' }
+              ]
+            },
+            {
+              id: 'lvd_mct',
+              title: '4. LVD MCT',
+              mode: 'standard',
+              rightType: 'nextPlan',
+              rows: [
+                { equip: '1호기', model: 'K9K', matchKey: '09542264', plan: 70196, material: 12860, actual: 57336, days: [2100, 2100, 1900, 2100, '', ''], dayFlags: ['', '', '', '', '', ''], ship1Date: '', ship1Qty: '', ship2Date: '', ship2Qty: '' },
+                { equip: '2호기', model: 'TOYOTA', matchKey: 'TOYOTA', plan: 29800, material: 46300, actual: 0, days: [2100, 2100, 1900, 2100, '', ''], dayFlags: ['', '', '', '', '', ''], ship1Date: '12월 29일', ship1Qty: '4,288', ship2Date: '-', ship2Qty: '-' },
+                { equip: '3~4호기', model: 'M9R', matchKey: '09543201', plan: 377926, material: 13861, actual: 364065, days: [4200, 4200, 3800, 4200, '', ''], dayFlags: ['', '', '', '', '', ''], ship1Date: '12월 29일', ship1Qty: '6,000', ship2Date: '01월 05일', ship2Qty: '16,170' }
+              ],
+              nextPlans: [
+                { inDate: '', model: 'K9K', qty: '', shipDate: '', shipQty: '', matQty: '70,196' },
+                { inDate: '', model: 'TOYOTA', qty: '', shipDate: '', shipQty: '', matQty: '46,300' },
+                { inDate: '', model: 'M9R', qty: '', shipDate: '', shipQty: '', matQty: '377,926' }
+              ]
+            },
+            {
+              id: 'lvd_auto',
+              title: '5. LVD 자동',
+              mode: 'standard',
+              rightType: 'nextPlan',
+              rows: [
+                { equip: '1~2호기', model: '6.7L', matchKey: '09356882', plan: 305053, material: 5871, actual: 299182, days: [8200, 8200, 7200, 8200, '', ''], dayFlags: ['', '', '', '', '', ''], ship1Date: '12월 29일', ship1Qty: '완료', ship2Date: '01월 05일', ship2Qty: '24,000' }
+              ],
+              nextPlans: [
+                { inDate: '', model: '6.7L', qty: '', shipDate: '', shipQty: '', matQty: '305,053' }
+              ]
+            },
+            {
+              id: 'acadia',
+              title: '6. ACADIA 면삭',
+              mode: 'standard',
+              rightType: 'markingStock',
+              rows: [
+                { equip: '1~2호기', model: '6125', matchKey: '09356125', plan: 48544, material: 0, actual: 40367, days: [2400, 2400, 2000, 2400, '', ''], dayFlags: ['', '', '', '', '', ''], ship1Date: '12월 29일', ship1Qty: '완료', ship2Date: '01월 05일', ship2Qty: '완료' }
+              ],
+              nextPlans: [
+                { inDate: '', model: '마킹재고', qty: '', shipDate: '', shipQty: '', matQty: '39,586' }
+              ]
+            }
+          ]
+        };
+      }
+
+      // ==================== 전역 상태 ====================
+      let currentTab = 'weekly';
+      let brushMode = 'edit'; // 'edit' | 'change' | 'end'
+      let isDirty = false;
+      let weeklyData = null;
+      let latestMonthlyActuals = null;
+      let prevWeekDataCache = null;
+      let savedWeeksList = [];
+      let masterItems = [];
+
+      // 납기 탭 상태
+      let allDuePlans = [];
+      let activeDueFilter = 'all';
+      let dueEditRow = null;
+
+      function setDirty(flag) {
+        isDirty = flag;
+        document.getElementById('dirtyBadge').classList.toggle('hidden', !flag);
+      }
+
+      // ==================== 주차 날짜 계산 ====================
+      function getMondayForYearMonthWeek(year, month, week) {
+        const firstDay = new Date(year, month - 1, 1);
+        const dow = firstDay.getDay(); // 0=Sun..6=Sat
+        const offsetToMon = dow === 0 ? -6 : (1 - dow);
+        const week1Mon = new Date(year, month - 1, 1 + offsetToMon);
+        const target = new Date(week1Mon);
+        target.setDate(week1Mon.getDate() + (week - 1) * 7);
+        return `${target.getFullYear()}-${pad2(target.getMonth() + 1)}-${pad2(target.getDate())}`;
+      }
+
+      function getCurrentWeekMeta() {
+        const now = getTodayDate();
+        const y = now.getFullYear();
+        const m = now.getMonth() + 1;
+        const w = Math.min(5, Math.ceil(now.getDate() / 7));
+        return { y, m, w };
+      }
+
+      function getSelectedWeekKey() {
+        const y = document.getElementById('selYear').value;
+        const m = pad2(document.getElementById('selMonth').value);
+        const w = document.getElementById('selWeek').value;
+        return `${y}-${m}-W${w}`;
+      }
+
+      function getSelectedMonthKey() {
+        const y = document.getElementById('selYear').value;
+        const m = pad2(document.getElementById('selMonth').value);
+        return `${y}_${m}`;
+      }
+
+      function getSixDayLabels(mondayStr) {
+        const base = new Date((mondayStr || getTodayStr()) + 'T00:00:00');
+        const out = [];
+        for (let i = 0; i < 6; i++) {
+          const d = new Date(base);
+          d.setDate(base.getDate() + i);
+          out.push(`${d.getMonth() + 1}월 ${d.getDate()}일`);
+        }
+        return out;
+      }
+
+      // ==================== 현장 월간 누적 실적 자동 매칭 ====================
+      function lookupActualForRow(secId, row, actuals) {
+        if (!actuals) return null;
+        if (secId === 'wb') {
+          const wb = actuals.wb || {};
+          if (row.matchKey === 'wb_keyHole' || String(row.equip).includes('KEY')) return wb.keyHole || 0;
+          if (row.matchKey === 'wb_grind' || String(row.equip).includes('연마')) return wb.grind || 0;
+          return wb.facePack || 0;
+        }
+        const key = String(row.matchKey || row.model || '').toUpperCase().replace(/\(.*?\)/g, '').trim();
+        if (!key) return null;
+
+        const map = secId === 'skirt' ? (actuals.byPartPinhole || {})
+          : secId === 'acadia' ? (actuals.byPartFacing || {})
+          : (actuals.byPartAll || {});
+
+        if (map[key] != null) return map[key];
+        // 부분 문자열 매칭 (예: 5834E144 -> P5834E144, 6125 -> 09356125, 3632A -> 09543632A)
+        let sum = 0, matched = false;
+        Object.keys(map).forEach(pNo => {
+          if (pNo.includes(key) || key.includes(pNo)) {
+            sum += map[pNo];
+            matched = true;
+          }
+        });
+        if (matched) return sum;
+
+        // 품명 매칭 (K9K, M9R, TOYOTA, Ford Scorpion 등)
+        const nameMap = actuals.byPartName || {};
+        const alias = key === '6.7L' ? 'FORD SCORPION' : key;
+        Object.keys(nameMap).forEach(pName => {
+          if (pName.includes(alias) || alias.includes(pName)) {
+            sum += nameMap[pName];
+            matched = true;
+          }
+        });
+        return matched ? sum : null;
+      }
+
+      function applyMonthlyActualsToWeeklyData(showMsg) {
+        if (!weeklyData || !latestMonthlyActuals) {
+          if (showMsg) showToast('시트 실적 데이터가 아직 없습니다.', 'warn');
+          return;
+        }
+        let updatedCells = 0;
+        weeklyData.sections.forEach(sec => {
+          sec.rows.forEach(row => {
+            const val = lookupActualForRow(sec.id, row, latestMonthlyActuals);
+            if (val !== null && val > 0) {
+              row.actual = val;
+              updatedCells++;
+            }
+          });
+          if (sec.rightType === 'wbStock' && Array.isArray(sec.wbWeeks)) {
+            const wProd = latestMonthlyActuals.wbWeeklyProd || [];
+            const wShip = latestMonthlyActuals.wbWeeklyShip || [];
+            sec.wbWeeks.forEach((w, idx) => {
+              if (wProd[idx] > 0) w.prod = wProd[idx];
+              if (wShip[idx] > 0) w.shipDone = wShip[idx];
+            });
+          }
+        });
+        renderWeeklyDoc();
+        if (showMsg) {
+          setDirty(true);
+          showToast(updatedCells > 0 ? `현장 월간 누적 실적 ${updatedCells}개 항목을 자동 반영했습니다!` : '해당 월 생산기록에 매칭된 신규 양품 실적이 아직 0건입니다.');
+        }
+      }
+
+      // ==================== 주간 결재서류 렌더링 ====================
+      function renderWeeklyDoc() {
+        if (!weeklyData) return;
+        document.getElementById('inpDocTitle').value = weeklyData.title || '';
+        document.getElementById('inpMaterialNote').value = weeklyData.materialNote || '';
+        document.getElementById('inpStartMonday').value = weeklyData.startMonday || '';
+
+        const dayLabels = getSixDayLabels(weeklyData.startMonday);
+        document.getElementById('docWeekRange').textContent = `${dayLabels[0]} ~ ${dayLabels[5]}`;
+
+        const docEl = document.getElementById('approvalDoc');
+        docEl.classList.toggle('brush-mode-on', brushMode !== 'edit');
+
+        const container = document.getElementById('weeklyBlocksContainer');
+        container.innerHTML = weeklyData.sections.map((sec, sIdx) => {
+          const isWb = sec.mode === 'wb';
+
+          // 좌측 메인 표
+          const leftHead = isWb
+            ? `<tr>
+                <th class="w-24">구분</th>
+                <th class="w-20">기종</th>
+                <th class="w-16">작업계획</th>
+                <th class="w-16">소재상태</th>
+                <th class="w-16">작업실적</th>
+                <th class="w-16">잔여량</th>
+                ${dayLabels.map(d => `<th class="th-pink w-14">${d}</th>`).join('')}
+                <th class="th-pink min-w-[90px]">예상 계획</th>
+                <th class="no-print w-7"></th>
+              </tr>`
+            : `<tr>
+                <th rowspan="2" class="w-24">구분</th>
+                <th rowspan="2" class="w-24">기종</th>
+                <th rowspan="2" class="w-16">작업계획</th>
+                <th rowspan="2" class="w-16">소재상태</th>
+                <th rowspan="2" class="w-16">작업실적</th>
+                <th rowspan="2" class="w-16">잔여량</th>
+                ${dayLabels.map(d => `<th rowspan="2" class="th-pink w-14">${d}</th>`).join('')}
+                <th colspan="4" class="th-pink">출하 계획</th>
+                <th rowspan="2" class="no-print w-7"></th>
+              </tr>
+              <tr>
+                <th class="th-pink w-16">날짜</th>
+                <th class="th-pink w-14">수량(EA)</th>
+                <th class="th-pink w-16">날짜</th>
+                <th class="th-pink w-14">수량(EA)</th>
+              </tr>`;
+
+          const leftRows = sec.rows.map((r, rIdx) => {
+            const planN = parseNum(r.plan);
+            const actN = parseNum(r.actual);
+            const remain = planN - actN;
+            const matN = parseNum(r.material);
+            const matCls = matN < 0 ? 'text-rose-600' : 'text-slate-800';
+            const remCls = remain < 0 ? 'text-rose-600' : 'text-slate-900';
+
+            const dayCells = [0,1,2,3,4,5].map(dIdx => {
+              const flag = (r.dayFlags && r.dayFlags[dIdx]) || '';
+              const cls = flag === 'change' ? 'day-change' : flag === 'end' ? 'day-end' : '';
+              return `<td class="day-cell ${cls}" data-sec="${sIdx}" data-row="${rIdx}" data-day="${dIdx}">
+                <input class="cell-inp cell-num" data-bind="row" data-sec="${sIdx}" data-row="${rIdx}" data-field="day_${dIdx}" value="${esc(r.days[dIdx] === '' ? '' : fmt(r.days[dIdx]))}" />
+              </td>`;
+            }).join('');
+
+            const tailCells = isWb
+              ? `<td><input class="cell-inp" data-bind="row" data-sec="${sIdx}" data-row="${rIdx}" data-field="note" value="${esc(r.note || '')}" /></td>`
+              : `<td><input class="cell-inp cell-center" data-bind="row" data-sec="${sIdx}" data-row="${rIdx}" data-field="ship1Date" value="${esc(r.ship1Date || '')}" /></td>
+                 <td><input class="cell-inp cell-center ${r.ship1Qty === '완료' ? 'text-emerald-700' : ''}" data-bind="row" data-sec="${sIdx}" data-row="${rIdx}" data-field="ship1Qty" value="${esc(r.ship1Qty || '')}" /></td>
+                 <td><input class="cell-inp cell-center" data-bind="row" data-sec="${sIdx}" data-row="${rIdx}" data-field="ship2Date" value="${esc(r.ship2Date || '')}" /></td>
+                 <td><input class="cell-inp cell-center ${r.ship2Qty === '완료' ? 'text-emerald-700' : ''}" data-bind="row" data-sec="${sIdx}" data-row="${rIdx}" data-field="ship2Qty" value="${esc(r.ship2Qty || '')}" /></td>`;
+
+            return `<tr>
+              <td class="bg-sky-50/50"><input class="cell-inp cell-center text-slate-700" data-bind="row" data-sec="${sIdx}" data-row="${rIdx}" data-field="equip" value="${esc(r.equip)}" /></td>
+              <td><input class="cell-inp cell-center font-black text-slate-900" data-bind="row" data-sec="${sIdx}" data-row="${rIdx}" data-field="model" value="${esc(r.model)}" /></td>
+              <td><input class="cell-inp cell-num" data-bind="row" data-sec="${sIdx}" data-row="${rIdx}" data-field="plan" value="${esc(fmt(r.plan))}" /></td>
+              <td><input class="cell-inp cell-num ${matCls}" data-bind="row" data-sec="${sIdx}" data-row="${rIdx}" data-field="material" value="${r.material === '' ? '' : (matN < 0 ? `(${fmt(Math.abs(matN))})` : fmt(r.material))}" /></td>
+              <td class="bg-emerald-50/40"><input class="cell-inp cell-num text-emerald-800" data-bind="row" data-sec="${sIdx}" data-row="${rIdx}" data-field="actual" value="${esc(fmt(r.actual))}" /></td>
+              <td class="cell-num font-black px-1.5 ${remCls} bg-slate-50">${fmt(remain)}</td>
+              ${dayCells}
+              ${tailCells}
+              <td class="no-print text-center"><button type="button" data-del-row="${sIdx}:${rIdx}" title="행 삭제" class="text-slate-300 hover:text-rose-600 font-black">×</button></td>
+            </tr>`;
+          }).join('');
+
+          // 우측 보조 표 (20W4-8 주간 재고현황 OR 차주 예상계획)
+          let rightHtml = '';
+          if (sec.rightType === 'wbStock') {
+            let runningStock = parseNum(sec.wbStockBase);
+            let sumProd = 0, sumPlan = 0, sumDone = 0;
+            const wbRowsHtml = (sec.wbWeeks || []).map((w, wIdx) => {
+              const p = parseNum(w.prod);
+              const sp = parseNum(w.shipPlan);
+              const sd = parseNum(w.shipDone);
+              runningStock = runningStock + p - sd;
+              sumProd += p; sumPlan += sp; sumDone += sd;
+              return `<tr>
+                <td class="text-center font-extrabold bg-slate-50">${esc(w.label)}</td>
+                <td><input class="cell-inp cell-num" data-bind="wbw" data-sec="${sIdx}" data-widx="${wIdx}" data-field="prod" value="${fmt(p)}" /></td>
+                <td><input class="cell-inp cell-num" data-bind="wbw" data-sec="${sIdx}" data-widx="${wIdx}" data-field="shipPlan" value="${fmt(sp)}" /></td>
+                <td><input class="cell-inp cell-num text-emerald-700" data-bind="wbw" data-sec="${sIdx}" data-widx="${wIdx}" data-field="shipDone" value="${fmt(sd)}" /></td>
+                <td class="cell-num font-black text-blue-900 bg-blue-50/30 px-1.5">${fmt(runningStock)}</td>
+              </tr>`;
+            }).join('');
+
+            rightHtml = `
+              <div class="space-y-1">
+                <div class="flex items-center justify-between text-[11px] font-black text-slate-800">
+                  <span>1. 20W4-8 주간 재고현황(단위:EA)</span>
+                  <span class="text-[10px] font-bold text-slate-500 flex items-center gap-1">
+                    이월:<input class="w-16 text-right border-b border-slate-300 font-black text-slate-800 bg-transparent focus:outline-none" data-bind="wbBase" data-sec="${sIdx}" value="${fmt(sec.wbStockBase)}" />
+                  </span>
+                </div>
+                <table class="sheet-table">
+                  <thead>
+                    <tr>
+                      <th class="th-pink w-10">구분</th>
+                      <th class="th-pink">생산량</th>
+                      <th class="th-pink">출하 계획</th>
+                      <th class="th-pink">출하 여부</th>
+                      <th class="th-pink">완성품 재고</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${wbRowsHtml}
+                    <tr class="bg-slate-100 font-black">
+                      <td class="text-center">합계</td>
+                      <td class="cell-num px-1.5">${fmt(sumProd)}</td>
+                      <td class="cell-num px-1.5">${fmt(sumPlan)}</td>
+                      <td class="cell-num px-1.5">${fmt(sumDone)}</td>
+                      <td class="cell-num px-1.5 text-blue-900">${fmt(runningStock)}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>`;
+          } else {
+            const subTitle = sec.rightType === 'topStock' ? '3. QSK Top 재고현황(단위:EA)'
+              : sec.rightType === 'markingStock' ? '마킹 재고 수량 · 출하계획'
+              : '차주 예상계획 · 출하계획 · 소재수량';
+            const npRows = (sec.nextPlans || []).map((np, nIdx) => `
+              <tr>
+                <td><input class="cell-inp cell-center" data-bind="np" data-sec="${sIdx}" data-nidx="${nIdx}" data-field="inDate" value="${esc(np.inDate || '')}" /></td>
+                <td><input class="cell-inp cell-center font-bold" data-bind="np" data-sec="${sIdx}" data-nidx="${nIdx}" data-field="model" value="${esc(np.model || '')}" /></td>
+                <td><input class="cell-inp cell-num" data-bind="np" data-sec="${sIdx}" data-nidx="${nIdx}" data-field="qty" value="${esc(np.qty || '')}" /></td>
+                <td><input class="cell-inp cell-center" data-bind="np" data-sec="${sIdx}" data-nidx="${nIdx}" data-field="shipDate" value="${esc(np.shipDate || '')}" /></td>
+                <td><input class="cell-inp cell-num" data-bind="np" data-sec="${sIdx}" data-nidx="${nIdx}" data-field="shipQty" value="${esc(np.shipQty || '')}" /></td>
+                <td class="${sec.rightType === 'markingStock' ? 'bg-yellow-200' : 'bg-slate-50/70'}"><input class="cell-inp cell-num font-black" data-bind="np" data-sec="${sIdx}" data-nidx="${nIdx}" data-field="matQty" value="${esc(np.matQty || '')}" /></td>
+              </tr>
+            `).join('');
+            rightHtml = `
+              <div class="space-y-1">
+                <div class="flex items-center justify-between text-[11px] font-black text-slate-800">
+                  <span>${subTitle}</span>
+                  <button type="button" data-add-np="${sIdx}" class="no-print text-[10px] px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-600 font-black">+줄</button>
+                </div>
+                <table class="sheet-table">
+                  <thead>
+                    <tr>
+                      <th colspan="3" class="th-pink">차주예상계획</th>
+                      <th colspan="2" class="th-pink">출하계획</th>
+                      <th rowspan="2" class="th-pink w-16">소재수량</th>
+                    </tr>
+                    <tr>
+                      <th class="th-pink w-14">입고일</th>
+                      <th class="th-pink">기종</th>
+                      <th class="th-pink w-14">수량</th>
+                      <th class="th-pink w-14">날짜</th>
+                      <th class="th-pink w-12">수량</th>
+                    </tr>
+                  </thead>
+                  <tbody>${npRows}</tbody>
+                </table>
+              </div>`;
+          }
+
+          return `
+            <section class="sec-block space-y-1.5">
+              <div class="flex items-center justify-between">
+                <h2 class="text-xs sm:text-sm font-black text-slate-900">${esc(sec.title)}</h2>
+                <button type="button" data-add-row="${sIdx}" class="no-print px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-teal-100 hover:text-teal-800 text-[11px] font-black text-slate-600 transition">+ 설비/기종 추가</button>
+              </div>
+              <div class="print-grid-2 grid grid-cols-1 2xl:grid-cols-12 gap-3 items-start">
+                <div class="2xl:col-span-8 overflow-x-auto">
+                  <table class="sheet-table ${isWb ? 'min-w-[820px]' : 'min-w-[980px]'} print:min-w-0">
+                    <thead>${leftHead}</thead>
+                    <tbody>${leftRows}</tbody>
+                  </table>
+                </div>
+                <div class="2xl:col-span-4 overflow-x-auto">
+                  ${rightHtml}
+                </div>
+              </div>
+            </section>`;
+        }).join('');
+      }
+
+      // ==================== 주간 데이터 서버 로드 / 저장 ====================
+      function loadWeeklyPlan(weekKeyOverride) {
+        const weekKey = weekKeyOverride || getSelectedWeekKey();
+        const monthKey = getSelectedMonthKey();
+        const y = Number(document.getElementById('selYear').value);
+        const m = Number(document.getElementById('selMonth').value);
+        const w = Number(document.getElementById('selWeek').value);
+        const defaultMon = getMondayForYearMonthWeek(y, m, w);
+
+        document.getElementById('syncStatusBadge').textContent = '조회 중...';
+        fetch(`${GOOGLE_SHEET_URL}?action=weeklyPlan&weekKey=${encodeURIComponent(weekKey)}&month=${encodeURIComponent(monthKey)}`)
+          .then(r => r.json())
+          .then(res => {
+            if (res && res.ok) {
+              latestMonthlyActuals = res.monthlyActuals || null;
+              prevWeekDataCache = res.prevPlanData || null;
+              savedWeeksList = Array.isArray(res.savedWeeks) ? res.savedWeeks : [];
+              if (Array.isArray(res.master) && res.master.length) {
+                masterItems = res.master;
+                populateDueMasterList();
+              }
+              renderSavedWeeksDropdown(weekKey);
+
+              if (res.planData && Array.isArray(res.planData.sections)) {
+                weeklyData = res.planData;
+                document.getElementById('syncStatusBadge').textContent = '저장된 계획 로드됨';
+                document.getElementById('syncStatusBadge').className = 'px-2.5 py-0.5 rounded-full text-[11px] font-black bg-emerald-500 text-white';
+              } else {
+                weeklyData = createDefaultWeeklyData(y, m, w, defaultMon);
+                applyMonthlyActualsToWeeklyData(false);
+                document.getElementById('syncStatusBadge').textContent = '신규 주차 (기본 양식)';
+                document.getElementById('syncStatusBadge').className = 'px-2.5 py-0.5 rounded-full text-[11px] font-black bg-sky-500 text-white';
+              }
+              document.getElementById('weeklyUpdatedText').textContent = `실적 기준: ${res.monthKey} (${res.updatedAt || ''})`;
+              setDirty(false);
+              renderWeeklyDoc();
+            } else {
+              fallbackSampleWeekly(y, m, w, defaultMon);
+            }
+          })
+          .catch(() => fallbackSampleWeekly(y, m, w, defaultMon));
+      }
+
+      function fallbackSampleWeekly(y, m, w, defaultMon) {
+        weeklyData = createDefaultWeeklyData(y, m, w, defaultMon);
+        document.getElementById('syncStatusBadge').textContent = '미리보기 모드 (Code.gs 배포 필요)';
+        document.getElementById('syncStatusBadge').className = 'px-2.5 py-0.5 rounded-full text-[11px] font-black bg-amber-500 text-slate-950';
+        setDirty(false);
+        renderWeeklyDoc();
+      }
+
+      function renderSavedWeeksDropdown(currentKey) {
+        const sel = document.getElementById('selSavedWeeks');
+        sel.innerHTML = '<option value="">📂 저장된 과거 주차 (' + savedWeeksList.length + '건)</option>' +
+          savedWeeksList.map(item =>
+            `<option value="${esc(item.weekKey)}" ${item.weekKey === currentKey ? 'selected' : ''}>${esc(item.title || item.weekKey)} (${esc(item.updatedAt.slice(5, 16))})</option>`
+          ).join('');
+      }
+
+      function saveWeeklyPlanToSheet() {
+        if (!weeklyData) return;
+        const weekKey = getSelectedWeekKey();
+        const monthKey = getSelectedMonthKey();
+        weeklyData.title = document.getElementById('inpDocTitle').value.trim() || `${Number(document.getElementById('selMonth').value)}월 ${document.getElementById('selWeek').value}주 생산실적 및 계획`;
+        weeklyData.materialNote = document.getElementById('inpMaterialNote').value.trim();
+        weeklyData.startMonday = document.getElementById('inpStartMonday').value;
+
+        let totalPlan = 0, totalActual = 0;
+        weeklyData.sections.forEach(s => s.rows.forEach(r => {
+          totalPlan += parseNum(r.plan);
+          totalActual += parseNum(r.actual);
+        }));
+
+        showToast('구글 시트(주간생산계획)에 저장 중...');
+        fetch(GOOGLE_SHEET_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            type: 'saveWeeklyPlan',
+            weekKey,
+            title: weeklyData.title,
+            monthKey,
+            startDate: weeklyData.startMonday,
+            totalPlan,
+            totalActual,
+            payload: weeklyData
+          })
+        })
+          .then(() => {
+            setDirty(false);
+            showToast(`'${weeklyData.title}' 구글 시트 저장 완료!`);
+            setTimeout(() => loadWeeklyPlan(weekKey), 1100);
+          })
+          .catch(() => showToast('저장 중 오류가 발생했습니다.', 'error'));
+      }
+
+      // ==================== 탭 2: 납기 신호등 관리 (기존 생산계획 시트 CRUD) ====================
+      function populateDueMasterList() {
+        const dl = document.getElementById('dueMasterList');
+        dl.innerHTML = masterItems.map(m => `<option value="${esc(m.partNo)}">${esc(m.partName || '')}</option>`).join('');
+      }
+
+      function evalDuePlan(p) {
         const planQty = Number(p.planQty) || 0;
         const actualQty = Number(p.actualQty) || 0;
         const remain = Math.max(0, planQty - actualQty);
         const pct = planQty > 0 ? Math.min(100, (actualQty / planQty) * 100) : 0;
-
-        let dDay = null;
-        let dDayLabel = '-';
+        let dDay = null, dDayLabel = '-';
         if (p.dueDate) {
           const parsed = new Date(p.dueDate + 'T00:00:00');
           if (!isNaN(parsed.getTime())) {
             dDay = Math.round((parsed - getTodayDate()) / 86400000);
-            if (dDay === 0) dDayLabel = 'D-Day';
-            else if (dDay > 0) dDayLabel = `D-${dDay}`;
-            else dDayLabel = `D+${Math.abs(dDay)}`;
+            dDayLabel = dDay === 0 ? 'D-Day' : dDay > 0 ? `D-${dDay}` : `D+${Math.abs(dDay)}`;
           }
         }
-
-        let status = '진행중';
-        let badgeCls = 'bg-blue-100 text-blue-800 border-blue-200';
-        let barCls = 'bg-blue-600';
-        let rowCls = 'hover:bg-slate-50';
-
+        let status = '진행중', badgeCls = 'bg-blue-100 text-blue-800 border-blue-200', barCls = 'bg-blue-600', rowCls = 'hover:bg-slate-50';
         if (planQty > 0 && actualQty >= planQty) {
-          status = '완료';
-          badgeCls = 'bg-emerald-100 text-emerald-800 border-emerald-200';
-          barCls = 'bg-emerald-600';
-          rowCls = 'bg-emerald-50/20 hover:bg-emerald-50/50';
+          status = '완료'; badgeCls = 'bg-emerald-100 text-emerald-800 border-emerald-200'; barCls = 'bg-emerald-600'; rowCls = 'bg-emerald-50/20 hover:bg-emerald-50/50';
         } else if (dDay !== null && dDay < 0) {
-          status = '지연';
-          badgeCls = 'bg-rose-100 text-rose-800 border-rose-300';
-          barCls = 'bg-rose-600';
-          rowCls = 'bg-rose-50/40 hover:bg-rose-50';
+          status = '지연'; badgeCls = 'bg-rose-100 text-rose-800 border-rose-300'; barCls = 'bg-rose-600'; rowCls = 'bg-rose-50/40 hover:bg-rose-50';
         } else if (dDay !== null && dDay <= 1) {
-          status = '임박';
-          badgeCls = 'bg-amber-100 text-amber-900 border-amber-300';
-          barCls = 'bg-amber-500';
-          rowCls = 'bg-amber-50/40 hover:bg-amber-50';
+          status = '임박'; badgeCls = 'bg-amber-100 text-amber-900 border-amber-300'; barCls = 'bg-amber-500'; rowCls = 'bg-amber-50/40 hover:bg-amber-50';
         }
-
         return { planQty, actualQty, remain, pct, dDay, dDayLabel, status, badgeCls, barCls, rowCls };
       }
 
-      function renderAll() {
+      function renderDuePlans() {
         document.getElementById('todayLabel').textContent = getTodayStr();
-        const evaluated = allPlans.map(p => ({ ...p, ev: evalPlan(p) }));
-
+        const evaluated = allDuePlans.map(p => ({ ...p, ev: evalDuePlan(p) }));
         document.getElementById('kpiAll').textContent = evaluated.length;
         document.getElementById('kpiDelay').textContent = evaluated.filter(x => x.ev.status === '지연').length;
         document.getElementById('kpiSoon').textContent = evaluated.filter(x => x.ev.status === '임박').length;
         document.getElementById('kpiProgress').textContent = evaluated.filter(x => x.ev.status === '진행중').length;
         document.getElementById('kpiDone').textContent = evaluated.filter(x => x.ev.status === '완료').length;
 
-        const q = document.getElementById('searchInput').value.trim().toLowerCase();
+        const q = document.getElementById('dueSearchInput').value.trim().toLowerCase();
         const filtered = evaluated
-          .filter(x => activeFilter === 'all' || x.ev.status === activeFilter)
-          .filter(x => {
-            if (!q) return true;
-            return `${x.partNo} ${x.partName} ${x.memo} ${x.dueDate}`.toLowerCase().includes(q);
-          })
+          .filter(x => activeDueFilter === 'all' || x.ev.status === activeDueFilter)
+          .filter(x => !q || `${x.partNo} ${x.partName} ${x.memo} ${x.dueDate}`.toLowerCase().includes(q))
           .sort((a, b) => {
-            const order = { 지연: 0, 임박: 1, 진행중: 2, 완료: 3 };
-            if (order[a.ev.status] !== order[b.ev.status]) return order[a.ev.status] - order[b.ev.status];
+            const ord = { 지연: 0, 임박: 1, 진행중: 2, 완료: 3 };
+            if (ord[a.ev.status] !== ord[b.ev.status]) return ord[a.ev.status] - ord[b.ev.status];
             return String(a.dueDate || '9999-99-99').localeCompare(String(b.dueDate || '9999-99-99'));
           });
 
         const tbody = document.getElementById('planTableBody');
-        if (filtered.length === 0) {
-          tbody.innerHTML = '<tr><td colspan="10" class="py-10 text-center text-slate-400 font-bold">표시할 생산계획이 없습니다.</td></tr>';
-          return;
-        }
-
-        tbody.innerHTML = filtered.map(x => `
+        tbody.innerHTML = filtered.length ? filtered.map(x => `
           <tr class="${x.ev.rowCls} transition">
-            <td class="py-3 px-3 text-center">
-              <span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-black border ${x.ev.badgeCls}">${x.ev.status}</span>
-            </td>
-            <td class="py-3 px-3 text-center text-slate-600 font-semibold">${escapeHtml(x.receiptPlanDate || '-')}</td>
-            <td class="py-3 px-3 text-center font-black text-slate-900">
-              ${escapeHtml(x.dueDate || '-')}
-              <span class="ml-1 text-[11px] font-extrabold ${x.ev.status === '지연' ? 'text-rose-600' : (x.ev.status === '임박' ? 'text-amber-700' : 'text-slate-400')}">(${x.ev.dDayLabel})</span>
-            </td>
-            <td class="py-3 px-3 font-black text-blue-700">${escapeHtml(x.partNo)}</td>
-            <td class="py-3 px-3 font-bold text-slate-800">${escapeHtml(x.partName)}</td>
-            <td class="py-3 px-3 text-right font-bold text-slate-700">${x.ev.planQty.toLocaleString()}</td>
-            <td class="py-3 px-3 text-right font-black text-emerald-700">${x.ev.actualQty.toLocaleString()}</td>
-            <td class="py-3 px-3 text-right font-bold text-slate-600">${x.ev.remain.toLocaleString()}</td>
-            <td class="py-3 px-3">
-              <div class="flex items-center gap-2">
-                <div class="flex-1 h-2.5 bg-slate-200 rounded-full overflow-hidden">
-                  <div class="h-full ${x.ev.barCls} rounded-full transition-all" style="width:${x.ev.pct.toFixed(1)}%"></div>
-                </div>
-                <span class="w-12 text-right text-xs font-black text-slate-700">${x.ev.pct.toFixed(1)}%</span>
+            <td class="py-2.5 px-3 text-center"><span class="inline-block px-2 py-0.5 rounded-full text-[11px] font-black border ${x.ev.badgeCls}">${x.ev.status}</span></td>
+            <td class="py-2.5 px-2.5 text-center text-slate-600 font-semibold">${esc(x.receiptPlanDate || '-')}</td>
+            <td class="py-2.5 px-2.5 text-center font-black text-slate-900">${esc(x.dueDate || '-')} <span class="text-[10px] ${x.ev.status === '지연' ? 'text-rose-600' : x.ev.status === '임박' ? 'text-amber-700' : 'text-slate-400'}">(${x.ev.dDayLabel})</span></td>
+            <td class="py-2.5 px-3 font-black text-teal-800">${esc(x.partNo)}</td>
+            <td class="py-2.5 px-3 font-bold text-slate-800">${esc(x.partName)}</td>
+            <td class="py-2.5 px-2.5 text-right font-bold text-slate-700">${fmt(x.ev.planQty)}</td>
+            <td class="py-2.5 px-2.5 text-right font-black text-emerald-700">${fmt(x.ev.actualQty)}</td>
+            <td class="py-2.5 px-2.5 text-right font-bold text-slate-600">${fmt(x.ev.remain)}</td>
+            <td class="py-2.5 px-3">
+              <div class="flex items-center gap-1.5">
+                <div class="flex-1 h-2 bg-slate-200 rounded-full overflow-hidden"><div class="h-full ${x.ev.barCls} rounded-full" style="width:${x.ev.pct.toFixed(1)}%"></div></div>
+                <span class="w-10 text-right text-[11px] font-black text-slate-700">${x.ev.pct.toFixed(0)}%</span>
               </div>
             </td>
-            <td class="py-3 px-3 text-xs font-bold text-slate-600">${escapeHtml(x.memo || '')}</td>
+            <td class="py-2.5 px-2.5 text-slate-600 font-semibold">${esc(x.memo || '')}</td>
+            <td class="py-2.5 px-2.5 text-center whitespace-nowrap space-x-1 no-print">
+              <button type="button" data-due-edit="${x.rowNumber}" class="px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-black">수정</button>
+              <button type="button" data-due-del="${x.rowNumber}" class="px-2 py-0.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-black">삭제</button>
+            </td>
           </tr>
-        `).join('');
+        `).join('') : '<tr><td colspan="11" class="py-10 text-center text-slate-400 font-bold">등록된 납기 생산계획이 없습니다.</td></tr>';
       }
 
-      async function loadFromSheet() {
-        try {
-          const res = await fetch(`${GOOGLE_SHEET_URL}?action=productionPlans`);
-          const data = await res.json();
-          if (data && data.ok && Array.isArray(data.items)) {
-            allPlans = data.items;
-            renderAll();
-            showToast(`생산계획 ${allPlans.length}건을 불러왔습니다.`);
-          } else {
-            showToast('시트 조회 실패 — Code.gs 재배포를 확인하세요.', 'error');
-          }
-        } catch (err) {
-          showToast('네트워크 오류 — 샘플 보기로 확인 가능합니다.', 'error');
+      function loadDuePlans() {
+        fetch(`${GOOGLE_SHEET_URL}?action=productionPlans`)
+          .then(r => r.json())
+          .then(res => {
+            if (res && res.ok && Array.isArray(res.items)) {
+              allDuePlans = res.items;
+              renderDuePlans();
+            }
+          })
+          .catch(() => {});
+      }
+
+      function resetDueForm() {
+        dueEditRow = null;
+        document.getElementById('dueFormTitle').innerHTML = '➕ 납기 생산계획 등록 (구글시트 <code>생산계획</code> 직접 저장)';
+        document.getElementById('btnDueSubmit').textContent = '+ 등록';
+        document.getElementById('btnDueCancel').classList.add('hidden');
+        document.getElementById('dueReceiptDate').value = getTodayStr();
+        document.getElementById('dueDateInp').value = '';
+        document.getElementById('duePartNo').value = '';
+        document.getElementById('duePartName').value = '';
+        document.getElementById('duePlanQty').value = '';
+        document.getElementById('dueMemo').value = '';
+      }
+
+      // ==================== 이벤트 바인딩 ====================
+      // 월 드롭다운 채우기
+      const selMonth = document.getElementById('selMonth');
+      for (let m = 1; m <= 12; m++) {
+        selMonth.innerHTML += `<option value="${m}">${m}월</option>`;
+      }
+      const meta = getCurrentWeekMeta();
+      document.getElementById('selYear').value = String(meta.y);
+      document.getElementById('selMonth').value = String(meta.m);
+      document.getElementById('selWeek').value = String(meta.w);
+      document.getElementById('inpStartMonday').value = getMondayForYearMonthWeek(meta.y, meta.m, meta.w);
+      document.getElementById('dueReceiptDate').value = getTodayStr();
+
+      // 상단 탭 전환
+      document.querySelectorAll('[data-top-tab]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          currentTab = btn.dataset.topTab;
+          document.querySelectorAll('[data-top-tab]').forEach(b => {
+            const act = b === btn;
+            b.classList.toggle('active', act);
+            b.classList.toggle('text-slate-300', !act);
+          });
+          document.getElementById('weeklyPanel').classList.toggle('hidden', currentTab !== 'weekly');
+          document.getElementById('duedatePanel').classList.toggle('hidden', currentTab !== 'duedate');
+          if (currentTab === 'duedate') loadDuePlans();
+        });
+      });
+
+      // 연/월/주 변경 시 재조회
+      ['selYear', 'selMonth', 'selWeek'].forEach(id => {
+        document.getElementById(id).addEventListener('change', () => {
+          const y = Number(document.getElementById('selYear').value);
+          const m = Number(document.getElementById('selMonth').value);
+          const w = Number(document.getElementById('selWeek').value);
+          document.getElementById('inpStartMonday').value = getMondayForYearMonthWeek(y, m, w);
+          loadWeeklyPlan();
+        });
+      });
+
+      document.getElementById('inpStartMonday').addEventListener('change', (e) => {
+        if (!weeklyData) return;
+        weeklyData.startMonday = e.target.value;
+        setDirty(true);
+        renderWeeklyDoc();
+      });
+
+      document.getElementById('inpDocTitle').addEventListener('input', (e) => {
+        if (weeklyData) { weeklyData.title = e.target.value; setDirty(true); }
+      });
+      document.getElementById('inpMaterialNote').addEventListener('input', (e) => {
+        if (weeklyData) { weeklyData.materialNote = e.target.value; setDirty(true); }
+      });
+
+      document.getElementById('selSavedWeeks').addEventListener('change', (e) => {
+        const wk = e.target.value;
+        if (!wk) return;
+        const m = wk.match(/^(\d{4})-(\d{2})-W(\d)$/);
+        if (m) {
+          document.getElementById('selYear').value = m[1];
+          document.getElementById('selMonth').value = String(Number(m[2]));
+          document.getElementById('selWeek').value = m[3];
         }
-      }
+        loadWeeklyPlan(wk);
+      });
 
+      document.getElementById('btnCopyPrevWeek').addEventListener('click', () => {
+        if (!prevWeekDataCache) {
+          return showToast('저장된 이전 주차 데이터가 아직 없습니다. 먼저 현재 주차를 저장해 주세요.', 'warn');
+        }
+        if (!confirm('이전 주차의 설비·기종·일별 계획 틀을 현재 주차로 복사할까요?')) return;
+        const y = Number(document.getElementById('selYear').value);
+        const m = Number(document.getElementById('selMonth').value);
+        const w = Number(document.getElementById('selWeek').value);
+        weeklyData = JSON.parse(JSON.stringify(prevWeekDataCache));
+        weeklyData.title = `${m}월 ${w}주 생산실적 및 계획`;
+        weeklyData.startMonday = getMondayForYearMonthWeek(y, m, w);
+        applyMonthlyActualsToWeeklyData(false);
+        setDirty(true);
+        renderWeeklyDoc();
+        showToast('이전 주차 계획을 복사하고 최신 월 실적을 반영했습니다!');
+      });
+
+      document.getElementById('btnApplyActuals').addEventListener('click', () => {
+        if (!latestMonthlyActuals) {
+          loadWeeklyPlan();
+          return;
+        }
+        applyMonthlyActualsToWeeklyData(true);
+      });
+
+      document.getElementById('btnSaveWeekly').addEventListener('click', saveWeeklyPlanToSheet);
+      document.getElementById('btnPrintWeekly').addEventListener('click', () => {
+        const origTitle = document.title;
+        document.title = (weeklyData && weeklyData.title) ? weeklyData.title : '생산실적_및_계획';
+        window.print();
+        setTimeout(() => { document.title = origTitle; }, 500);
+      });
+
+      // 브러시 모드 전환
+      document.querySelectorAll('[data-brush]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          brushMode = btn.dataset.brush;
+          document.querySelectorAll('[data-brush]').forEach(b => b.classList.toggle('active', b === btn));
+          document.getElementById('approvalDoc').classList.toggle('brush-mode-on', brushMode !== 'edit');
+        });
+      });
+
+      // 주간 문서 셀 편집 이벤트 위임
+      const container = document.getElementById('weeklyBlocksContainer');
+      container.addEventListener('change', (e) => {
+        const inp = e.target.closest('[data-bind]');
+        if (!inp || !weeklyData) return;
+        const bind = inp.dataset.bind;
+        const sIdx = Number(inp.dataset.sec);
+        const sec = weeklyData.sections[sIdx];
+        if (!sec) return;
+
+        if (bind === 'row') {
+          const rIdx = Number(inp.dataset.row);
+          const field = inp.dataset.field;
+          const row = sec.rows[rIdx];
+          if (!row) return;
+          if (field.startsWith('day_')) {
+            const dIdx = Number(field.slice(4));
+            const raw = inp.value.trim();
+            row.days[dIdx] = raw === '' ? '' : parseNum(raw);
+          } else if (['plan', 'actual', 'material'].includes(field)) {
+            const raw = inp.value.trim();
+            if (field === 'material' && raw === '') row.material = '';
+            else {
+              const negParen = raw.match(/^\(([\d,]+)\)$/);
+              row[field] = negParen ? -parseNum(negParen[1]) : parseNum(raw);
+            }
+          } else {
+            row[field] = inp.value;
+            if (field === 'model') row.matchKey = inp.value;
+          }
+          setDirty(true);
+          renderWeeklyDoc();
+        } else if (bind === 'wbw') {
+          const wIdx = Number(inp.dataset.widx);
+          sec.wbWeeks[wIdx][inp.dataset.field] = parseNum(inp.value);
+          setDirty(true);
+          renderWeeklyDoc();
+        } else if (bind === 'wbBase') {
+          sec.wbStockBase = parseNum(inp.value);
+          setDirty(true);
+          renderWeeklyDoc();
+        } else if (bind === 'np') {
+          const nIdx = Number(inp.dataset.nidx);
+          sec.nextPlans[nIdx][inp.dataset.field] = inp.value;
+          setDirty(true);
+        }
+      });
+
+      container.addEventListener('click', (e) => {
+        // 행 추가
+        const addBtn = e.target.closest('[data-add-row]');
+        if (addBtn && weeklyData) {
+          const sIdx = Number(addBtn.dataset.addRow);
+          const sec = weeklyData.sections[sIdx];
+          sec.rows.push(sec.mode === 'wb'
+            ? { equip: '', model: '20W4-8', matchKey: '', plan: 0, material: '', actual: 0, days: ['', '', '', '', '', ''], dayFlags: ['', '', '', '', '', ''], note: '' }
+            : { equip: '', model: '', matchKey: '', plan: 0, material: 0, actual: 0, days: ['', '', '', '', '', ''], dayFlags: ['', '', '', '', '', ''], ship1Date: '', ship1Qty: '', ship2Date: '', ship2Qty: '' });
+          setDirty(true);
+          renderWeeklyDoc();
+          return;
+        }
+        // 행 삭제
+        const delBtn = e.target.closest('[data-del-row]');
+        if (delBtn && weeklyData) {
+          const [sIdx, rIdx] = delBtn.dataset.delRow.split(':').map(Number);
+          if (weeklyData.sections[sIdx].rows.length <= 1) return showToast('최소 1개 행은 남겨두어야 합니다.', 'warn');
+          weeklyData.sections[sIdx].rows.splice(rIdx, 1);
+          setDirty(true);
+          renderWeeklyDoc();
+          return;
+        }
+        // 차주 예상계획 줄 추가
+        const addNp = e.target.closest('[data-add-np]');
+        if (addNp && weeklyData) {
+          const sIdx = Number(addNp.dataset.addNp);
+          weeklyData.sections[sIdx].nextPlans.push({ inDate: '', model: '', qty: '', shipDate: '', shipQty: '', matQty: '' });
+          setDirty(true);
+          renderWeeklyDoc();
+          return;
+        }
+        // 브러시 모드로 일별 셀 색상 칠하기
+        if (brushMode !== 'edit') {
+          const td = e.target.closest('td.day-cell');
+          if (td && weeklyData) {
+            const sIdx = Number(td.dataset.sec);
+            const rIdx = Number(td.dataset.row);
+            const dIdx = Number(td.dataset.day);
+            const row = weeklyData.sections[sIdx].rows[rIdx];
+            if (!row.dayFlags) row.dayFlags = ['', '', '', '', '', ''];
+            row.dayFlags[dIdx] = row.dayFlags[dIdx] === brushMode ? '' : brushMode;
+            setDirty(true);
+            renderWeeklyDoc();
+          }
+        }
+      });
+
+      // ---- TAB 2 (납기 신호등) 이벤트 ----
       document.querySelectorAll('.kpi-btn').forEach(btn => {
         btn.addEventListener('click', () => {
           document.querySelectorAll('.kpi-btn').forEach(b => b.classList.remove('active'));
           btn.classList.add('active');
-          activeFilter = btn.dataset.filter;
-          renderAll();
+          activeDueFilter = btn.dataset.filter;
+          renderDuePlans();
         });
       });
-
-      document.getElementById('searchInput').addEventListener('input', renderAll);
-      document.getElementById('btnRefresh').addEventListener('click', loadFromSheet);
-      document.getElementById('btnSample').addEventListener('click', () => {
-        allPlans = SAMPLE_PLANS;
-        renderAll();
-        showToast('샘플 생산계획 5건을 불러왔습니다.');
+      document.getElementById('dueSearchInput').addEventListener('input', renderDuePlans);
+      document.getElementById('btnDueRefresh').addEventListener('click', loadDuePlans);
+      document.getElementById('btnDueCancel').addEventListener('click', resetDueForm);
+      document.getElementById('duePartNo').addEventListener('change', (e) => {
+        const found = masterItems.find(m => m.partNo.toLowerCase() === e.target.value.trim().toLowerCase());
+        if (found && found.partName && !document.getElementById('duePartName').value.trim()) {
+          document.getElementById('duePartName').value = found.partName;
+        }
       });
-      document.getElementById('btnPrint').addEventListener('click', () => window.print());
 
-      allPlans = SAMPLE_PLANS;
-      renderAll();
+      document.getElementById('btnDueSubmit').addEventListener('click', () => {
+        const dueDate = document.getElementById('dueDateInp').value;
+        const partNo = document.getElementById('duePartNo').value.trim();
+        const planQty = Number(document.getElementById('duePlanQty').value) || 0;
+        if (!dueDate || !partNo) return showToast('납기일과 품번을 입력해 주세요.', 'error');
+        if (planQty <= 0) return showToast('계획수량을 1 이상 입력해 주세요.', 'error');
+        const rec = {
+          receiptPlanDate: document.getElementById('dueReceiptDate').value,
+          dueDate,
+          partNo,
+          partName: document.getElementById('duePartName').value.trim() || partNo,
+          planQty,
+          memo: document.getElementById('dueMemo').value.trim()
+        };
+        const isEdit = dueEditRow != null;
+        showToast('구글 시트(생산계획)에 저장 중...');
+        fetch(GOOGLE_SHEET_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ type: isEdit ? 'planUpdate' : 'planAdd', rowNumber: dueEditRow, record: rec })
+        })
+          .then(() => {
+            showToast(isEdit ? '생산계획 수정 완료!' : '생산계획 등록 완료!');
+            resetDueForm();
+            setTimeout(loadDuePlans, 1000);
+          })
+          .catch(() => showToast('저장 중 오류 발생', 'error'));
+      });
+
+      document.getElementById('planTableBody').addEventListener('click', (e) => {
+        const editBtn = e.target.closest('[data-due-edit]');
+        if (editBtn) {
+          const rNum = Number(editBtn.dataset.dueEdit);
+          const row = allDuePlans.find(p => p.rowNumber === rNum);
+          if (!row) return;
+          dueEditRow = rNum;
+          document.getElementById('dueReceiptDate').value = row.receiptPlanDate || '';
+          document.getElementById('dueDateInp').value = row.dueDate || '';
+          document.getElementById('duePartNo').value = row.partNo || '';
+          document.getElementById('duePartName').value = row.partName || '';
+          document.getElementById('duePlanQty').value = row.planQty || '';
+          document.getElementById('dueMemo').value = row.memo || '';
+          document.getElementById('dueFormTitle').textContent = `✏️ 납기 생산계획 수정 (${rNum}행)`;
+          document.getElementById('btnDueSubmit').textContent = '💾 저장';
+          document.getElementById('btnDueCancel').classList.remove('hidden');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          return;
+        }
+        const delBtn = e.target.closest('[data-due-del]');
+        if (delBtn) {
+          const rNum = Number(delBtn.dataset.dueDel);
+          if (!confirm(`생산계획 ${rNum}행을 삭제할까요?`)) return;
+          fetch(GOOGLE_SHEET_URL, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ type: 'planDelete', rowNumber: rNum })
+          })
+            .then(() => {
+              showToast('생산계획 삭제 완료!');
+              setTimeout(loadDuePlans, 1000);
+            })
+            .catch(() => showToast('삭제 중 오류 발생', 'error'));
+        }
+      });
+
+      // 초기 로드
+      loadWeeklyPlan();
+      loadDuePlans();
     })();
   </script>
 </body>

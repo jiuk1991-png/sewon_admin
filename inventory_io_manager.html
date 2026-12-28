@@ -1,0 +1,1938 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>통합 입출고관리 대시보드 (세원 관리자)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", "Malgun Gothic", sans-serif;
+    }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .main-tab.active {
+      background-color: #0f172a;
+      color: #ffffff;
+      border-color: #0f172a;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.18);
+    }
+    .seg-btn.active {
+      background-color: #4f46e5;
+      color: #ffffff;
+      border-color: #4f46e5;
+    }
+    .step-btn.active-in { background-color: #0f172a; color: #fff; border-color: #0f172a; }
+    .step-btn.active-out { background-color: #6d28d9; color: #fff; border-color: #6d28d9; }
+    .step-btn.active-done { background-color: #059669; color: #fff; border-color: #059669; }
+    .step-btn.active-wh { background-color: #2563eb; color: #fff; border-color: #2563eb; }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-8px); }
+      40%, 80% { transform: translateX(8px); }
+    }
+    .animate-shake { animation: shake 0.35s ease-in-out; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen">
+
+  <!-- ==================== 관리자 PIN 잠금 모달 ==================== -->
+  <div id="pinOverlay" class="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-sm flex items-center justify-center p-4">
+    <div id="pinCard" class="bg-white rounded-3xl shadow-2xl w-full max-w-sm p-6 sm:p-7 text-center space-y-5 border border-slate-200">
+      <div class="space-y-1.5">
+        <div class="w-14 h-14 mx-auto rounded-2xl bg-slate-900 text-white flex items-center justify-center text-2xl shadow-md">🔐</div>
+        <h1 class="text-xl font-black text-slate-900">입출고관리 관리자 인증</h1>
+        <p class="text-xs font-bold text-slate-500">관리자 PIN 번호 4자리를 입력하세요</p>
+      </div>
+
+      <!-- 4자리 도트 표시 -->
+      <div class="flex items-center justify-center gap-3.5 py-1" id="pinDots">
+        <span class="w-4 h-4 rounded-full border-2 border-slate-300 bg-slate-100 transition-all"></span>
+        <span class="w-4 h-4 rounded-full border-2 border-slate-300 bg-slate-100 transition-all"></span>
+        <span class="w-4 h-4 rounded-full border-2 border-slate-300 bg-slate-100 transition-all"></span>
+        <span class="w-4 h-4 rounded-full border-2 border-slate-300 bg-slate-100 transition-all"></span>
+      </div>
+      <div id="pinErrorMsg" class="text-xs font-black text-rose-600 h-4"></div>
+
+      <!-- 숫자 키패드 -->
+      <div class="grid grid-cols-3 gap-2.5 max-w-[260px] mx-auto select-none">
+        <button type="button" data-pin-key="1" class="pin-key h-13 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-lg font-black text-slate-900 transition">1</button>
+        <button type="button" data-pin-key="2" class="pin-key h-13 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-lg font-black text-slate-900 transition">2</button>
+        <button type="button" data-pin-key="3" class="pin-key h-13 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-lg font-black text-slate-900 transition">3</button>
+        <button type="button" data-pin-key="4" class="pin-key h-13 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-lg font-black text-slate-900 transition">4</button>
+        <button type="button" data-pin-key="5" class="pin-key h-13 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-lg font-black text-slate-900 transition">5</button>
+        <button type="button" data-pin-key="6" class="pin-key h-13 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-lg font-black text-slate-900 transition">6</button>
+        <button type="button" data-pin-key="7" class="pin-key h-13 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-lg font-black text-slate-900 transition">7</button>
+        <button type="button" data-pin-key="8" class="pin-key h-13 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-lg font-black text-slate-900 transition">8</button>
+        <button type="button" data-pin-key="9" class="pin-key h-13 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-lg font-black text-slate-900 transition">9</button>
+        <button type="button" data-pin-key="clear" class="pin-key h-13 py-3 rounded-2xl bg-slate-50 hover:bg-slate-200 text-xs font-black text-slate-500 transition">초기화</button>
+        <button type="button" data-pin-key="0" class="pin-key h-13 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-lg font-black text-slate-900 transition">0</button>
+        <button type="button" data-pin-key="back" class="pin-key h-13 py-3 rounded-2xl bg-slate-50 hover:bg-slate-200 text-base font-black text-slate-600 transition">⌫</button>
+      </div>
+      <p class="text-[11px] font-semibold text-slate-400">키보드 숫자키로도 바로 입력할 수 있습니다</p>
+    </div>
+  </div>
+
+  <!-- ==================== 메인 대시보드 ==================== -->
+  <div id="appShell" class="max-w-7xl mx-auto p-3 sm:p-5 space-y-4 hidden">
+    <!-- 상단 헤더 -->
+    <header class="bg-slate-900 text-white rounded-2xl p-4 sm:p-5 shadow-md flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <h1 class="text-xl sm:text-2xl font-black tracking-tight">📦 통합 입출고관리 대시보드</h1>
+          <span id="modeBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-amber-400 text-slate-950">연결 대기</span>
+        </div>
+        <p class="text-xs text-slate-300 mt-1">
+          가공외주 · 윙부싱(20W4-8) · 외주단조/TOP · 세원금속 입고 DB 통합 입력 &amp; 실시간 재고 관리
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <span id="updatedAtText" class="text-[11px] font-bold text-slate-300 mr-1">-</span>
+        <button id="btnSampleMode" type="button" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-black shadow transition">
+          🧪 샘플 모드
+        </button>
+        <button id="btnRefreshAll" type="button" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-black shadow transition">
+          🔄 시트 새로고침
+        </button>
+        <button id="btnLock" type="button" class="px-3.5 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-100 text-xs font-black transition">
+          🔒 잠금
+        </button>
+      </div>
+    </header>
+
+    <!-- 4개 메인 탭 네비게이션 -->
+    <nav class="grid grid-cols-2 lg:grid-cols-4 gap-2">
+      <button type="button" data-main-tab="outsource" class="main-tab active px-4 py-3 rounded-2xl bg-white border border-slate-300 text-left transition flex items-center justify-between">
+        <div>
+          <div class="text-xs sm:text-sm font-black">🏭 가공외주 입출고</div>
+          <div class="text-[11px] opacity-75 font-bold mt-0.5">가공외주_원장 (성철·대산)</div>
+        </div>
+        <span id="badgeTabOutsource" class="px-2 py-0.5 rounded-full text-[11px] font-black bg-purple-100 text-purple-800 tabular">0</span>
+      </button>
+
+      <button type="button" data-main-tab="wb" class="main-tab px-4 py-3 rounded-2xl bg-white border border-slate-300 text-left transition flex items-center justify-between">
+        <div>
+          <div class="text-xs sm:text-sm font-black">⚙️ 윙부싱 외주·마킹</div>
+          <div class="text-[11px] opacity-75 font-bold mt-0.5">WB 원장 + 입고마킹</div>
+        </div>
+        <span id="badgeTabWb" class="px-2 py-0.5 rounded-full text-[11px] font-black bg-indigo-100 text-indigo-800 tabular">0</span>
+      </button>
+
+      <button type="button" data-main-tab="boxdb" class="main-tab px-4 py-3 rounded-2xl bg-white border border-slate-300 text-left transition flex items-center justify-between">
+        <div>
+          <div class="text-xs sm:text-sm font-black">🔥 외주단조 · TOP</div>
+          <div class="text-[11px] opacity-75 font-bold mt-0.5">외주단조_입고DB · TOP_입고DB</div>
+        </div>
+        <span id="badgeTabBox" class="px-2 py-0.5 rounded-full text-[11px] font-black bg-orange-100 text-orange-800 tabular">0</span>
+      </button>
+
+      <button type="button" data-main-tab="sewon" class="main-tab px-4 py-3 rounded-2xl bg-white border border-slate-300 text-left transition flex items-center justify-between">
+        <div>
+          <div class="text-xs sm:text-sm font-black">🚛 세원금속 입고</div>
+          <div class="text-[11px] opacity-75 font-bold mt-0.5">엑셀 붙여넣기 · 단건 등록</div>
+        </div>
+        <span id="badgeTabSewon" class="px-2 py-0.5 rounded-full text-[11px] font-black bg-sky-100 text-sky-800 tabular">0</span>
+      </button>
+    </nav>
+
+    <!-- ====================================================================== -->
+    <!-- TAB 1: 가공외주 입출고 (가공외주_원장) -->
+    <!-- ====================================================================== -->
+    <section id="panel-outsource" class="tab-panel space-y-4">
+      <!-- 4단계 재고 KPI -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="bg-white rounded-2xl border-2 border-slate-200 p-4 shadow-sm">
+          <div class="text-xs font-extrabold text-slate-500">① 소재입고 대기 (우리 공장)</div>
+          <div id="osKpiWaitRaw" class="text-2xl font-black text-slate-900 mt-1 tabular">0 EA</div>
+          <div class="text-[11px] font-bold text-slate-400 mt-0.5">소재입고 − 외주가공출고</div>
+        </div>
+        <div class="bg-white rounded-2xl border-2 border-purple-200 p-4 shadow-sm">
+          <div class="text-xs font-extrabold text-purple-700">② 외주 가공중 (외주재고)</div>
+          <div id="osKpiOutWork" class="text-2xl font-black text-purple-700 mt-1 tabular">0 EA</div>
+          <div class="text-[11px] font-bold text-purple-400 mt-0.5">외주가공출고 − 외주완성입고</div>
+        </div>
+        <div class="bg-white rounded-2xl border-2 border-blue-200 p-4 shadow-sm">
+          <div class="text-xs font-extrabold text-blue-700">③ 납품 대기 (완성품)</div>
+          <div id="osKpiWaitShip" class="text-2xl font-black text-blue-700 mt-1 tabular">0 EA</div>
+          <div class="text-[11px] font-bold text-blue-400 mt-0.5">외주완성입고 − 세원 출하</div>
+        </div>
+        <div class="bg-white rounded-2xl border-2 border-emerald-200 p-4 shadow-sm">
+          <div class="text-xs font-extrabold text-emerald-700">④ 누적 출하 · 매입 정산</div>
+          <div id="osKpiShip" class="text-2xl font-black text-emerald-700 mt-1 tabular">0 EA</div>
+          <div id="osKpiBuyAmt" class="text-[11px] font-black text-amber-700 mt-0.5 tabular">매입 예상: 0원</div>
+        </div>
+      </div>
+
+      <!-- 입력 카드 -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="osFormTitle" class="text-base font-black text-slate-900">➕ 가공외주 입출고 등록</h2>
+          <span class="text-[11px] font-bold text-slate-400">※ 품번 선택 시 품명·제품군·매입단가·외주업체 자동 연동 (VLOOKUP 보존)</span>
+        </div>
+
+        <!-- 구분 원클릭 버튼 -->
+        <div class="grid grid-cols-3 gap-2">
+          <button type="button" data-os-step="소재입고" class="os-step-btn step-btn active-in py-2.5 px-3 rounded-xl border border-slate-300 text-xs sm:text-sm font-black transition">📥 소재입고</button>
+          <button type="button" data-os-step="외주가공출고" class="os-step-btn step-btn py-2.5 px-3 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs sm:text-sm font-black transition">🚚 외주가공출고</button>
+          <button type="button" data-os-step="외주완성품입고" class="os-step-btn step-btn py-2.5 px-3 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs sm:text-sm font-black transition">✅ 외주완성품입고</button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+          <div>
+            <label class="block text-xs font-extrabold text-slate-600 mb-1">일자</label>
+            <input id="osDate" type="date" class="w-full h-10 px-3 rounded-xl border border-slate-300 text-sm font-bold focus:outline-none focus:border-purple-500" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-extrabold text-slate-600 mb-1">외주 품번 (품명 · 업체)</label>
+            <select id="osPartNo" class="w-full h-10 px-3 rounded-xl border border-slate-300 text-sm font-bold bg-white focus:outline-none focus:border-purple-500"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-extrabold text-slate-600 mb-1">소재 LOT</label>
+            <input id="osHeatLot" type="text" placeholder="예: 3A, L2612" class="w-full h-10 px-3 rounded-xl border border-slate-300 text-sm font-bold focus:outline-none focus:border-purple-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-extrabold text-slate-600 mb-1">수량 (EA) *</label>
+            <input id="osQty" type="number" min="1" placeholder="수량 입력" class="w-full h-10 px-3 rounded-xl border border-slate-300 text-sm font-black tabular focus:outline-none focus:border-purple-500" />
+          </div>
+        </div>
+
+        <!-- 선택 품목 자동조회 프리뷰 + 비고 + 저장버튼 -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-end">
+          <div class="lg:col-span-5 bg-slate-50 rounded-xl border border-slate-200 px-3.5 py-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+            <span class="text-slate-500 font-bold">업체: <strong id="osPreviewVendor" class="text-purple-700">-</strong></span>
+            <span class="text-slate-500 font-bold">제품군: <strong id="osPreviewGroup" class="text-slate-800">-</strong></span>
+            <span class="text-slate-500 font-bold">매입단가: <strong id="osPreviewPrice" class="text-amber-700 tabular">-</strong></span>
+          </div>
+          <div class="lg:col-span-4">
+            <label class="block text-xs font-extrabold text-slate-600 mb-1">비고 (선택)</label>
+            <input id="osMemo" type="text" placeholder="특이사항 입력" class="w-full h-10 px-3 rounded-xl border border-slate-300 text-sm font-bold focus:outline-none focus:border-purple-500" />
+          </div>
+          <div class="lg:col-span-3 flex gap-2">
+            <button id="btnOsSubmit" type="button" class="flex-1 h-10 px-4 rounded-xl bg-purple-700 hover:bg-purple-800 text-white text-sm font-black shadow transition">
+              + 원장 등록
+            </button>
+            <button id="btnOsCancelEdit" type="button" class="hidden h-10 px-3 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-black transition">
+              취소
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 하단 목록 (원장 내역 / 품번별 재고 요약) -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2 flex-wrap">
+            <button type="button" data-os-view="ledger" class="os-view-btn seg-btn active px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-black transition">📋 최근 원장 내역</button>
+            <button type="button" data-os-view="summary" class="os-view-btn seg-btn px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs font-black transition">📊 품번별 재고 현황</button>
+            <span class="text-slate-300 mx-1">|</span>
+            <select id="osFilterVendor" class="h-8 px-2.5 rounded-lg border border-slate-300 bg-white text-xs font-bold">
+              <option value="ALL">전체 업체</option>
+              <option value="성철엠텍">성철엠텍</option>
+              <option value="대산ENG">대산ENG</option>
+            </select>
+            <select id="osFilterStep" class="h-8 px-2.5 rounded-lg border border-slate-300 bg-white text-xs font-bold">
+              <option value="ALL">전체 구분</option>
+              <option value="소재입고">소재입고</option>
+              <option value="외주가공출고">외주가공출고</option>
+              <option value="외주완성품입고">외주완성품입고</option>
+            </select>
+          </div>
+          <input id="osSearch" type="text" placeholder="🔍 품번·품명·LOT 검색..." class="h-8 px-3 rounded-lg border border-slate-300 bg-white text-xs font-bold w-full sm:w-52" />
+        </div>
+
+        <!-- 원장 테이블 -->
+        <div id="osLedgerWrap" class="overflow-x-auto">
+          <table class="w-full text-xs border-collapse min-w-[880px]">
+            <thead class="bg-slate-50/80 text-slate-600 font-bold border-b border-slate-200">
+              <tr>
+                <th class="py-2.5 px-3 text-center w-24">일자</th>
+                <th class="py-2.5 px-2 text-center w-28">구분</th>
+                <th class="py-2.5 px-2 text-center w-24">업체</th>
+                <th class="py-2.5 px-3 text-left">품번 / 품명</th>
+                <th class="py-2.5 px-2 text-center w-24">소재LOT</th>
+                <th class="py-2.5 px-3 text-right w-24">수량(EA)</th>
+                <th class="py-2.5 px-2 text-right w-24">매입단가</th>
+                <th class="py-2.5 px-3 text-left">비고</th>
+                <th class="py-2.5 px-3 text-center w-28">관리</th>
+              </tr>
+            </thead>
+            <tbody id="osLedgerBody" class="divide-y divide-slate-100 tabular"></tbody>
+          </table>
+        </div>
+
+        <!-- 품번별 요약 테이블 -->
+        <div id="osSummaryWrap" class="hidden overflow-x-auto">
+          <table class="w-full text-xs border-collapse min-w-[820px]">
+            <thead class="bg-slate-50/80 text-slate-600 font-bold border-b border-slate-200">
+              <tr>
+                <th class="py-2.5 px-3 text-center">업체</th>
+                <th class="py-2.5 px-3 text-left">품번</th>
+                <th class="py-2.5 px-3 text-left">품명</th>
+                <th class="py-2.5 px-2 text-right">매입단가</th>
+                <th class="py-2.5 px-2 text-right bg-slate-100/70">① 소재대기</th>
+                <th class="py-2.5 px-2 text-right bg-purple-50/70 text-purple-900">② 외주가공중</th>
+                <th class="py-2.5 px-2 text-right bg-blue-50/70 text-blue-900">③ 납품대기</th>
+                <th class="py-2.5 px-2 text-right bg-emerald-50/70 text-emerald-900">④ 누적출하</th>
+              </tr>
+            </thead>
+            <tbody id="osSummaryBody" class="divide-y divide-slate-100 tabular"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================== -->
+    <!-- TAB 2: 윙부싱(20W4-8) 외주·마킹 (WB_입출고_원장 + WING_BUSH_입고마킹) -->
+    <!-- ====================================================================== -->
+    <section id="panel-wb" class="tab-panel hidden space-y-4">
+      <!-- 5단계 KPI 요약 -->
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+        <div class="bg-white rounded-2xl border-2 border-slate-200 p-3.5 shadow-sm">
+          <div class="text-[11px] font-black text-slate-500">① 성철엠텍 외주재고</div>
+          <div id="wbKpiOut" class="text-2xl font-black text-slate-900 mt-1 tabular">0 EA</div>
+          <div class="text-[10px] font-bold text-slate-400">외주발송 − 외주입고</div>
+        </div>
+        <div class="bg-white rounded-2xl border-2 border-sky-200 p-3.5 shadow-sm">
+          <div class="text-[11px] font-black text-sky-700">② 마킹 전 가공대기</div>
+          <div id="wbKpiWait" class="text-2xl font-black text-sky-700 mt-1 tabular">0 EA</div>
+          <div class="text-[10px] font-bold text-slate-400">외주입고 − 마킹 양품</div>
+        </div>
+        <div class="bg-white rounded-2xl border-2 border-amber-200 p-3.5 shadow-sm">
+          <div class="text-[11px] font-black text-amber-700">③ 공정 내 재고</div>
+          <div id="wbKpiWip" class="text-2xl font-black text-amber-600 mt-1 tabular">0 EA</div>
+          <div class="text-[10px] font-bold text-slate-400">KEY.DR ~ 포장 대기</div>
+        </div>
+        <div class="bg-white rounded-2xl border-2 border-blue-200 p-3.5 shadow-sm">
+          <div class="text-[11px] font-black text-blue-700">④ 주촌창고 대기</div>
+          <div id="wbKpiWh" class="text-2xl font-black text-blue-700 mt-1 tabular">0 EA</div>
+          <div class="text-[10px] font-bold text-slate-400">목요일 출하 대기</div>
+        </div>
+        <div class="bg-emerald-50 rounded-2xl border-2 border-emerald-300 p-3.5 shadow-sm col-span-2 sm:col-span-1">
+          <div class="text-[11px] font-black text-emerald-800">⑤ 당월 누적 출하</div>
+          <div id="wbKpiMonth" class="text-2xl font-black text-emerald-700 mt-1 tabular">0 EA</div>
+          <div id="wbKpiMonthAmt" class="text-[10px] font-black text-emerald-800 tabular">0원</div>
+        </div>
+      </div>
+
+      <!-- 2단 카드: 좌 = WB_입출고_원장 / 우 = WING_BUSH_입고마킹 -->
+      <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+        <!-- A. WB_입출고_원장 -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+          <div class="p-4 border-b border-slate-200 bg-indigo-950 text-white flex items-center justify-between">
+            <div>
+              <h2 id="wbLedgerTitle" class="text-sm sm:text-base font-black">🚚 WB 외주 입출고 원장</h2>
+              <p class="text-[11px] text-indigo-200">WB_입출고_원장 (성철엠텍 선삭 발송 · 입고 · 창고입고)</p>
+            </div>
+          </div>
+          <div class="p-4 space-y-3 border-b border-slate-200 bg-slate-50/50">
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" data-wb-type="외주발송" class="wb-type-btn step-btn active-out py-2 rounded-xl border border-slate-300 text-xs font-black transition">🚚 외주발송</button>
+              <button type="button" data-wb-type="외주입고" class="wb-type-btn step-btn py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-black transition">📥 외주입고</button>
+              <button type="button" data-wb-type="창고입고" class="wb-type-btn step-btn py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-black transition">🏢 창고입고</button>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <div>
+                <label class="block text-[11px] font-extrabold text-slate-600 mb-1">일자</label>
+                <input id="wblDate" type="date" class="w-full h-9 px-2.5 rounded-xl border border-slate-300 text-xs font-bold bg-white" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-extrabold text-slate-600 mb-1">소재LOT *</label>
+                <input id="wblHeatLot" type="text" placeholder="예: 3A" class="w-full h-9 px-2.5 rounded-xl border border-slate-300 text-xs font-bold bg-white" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-extrabold text-slate-600 mb-1">사내LOT (선택)</label>
+                <input id="wblInternalLot" type="text" placeholder="예: D360-1" class="w-full h-9 px-2.5 rounded-xl border border-slate-300 text-xs font-bold bg-white" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-extrabold text-slate-600 mb-1">수량(EA) *</label>
+                <input id="wblQty" type="number" min="1" placeholder="2000" class="w-full h-9 px-2.5 rounded-xl border border-slate-300 text-xs font-black tabular bg-white" />
+              </div>
+            </div>
+            <div class="flex gap-2">
+              <input id="wblMemo" type="text" placeholder="비고 (예: 우리→성철엠텍)" class="flex-1 h-9 px-3 rounded-xl border border-slate-300 text-xs font-bold bg-white" />
+              <button id="btnWblSubmit" type="button" class="h-9 px-4 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-black shadow transition">+ 등록</button>
+              <button id="btnWblCancel" type="button" class="hidden h-9 px-3 rounded-xl bg-slate-200 text-slate-700 text-xs font-black">취소</button>
+            </div>
+          </div>
+          <div class="overflow-x-auto flex-1">
+            <table class="w-full text-xs border-collapse">
+              <thead class="bg-slate-50 text-slate-600 font-bold border-b border-slate-200">
+                <tr>
+                  <th class="py-2 px-2.5 text-center">일자</th>
+                  <th class="py-2 px-2 text-center">구분</th>
+                  <th class="py-2 px-2 text-center">소재/사내LOT</th>
+                  <th class="py-2 px-2.5 text-right">수량</th>
+                  <th class="py-2 px-2 text-left">비고</th>
+                  <th class="py-2 px-2 text-center">관리</th>
+                </tr>
+              </thead>
+              <tbody id="wbLedgerBody" class="divide-y divide-slate-100 tabular"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- B. WING_BUSH_입고마킹 -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+          <div class="p-4 border-b border-slate-200 bg-sky-900 text-white flex items-center justify-between">
+            <div>
+              <h2 id="wbMarkTitle" class="text-sm sm:text-base font-black">🏷️ 윙부싱 입고 · 마킹 LOT 관리</h2>
+              <p class="text-[11px] text-sky-200">WING_BUSH_입고마킹 (소재LOT 입고 등록 &amp; 사내LOT 확인/수정)</p>
+            </div>
+          </div>
+          <div class="p-4 space-y-3 border-b border-slate-200 bg-slate-50/50">
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+              <div>
+                <label class="block text-[11px] font-extrabold text-slate-600 mb-1">입고일</label>
+                <input id="wbmDate" type="date" class="w-full h-9 px-2 rounded-xl border border-slate-300 text-xs font-bold bg-white" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-extrabold text-slate-600 mb-1">소재LOT *</label>
+                <input id="wbmHeatLot" type="text" placeholder="예: 7K" class="w-full h-9 px-2.5 rounded-xl border border-slate-300 text-xs font-bold bg-white" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-extrabold text-slate-600 mb-1">입고수량 *</label>
+                <input id="wbmInQty" type="number" min="1" placeholder="1680" class="w-full h-9 px-2.5 rounded-xl border border-slate-300 text-xs font-black tabular bg-white" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-extrabold text-slate-600 mb-1">불량수량</label>
+                <input id="wbmDefectQty" type="number" min="0" value="0" class="w-full h-9 px-2.5 rounded-xl border border-slate-300 text-xs font-bold tabular bg-white" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-extrabold text-slate-600 mb-1">사내LOT (선택)</label>
+                <input id="wbmInternalLot" type="text" placeholder="마킹 시 자동" class="w-full h-9 px-2.5 rounded-xl border border-slate-300 text-xs font-bold bg-white" />
+              </div>
+            </div>
+            <div class="flex gap-2">
+              <input id="wbmMemo" type="text" placeholder="비고 (선택)" class="flex-1 h-9 px-3 rounded-xl border border-slate-300 text-xs font-bold bg-white" />
+              <button id="btnWbmSubmit" type="button" class="h-9 px-4 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-xs font-black shadow transition">+ 입고 등록</button>
+              <button id="btnWbmCancel" type="button" class="hidden h-9 px-3 rounded-xl bg-slate-200 text-slate-700 text-xs font-black">취소</button>
+            </div>
+          </div>
+          <div class="overflow-x-auto flex-1">
+            <table class="w-full text-xs border-collapse">
+              <thead class="bg-slate-50 text-slate-600 font-bold border-b border-slate-200">
+                <tr>
+                  <th class="py-2 px-2.5 text-center">입고일</th>
+                  <th class="py-2 px-2 text-center">소재LOT</th>
+                  <th class="py-2 px-2 text-right">입고 / 불량</th>
+                  <th class="py-2 px-2 text-center">사내LOT</th>
+                  <th class="py-2 px-2 text-left">비고</th>
+                  <th class="py-2 px-2 text-center">관리</th>
+                </tr>
+              </thead>
+              <tbody id="wbMarkingBody" class="divide-y divide-slate-100 tabular"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================== -->
+    <!-- TAB 3: 외주단조 · TOP 입고 (외주단조_입고DB + TOP_입고DB) -->
+    <!-- ====================================================================== -->
+    <section id="panel-boxdb" class="tab-panel hidden space-y-4">
+      <!-- 외주단조 / TOP 스위치 + KPI -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex gap-2">
+          <button type="button" data-box-target="forging" class="box-target-btn seg-btn active px-4 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm font-black transition">🔥 외주단조 입고DB (호성단조)</button>
+          <button type="button" data-box-target="top" class="box-target-btn seg-btn px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs sm:text-sm font-black transition">🔩 TOP 입고DB (선삭)</button>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 text-xs font-black tabular">
+          <span class="px-3 py-1.5 rounded-xl bg-white border border-slate-200">진행중 <strong id="boxKpiActive" class="text-amber-600">0건</strong></span>
+          <span class="px-3 py-1.5 rounded-xl bg-white border border-slate-200">완료 <strong id="boxKpiDone" class="text-emerald-600">0건</strong></span>
+          <span class="px-3 py-1.5 rounded-xl bg-white border border-slate-200">총 입고 <strong id="boxKpiInQty" class="text-slate-900">0 EA</strong></span>
+        </div>
+      </div>
+
+      <!-- 입력 카드 -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="boxFormTitle" class="text-base font-black text-slate-900">➕ 외주단조 입고 등록</h2>
+          <div id="boxQuickParts" class="flex flex-wrap items-center gap-1.5"></div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+          <div>
+            <label class="block text-xs font-extrabold text-slate-600 mb-1">입고일자</label>
+            <input id="boxDate" type="date" class="w-full h-10 px-3 rounded-xl border border-slate-300 text-sm font-bold" />
+          </div>
+          <div>
+            <label class="block text-xs font-extrabold text-slate-600 mb-1">품번 *</label>
+            <input id="boxPartNo" type="text" placeholder="P5875E00" class="w-full h-10 px-3 rounded-xl border border-slate-300 text-sm font-black uppercase" />
+          </div>
+          <div>
+            <label class="block text-xs font-extrabold text-slate-600 mb-1">품명</label>
+            <input id="boxPartName" type="text" placeholder="자동 입력" class="w-full h-10 px-3 rounded-xl border border-slate-300 text-sm font-bold" />
+          </div>
+          <div>
+            <label class="block text-xs font-extrabold text-slate-600 mb-1">LOT.NO *</label>
+            <input id="boxLot" type="text" placeholder="예: SWTO4" class="w-full h-10 px-3 rounded-xl border border-slate-300 text-sm font-black uppercase" />
+          </div>
+          <div>
+            <label class="block text-xs font-extrabold text-slate-600 mb-1">입고박스수 *</label>
+            <input id="boxCount" type="number" min="1" placeholder="4" class="w-full h-10 px-3 rounded-xl border border-slate-300 text-sm font-black tabular" />
+          </div>
+          <div>
+            <label class="block text-xs font-extrabold text-slate-600 mb-1">박스당수량 *</label>
+            <input id="boxQtyPer" type="number" min="1" placeholder="250" class="w-full h-10 px-3 rounded-xl border border-slate-300 text-sm font-black tabular" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-end">
+          <div class="lg:col-span-4 bg-blue-50 border border-blue-200 rounded-xl px-4 py-2.5 flex items-center justify-between">
+            <span class="text-xs font-extrabold text-blue-800">자동 계산 입고수량 (E×F)</span>
+            <span id="boxCalcTotal" class="text-lg font-black text-blue-900 tabular">0 EA</span>
+          </div>
+          <div class="lg:col-span-2">
+            <label class="block text-xs font-extrabold text-slate-600 mb-1">상태</label>
+            <select id="boxStatus" class="w-full h-10 px-3 rounded-xl border border-slate-300 text-sm font-bold bg-white">
+              <option value="진행중">진행중</option>
+              <option value="완료">완료</option>
+            </select>
+          </div>
+          <div class="lg:col-span-3">
+            <label class="block text-xs font-extrabold text-slate-600 mb-1">비고 (업체명 등)</label>
+            <input id="boxMemo" type="text" placeholder="호성단조" class="w-full h-10 px-3 rounded-xl border border-slate-300 text-sm font-bold" />
+          </div>
+          <div class="lg:col-span-3 flex gap-2">
+            <button id="btnBoxSubmit" type="button" class="flex-1 h-10 px-4 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-sm font-black shadow transition">+ 입고 등록</button>
+            <button id="btnBoxCancel" type="button" class="hidden h-10 px-3 rounded-xl bg-slate-200 text-slate-700 text-xs font-black">취소</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 하단 목록 -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <h3 id="boxListTitle" class="text-sm font-black text-slate-900">📋 외주단조 입고 목록</h3>
+            <select id="boxFilterStatus" class="h-8 px-2.5 rounded-lg border border-slate-300 bg-white text-xs font-bold">
+              <option value="ALL">전체 상태</option>
+              <option value="진행중">진행중만</option>
+              <option value="완료">완료만</option>
+            </select>
+          </div>
+          <input id="boxSearch" type="text" placeholder="🔍 품번 · LOT 검색..." class="h-8 px-3 rounded-lg border border-slate-300 bg-white text-xs font-bold w-full sm:w-52" />
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs border-collapse min-w-[900px]">
+            <thead class="bg-slate-50/80 text-slate-600 font-bold border-b border-slate-200">
+              <tr>
+                <th class="py-2.5 px-3 text-center">입고일</th>
+                <th class="py-2.5 px-3 text-left">품번 / 품명</th>
+                <th class="py-2.5 px-2 text-center">LOT.NO</th>
+                <th class="py-2.5 px-2 text-right">박스×수량</th>
+                <th class="py-2.5 px-3 text-right">입고수량</th>
+                <th class="py-2.5 px-3 text-left w-44">가공 진행 (양품/불량)</th>
+                <th class="py-2.5 px-2 text-center">상태</th>
+                <th class="py-2.5 px-2 text-left">비고</th>
+                <th class="py-2.5 px-3 text-center w-36">관리</th>
+              </tr>
+            </thead>
+            <tbody id="boxTableBody" class="divide-y divide-slate-100 tabular"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================== -->
+    <!-- TAB 4: 세원금속 입고 (세원금속_입고DB — 엑셀 일괄 붙여넣기 + 단건 입력) -->
+    <!-- ====================================================================== -->
+    <section id="panel-sewon" class="tab-panel hidden space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div class="flex gap-2">
+          <button type="button" data-sewon-mode="paste" class="sewon-mode-btn seg-btn active px-4 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm font-black transition">📋 엑셀 복사·붙여넣기 일괄등록</button>
+          <button type="button" data-sewon-mode="single" class="sewon-mode-btn seg-btn px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs sm:text-sm font-black transition">✏️ 단건 간편 입력</button>
+        </div>
+        <div class="text-xs font-bold text-slate-500">
+          전체 누적 <strong id="sewonTotalCount" class="text-slate-900 tabular">0</strong>건 (최근 250건 표시)
+        </div>
+      </div>
+
+      <!-- 모드 A: 엑셀 붙여넣기 일괄 등록 -->
+      <div id="sewonPasteCard" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-black text-slate-900">📋 엑셀 데이터 그대로 복사해서 붙여넣기</h2>
+            <p class="text-xs font-semibold text-slate-500 mt-0.5">
+              ① 기존 세원 엑셀 <strong>전체 열(15~17열)</strong> 그대로 붙여넣기 OR ② 핵심 5열(<strong>품번 · 품명 · 개수 · LOT · S/N</strong>) 붙여넣기 모두 자동 인식됩니다.
+            </p>
+          </div>
+          <button id="btnSewonPasteClear" type="button" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-black">초기화</button>
+        </div>
+
+        <textarea id="sewonPasteBox" rows="5" placeholder="여기에 엑셀에서 복사(Ctrl+C)한 행들을 붙여넣기(Ctrl+V) 하세요...&#10;예시(5열): 09356882	Ford Scorpion	510	ZKX24	1268&#10;예시(전체열): 2026-12-27	오전 9:10:00	(주)펠릭스테크	09356882	Ford Scorpion	38MnVS6	1.92	156	1135.2	979.2	510	이범기	STEEL	ZKX24	1268" class="w-full p-3.5 rounded-xl border-2 border-dashed border-sky-300 bg-sky-50/40 text-xs font-mono focus:outline-none focus:border-sky-600 focus:bg-white transition"></textarea>
+
+        <!-- 파싱 미리보기 영역 -->
+        <div id="sewonPreviewWrap" class="hidden space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900 text-white rounded-xl px-4 py-2.5">
+            <div class="flex flex-wrap items-center gap-3 text-xs font-black">
+              <span id="sewonParsedBadge" class="px-2.5 py-0.5 rounded-full bg-sky-500 text-white">0건 인식됨</span>
+              <span id="sewonDupWarn" class="hidden px-2.5 py-0.5 rounded-full bg-rose-500 text-white">중복 S/N 주의</span>
+              <span id="sewonFormatLabel" class="text-slate-300 font-bold"></span>
+            </div>
+            <button id="btnSewonBulkSave" type="button" class="px-4 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs sm:text-sm font-black shadow transition">
+              📥 일괄 저장하기
+            </button>
+          </div>
+          <div class="overflow-x-auto max-h-64 border border-slate-200 rounded-xl">
+            <table class="w-full text-xs border-collapse">
+              <thead class="bg-slate-100 text-slate-700 font-bold sticky top-0">
+                <tr>
+                  <th class="py-2 px-2 text-center">#</th>
+                  <th class="py-2 px-2 text-center">일자</th>
+                  <th class="py-2 px-2.5 text-left">품번</th>
+                  <th class="py-2 px-2.5 text-left">품명</th>
+                  <th class="py-2 px-2.5 text-right">개수(EA)</th>
+                  <th class="py-2 px-2 text-center">LOT</th>
+                  <th class="py-2 px-2 text-center">S/N (쇼트번호)</th>
+                  <th class="py-2 px-2 text-center">상태</th>
+                  <th class="py-2 px-2 text-center">제외</th>
+                </tr>
+              </thead>
+              <tbody id="sewonPreviewBody" class="divide-y divide-slate-100 tabular"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- 모드 B: 단건 간편 입력 / 수정 -->
+      <div id="sewonSingleCard" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 id="sewonFormTitle" class="text-base font-black text-slate-900">✏️ 세원금속 입고 단건 등록</h2>
+          <span class="text-[11px] font-bold text-slate-400">핵심 5개 열(품번·품명·개수·LOT·S/N)만 입력하면 키오스크 조회 열에 자동 저장됩니다</span>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3">
+          <div>
+            <label class="block text-xs font-extrabold text-slate-600 mb-1">입고일</label>
+            <input id="swDate" type="date" class="w-full h-10 px-2.5 rounded-xl border border-slate-300 text-xs font-bold" />
+          </div>
+          <div>
+            <label class="block text-xs font-extrabold text-slate-600 mb-1">고객사</label>
+            <input id="swCustomer" type="text" value="(주)펠릭스테크" class="w-full h-10 px-2.5 rounded-xl border border-slate-300 text-xs font-bold" />
+          </div>
+          <div>
+            <label class="block text-xs font-extrabold text-slate-600 mb-1">품번 *</label>
+            <input id="swPartNo" list="masterPartList" type="text" placeholder="09356882" class="w-full h-10 px-3 rounded-xl border border-slate-300 text-sm font-black" />
+            <datalist id="masterPartList"></datalist>
+          </div>
+          <div>
+            <label class="block text-xs font-extrabold text-slate-600 mb-1">품명 *</label>
+            <input id="swPartName" type="text" placeholder="Ford Scorpion" class="w-full h-10 px-3 rounded-xl border border-slate-300 text-sm font-bold" />
+          </div>
+          <div>
+            <label class="block text-xs font-extrabold text-slate-600 mb-1">개수 (EA) *</label>
+            <input id="swQty" type="number" min="1" placeholder="510" class="w-full h-10 px-3 rounded-xl border border-slate-300 text-sm font-black tabular" />
+          </div>
+          <div>
+            <label class="block text-xs font-extrabold text-slate-600 mb-1">LOT *</label>
+            <input id="swLot" type="text" placeholder="ZKX24" class="w-full h-10 px-3 rounded-xl border border-slate-300 text-sm font-black uppercase" />
+          </div>
+          <div>
+            <label class="block text-xs font-extrabold text-slate-600 mb-1">S/N (쇼트번호) *</label>
+            <input id="swSn" type="text" placeholder="1268" class="w-full h-10 px-3 rounded-xl border border-slate-300 text-sm font-black tabular" />
+          </div>
+        </div>
+        <div class="flex justify-end gap-2">
+          <button id="btnSwCancel" type="button" class="hidden h-10 px-4 rounded-xl bg-slate-200 text-slate-700 text-xs font-black">취소</button>
+          <button id="btnSwSubmit" type="button" class="h-10 px-6 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-sm font-black shadow transition">+ 입고 등록</button>
+        </div>
+      </div>
+
+      <!-- 세원금속 최근 입고 내역 -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-sm font-black text-slate-900">📋 세원금속 최근 입고 내역</h3>
+          <input id="sewonSearch" type="text" placeholder="🔍 S/N · LOT · 품번 · 품명 검색..." class="h-8 px-3 rounded-lg border border-slate-300 bg-white text-xs font-bold w-full sm:w-64" />
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs border-collapse min-w-[820px]">
+            <thead class="bg-slate-50/80 text-slate-600 font-bold border-b border-slate-200">
+              <tr>
+                <th class="py-2.5 px-3 text-center w-24">일자</th>
+                <th class="py-2.5 px-3 text-left">품번</th>
+                <th class="py-2.5 px-3 text-left">품명</th>
+                <th class="py-2.5 px-3 text-right w-24">개수(EA)</th>
+                <th class="py-2.5 px-2 text-center w-24">LOT</th>
+                <th class="py-2.5 px-2 text-center w-24">S/N</th>
+                <th class="py-2.5 px-3 text-right w-32">실가공 (양/불)</th>
+                <th class="py-2.5 px-3 text-center w-28">관리</th>
+              </tr>
+            </thead>
+            <tbody id="sewonTableBody" class="divide-y divide-slate-100 tabular"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- 토스트 -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-5 py-2.5 rounded-full text-sm font-bold shadow-xl opacity-0 pointer-events-none transition-opacity duration-200 z-50"></div>
+
+  <script>
+    (function () {
+      const GOOGLE_SHEET_URL = 'https://script.google.com/macros/s/AKfycbxuJ_5DnbLc4sFoU_wkjVOLKZY1jpf5_fq_CnoszyJKvMjQBHWpZQiIRxFYJlhtHm1LBw/exec';
+      const PIN_HASH_TARGET = '819d15503552f3e704db6921532f9206741b66cb0c74d7024c52993030ddd767';
+      const WB_UNIT_PRICE = 3752;
+
+      // Pure-JS SHA-256 (file:// · http:// · https:// 모두 동일 동작)
+      function sha256Hex(str) {
+        function rrot(n, x) { return (x >>> n) | (x << (32 - n)); }
+        const bytes = new TextEncoder().encode(str);
+        const bitLen = bytes.length * 8;
+        const paddedLen = Math.ceil((bytes.length + 9) / 64) * 64;
+        const buf = new Uint8Array(paddedLen);
+        buf.set(bytes);
+        buf[bytes.length] = 0x80;
+        const view = new DataView(buf.buffer);
+        view.setUint32(paddedLen - 4, bitLen >>> 0, false);
+        view.setUint32(paddedLen - 8, Math.floor(bitLen / 4294967296), false);
+
+        const K = [
+          0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+          0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+          0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+          0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+          0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+          0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+          0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+          0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
+        ];
+        const H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+        const W = new Uint32Array(64);
+        for (let off = 0; off < paddedLen; off += 64) {
+          for (let i = 0; i < 16; i++) W[i] = view.getUint32(off + i * 4, false);
+          for (let i = 16; i < 64; i++) {
+            const s0 = rrot(7, W[i-15]) ^ rrot(18, W[i-15]) ^ (W[i-15] >>> 3);
+            const s1 = rrot(17, W[i-2]) ^ rrot(19, W[i-2]) ^ (W[i-2] >>> 10);
+            W[i] = (W[i-16] + s0 + W[i-7] + s1) >>> 0;
+          }
+          let [a,b,c,d,e,f,g,h] = H;
+          for (let i = 0; i < 64; i++) {
+            const S1 = rrot(6, e) ^ rrot(11, e) ^ rrot(25, e);
+            const ch = (e & f) ^ (~e & g);
+            const t1 = (h + S1 + ch + K[i] + W[i]) >>> 0;
+            const S0 = rrot(2, a) ^ rrot(13, a) ^ rrot(22, a);
+            const maj = (a & b) ^ (a & c) ^ (b & c);
+            const t2 = (S0 + maj) >>> 0;
+            h = g; g = f; f = e; e = (d + t1) >>> 0;
+            d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+          }
+          H[0]=(H[0]+a)>>>0; H[1]=(H[1]+b)>>>0; H[2]=(H[2]+c)>>>0; H[3]=(H[3]+d)>>>0;
+          H[4]=(H[4]+e)>>>0; H[5]=(H[5]+f)>>>0; H[6]=(H[6]+g)>>>0; H[7]=(H[7]+h)>>>0;
+        }
+        return H.map(x => x.toString(16).padStart(8, '0')).join('');
+      }
+
+      const todayISO = () => {
+        const d = new Date();
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+      };
+      const fmt = (n) => (Number(n) || 0).toLocaleString('ko-KR');
+      const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+
+      // ==================== 샘플 데이터 (API 배포 전 미리보기 및 테스트용) ====================
+      const DEFAULT_MASTER = [
+        { partNo: '9382B270', partName: '4.5INNER', group: 'PLATE', outsourcePrice: 350, vendor: '성철엠텍' },
+        { partNo: '9385B460', partName: '4.0OUTER', group: 'PLATE', outsourcePrice: 300, vendor: '성철엠텍' },
+        { partNo: '9384B460', partName: '4.0INNER', group: 'PLATE', outsourcePrice: 300, vendor: '성철엠텍' },
+        { partNo: '97136500', partName: '3.5OUTER', group: 'PLATE', outsourcePrice: 290, vendor: '성철엠텍' },
+        { partNo: '97146500', partName: '3.5INNER', group: 'PLATE', outsourcePrice: 290, vendor: '성철엠텍' },
+        { partNo: '97198400', partName: '3.0OUTER', group: 'PLATE', outsourcePrice: 290, vendor: '성철엠텍' },
+        { partNo: '97208400', partName: '3.0INNER', group: 'PLATE', outsourcePrice: 290, vendor: '성철엠텍' },
+        { partNo: 'A1673319900-S', partName: 'STEEL BUSHING', group: 'STEEL BUSHING', outsourcePrice: 0, vendor: '성철엠텍' },
+        { partNo: 'HC3W-5793-AA-S', partName: 'SEAT REAR SPRING', group: 'SEAT REAR SPRING', outsourcePrice: 0, vendor: '성철엠텍' },
+        { partNo: '82620F', partName: 'TIE ROD', group: 'TIE ROD', outsourcePrice: 500, vendor: '대산ENG' },
+        { partNo: '83646F', partName: 'TIE ROD', group: 'TIE ROD', outsourcePrice: 500, vendor: '대산ENG' },
+        { partNo: '83647F', partName: 'TIE ROD', group: 'TIE ROD', outsourcePrice: 500, vendor: '대산ENG' },
+        { partNo: '09356882', partName: 'Ford Scorpion', group: 'LVD', outsourcePrice: 0, vendor: '' },
+        { partNo: '09543632A', partName: 'Navistar 13L', group: 'SKIRT', outsourcePrice: 0, vendor: '' },
+        { partNo: 'P5834E144', partName: 'Daimler 12.8L', group: 'SKIRT', outsourcePrice: 0, vendor: '' },
+        { partNo: 'P5875E00', partName: 'SKIRT', group: 'SKIRT', outsourcePrice: 0, vendor: '' },
+        { partNo: 'P5982E00', partName: 'P5982E00', group: 'SKIRT', outsourcePrice: 0, vendor: '' },
+        { partNo: 'P6120E00', partName: 'P6120E00', group: 'SKIRT', outsourcePrice: 0, vendor: '' },
+        { partNo: 'P6148T11', partName: 'QSK TOP', group: 'TOP', outsourcePrice: 0, vendor: '' },
+        { partNo: 'P6153T01', partName: 'QSK TOP', group: 'TOP', outsourcePrice: 0, vendor: '' },
+        { partNo: 'P6249T00', partName: 'QSK TOP', group: 'TOP', outsourcePrice: 0, vendor: '' }
+      ];
+
+      function buildSampleState() {
+        return {
+          isSample: true,
+          updatedAt: '샘플 미리보기 모드',
+          master: DEFAULT_MASTER.slice(),
+          outsourceRows: [
+            { rowNumber: 3, date: '2026-12-26', step: '외주가공출고', group: 'STEEL BUSHING', partNo: 'A1673319900-S', partName: 'STEEL BUSHING', heatLot: 'SB12', qty: 800, buyPrice: 0, vendor: '성철엠텍', memo: '' },
+            { rowNumber: 2, date: '2026-12-26', step: '소재입고', group: 'PLATE', partNo: '9382B270', partName: '4.5INNER', heatLot: 'PL01', qty: 1500, buyPrice: 350, vendor: '성철엠텍', memo: '' }
+          ],
+          outsourceSummary: [
+            { vendor: '성철엠텍', partNo: '9382B270', partName: '4.5INNER', buyPrice: 350, rawIn: 1500, outSent: 1000, outDone: 600, shipped: 400, monthShipped: 400 },
+            { vendor: '성철엠텍', partNo: 'A1673319900-S', partName: 'STEEL BUSHING', buyPrice: 0, rawIn: 1000, outSent: 800, outDone: 500, shipped: 300, monthShipped: 300 },
+            { vendor: '대산ENG', partNo: '82620F', partName: 'TIE ROD', buyPrice: 500, rawIn: 1200, outSent: 900, outDone: 600, shipped: 400, monthShipped: 200 }
+          ],
+          wbLedgerRows: [
+            { rowNumber: 3, date: '2026-12-19', type: '외주입고', heatLot: '3A', internalLot: 'D355-1', qty: 1680, memo: '성철엠텍→우리' },
+            { rowNumber: 2, date: '2026-12-18', type: '외주발송', heatLot: '3A', internalLot: 'D355-1', qty: 2000, memo: '우리→성철엠텍' }
+          ],
+          wbMarkingRows: [
+            { rowNumber: 3, date: '2026-12-20', heatLot: '7K', inQty: 1620, defectQty: 2, internalLot: '', memo: '마킹 대기' },
+            { rowNumber: 2, date: '2026-12-20', heatLot: '3A', inQty: 1680, defectQty: 5, internalLot: 'D360-1', memo: '마킹 완료' }
+          ],
+          wbSummary: { month: '2026-12', data: { invOutsource: 320, invWaitMachine: 850, invWipTotal: 420, invWarehouse: 1200, monthShipped: 3200 } },
+          forgingRows: [
+            { rowNumber: 5, date: '2026-12-26', partNo: 'P6120E00', partName: 'P6120E00', lot: 'SWKI4', boxCount: 4, qtyPerBox: 200, inQty: 800, status: '진행중', memo: '호성단조', goodQty: 0, defectQty: 0 },
+            { rowNumber: 4, date: '2026-12-26', partNo: 'P5982E00', partName: 'P5982E00', lot: 'SWTO4', boxCount: 3, qtyPerBox: 200, inQty: 600, status: '진행중', memo: '호성단조', goodQty: 200, defectQty: 2 },
+            { rowNumber: 2, date: '2026-12-23', partNo: 'P5875E00', partName: 'P5875E00', lot: 'FZWO4', boxCount: 4, qtyPerBox: 250, inQty: 1000, status: '완료', memo: '호성단조', goodQty: 1000, defectQty: 0 }
+          ],
+          topRows: [
+            { rowNumber: 2, date: '2026-12-26', partNo: 'P6148T11', partName: 'TOP', lot: 'T261226A', boxCount: 2, qtyPerBox: 200, inQty: 400, status: '진행중', memo: 'TOP', goodQty: 120, defectQty: 0 }
+          ],
+          sewonRows: [
+            { rowNumber: 15, date: '2026-11-30', customer: '(주)펠릭스테크', partNo: '09356882', partName: 'Ford Scorpion', qty: 537, lot: 'ZKX24', sn: '1267', goodQty: null, defectQty: null },
+            { rowNumber: 12, date: '2026-11-30', customer: '(주)펠릭스테크', partNo: '09356882', partName: 'Ford Scorpion', qty: 522, lot: 'ZKX24', sn: '1264', goodQty: 684, defectQty: 0 },
+            { rowNumber: 2, date: '2026-11-30', customer: '(주)펠릭스테크', partNo: 'P5834E144', partName: 'Daimler 12.8L', qty: 191, lot: 'SZYU4', sn: '1254', goodQty: 195, defectQty: 0 }
+          ],
+          sewonTotalCount: 3
+        };
+      }
+
+      let state = buildSampleState();
+      let activePin = '';
+      let activeTab = 'outsource';
+
+      // 편집 상태 추적
+      let osSelectedStep = '소재입고';
+      let osEditRow = null;
+      let osCurrentView = 'ledger';
+
+      let wbSelectedType = '외주발송';
+      let wblEditRow = null;
+      let wbmEditRow = null;
+
+      let boxTarget = 'forging'; // 'forging' | 'top'
+      let boxEditRow = null;
+
+      let sewonMode = 'paste'; // 'paste' | 'single'
+      let swEditRow = null;
+      let sewonParsedRows = [];
+
+      // ==================== 토스트 ====================
+      let toastTimer = null;
+      function showToast(msg, type) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.className = 'fixed bottom-6 left-1/2 -translate-x-1/2 px-5 py-2.5 rounded-full text-sm font-bold shadow-xl transition-opacity duration-200 z-50 text-white ' +
+          (type === 'error' ? 'bg-rose-600 opacity-100' : type === 'warn' ? 'bg-amber-600 opacity-100' : 'bg-slate-900 opacity-100');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { el.classList.remove('opacity-100'); el.classList.add('opacity-0'); }, 2500);
+      }
+
+      // ==================== PIN 인증 로직 ====================
+      let pinBuffer = '';
+      function renderPinDots() {
+        const dots = document.querySelectorAll('#pinDots span');
+        dots.forEach((d, idx) => {
+          if (idx < pinBuffer.length) {
+            d.className = 'w-4 h-4 rounded-full border-2 border-slate-900 bg-slate-900 scale-110 transition-all';
+          } else {
+            d.className = 'w-4 h-4 rounded-full border-2 border-slate-300 bg-slate-100 transition-all';
+          }
+        });
+      }
+
+      function unlockApp(pin) {
+        activePin = pin;
+        try { sessionStorage.setItem('sewon_admin_pin_ok', pin); } catch (e) {}
+        document.getElementById('pinOverlay').classList.add('hidden');
+        document.getElementById('appShell').classList.remove('hidden');
+        initDates();
+        fetchAllData();
+      }
+
+      function lockApp() {
+        activePin = '';
+        pinBuffer = '';
+        try { sessionStorage.removeItem('sewon_admin_pin_ok'); } catch (e) {}
+        renderPinDots();
+        document.getElementById('pinErrorMsg').textContent = '';
+        document.getElementById('appShell').classList.add('hidden');
+        document.getElementById('pinOverlay').classList.remove('hidden');
+      }
+
+      function handlePinInput(key) {
+        const errEl = document.getElementById('pinErrorMsg');
+        errEl.textContent = '';
+        if (key === 'clear') {
+          pinBuffer = '';
+          renderPinDots();
+          return;
+        }
+        if (key === 'back') {
+          pinBuffer = pinBuffer.slice(0, -1);
+          renderPinDots();
+          return;
+        }
+        if (/^\d$/.test(key) && pinBuffer.length < 4) {
+          pinBuffer += key;
+          renderPinDots();
+          if (pinBuffer.length === 4) {
+            const hashed = sha256Hex('sewon_admin_pin:' + pinBuffer);
+            if (hashed === PIN_HASH_TARGET) {
+              unlockApp(pinBuffer);
+            } else {
+              errEl.textContent = 'PIN 번호가 일치하지 않습니다.';
+              const card = document.getElementById('pinCard');
+              card.classList.remove('animate-shake');
+              void card.offsetWidth;
+              card.classList.add('animate-shake');
+              setTimeout(() => { pinBuffer = ''; renderPinDots(); }, 320);
+            }
+          }
+        }
+      }
+
+      document.querySelectorAll('.pin-key').forEach(btn => {
+        btn.addEventListener('click', () => handlePinInput(btn.dataset.pinKey));
+      });
+      document.addEventListener('keydown', (e) => {
+        if (document.getElementById('pinOverlay').classList.contains('hidden')) return;
+        if (/^\d$/.test(e.key)) handlePinInput(e.key);
+        else if (e.key === 'Backspace') handlePinInput('back');
+        else if (e.key === 'Escape') handlePinInput('clear');
+      });
+      document.getElementById('btnLock').addEventListener('click', lockApp);
+
+      // ==================== 날짜 초기화 ====================
+      function initDates() {
+        const t = todayISO();
+        ['osDate', 'wblDate', 'wbmDate', 'boxDate', 'swDate'].forEach(id => {
+          const el = document.getElementById(id);
+          if (el && !el.value) el.value = t;
+        });
+      }
+
+      // ==================== 서버 통신 (GET / POST) ====================
+      function fetchAllData() {
+        showToast('구글 시트 입출고 데이터 불러오는 중...');
+        fetch(`${GOOGLE_SHEET_URL}?action=inventoryAll`)
+          .then(r => r.json())
+          .then(res => {
+            if (res && res.ok) {
+              state = {
+                isSample: false,
+                updatedAt: res.updatedAt || todayISO(),
+                master: Array.isArray(res.master) && res.master.length ? res.master : DEFAULT_MASTER.slice(),
+                outsourceRows: (res.outsource && res.outsource.rows) || [],
+                outsourceSummary: (res.outsource && res.outsource.summaryItems) || [],
+                wbLedgerRows: (res.wbLedger && res.wbLedger.rows) || [],
+                wbMarkingRows: (res.wbMarking && res.wbMarking.rows) || [],
+                wbSummary: res.wbSummary || { month: '', data: {} },
+                forgingRows: (res.forging && res.forging.rows) || [],
+                topRows: (res.top && res.top.rows) || [],
+                sewonRows: (res.sewon && res.sewon.rows) || [],
+                sewonTotalCount: (res.sewon && res.sewon.totalCount) || 0
+              };
+              renderAll();
+              showToast('구글 시트 최신 데이터 연동 완료!');
+            } else {
+              state = buildSampleState();
+              renderAll();
+              showToast('Apps Script 업데이트 전이라 샘플 모드로 표시합니다.', 'warn');
+            }
+          })
+          .catch(() => {
+            state = buildSampleState();
+            renderAll();
+            showToast('시트 연결 불가 — 샘플 미리보기 모드로 전환했습니다.', 'warn');
+          });
+      }
+
+      function sendPost(payload, onSampleApply, successMsg) {
+        if (state.isSample) {
+          onSampleApply();
+          renderAll();
+          showToast(`[샘플 모드] ${successMsg}`);
+          return;
+        }
+        payload.pin = activePin;
+        showToast('구글 시트에 저장 중...');
+        fetch(GOOGLE_SHEET_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        })
+          .then(() => {
+            showToast(`${successMsg} — 잠시 후 최신 내역을 반영합니다.`);
+            setTimeout(fetchAllData, 1000);
+          })
+          .catch(() => showToast('저장 요청 중 오류가 발생했습니다.', 'error'));
+      }
+
+      // ==================== 마스터 드롭다운 채우기 ====================
+      function populateMasters() {
+        // 1) 가공외주 품번 select
+        const osSel = document.getElementById('osPartNo');
+        const prevVal = osSel.value;
+        const osItems = state.master.filter(m => m.vendor || (m.equip && m.equip.includes('외주')) || (m.group && m.group.includes('외주')));
+        const list = osItems.length ? osItems : DEFAULT_MASTER.filter(m => m.vendor);
+        osSel.innerHTML = list.map(m =>
+          `<option value="${esc(m.partNo)}">${esc(m.partNo)} — ${esc(m.partName || m.partNo)} (${esc(m.vendor || '외주')})</option>`
+        ).join('');
+        if (prevVal && list.some(m => m.partNo === prevVal)) osSel.value = prevVal;
+        updateOsPreview();
+
+        // 2) 세원 품번 datalist
+        const dl = document.getElementById('masterPartList');
+        dl.innerHTML = state.master.map(m => `<option value="${esc(m.partNo)}">${esc(m.partName || '')}</option>`).join('');
+      }
+
+      function updateOsPreview() {
+        const partNo = document.getElementById('osPartNo').value;
+        const found = state.master.find(m => m.partNo === partNo);
+        document.getElementById('osPreviewVendor').textContent = (found && found.vendor) || '-';
+        document.getElementById('osPreviewGroup').textContent = (found && found.group) || '-';
+        document.getElementById('osPreviewPrice').textContent = (found && found.outsourcePrice > 0) ? `${fmt(found.outsourcePrice)}원` : '-';
+      }
+
+      // ==================== TAB 1 렌더링: 가공외주 ====================
+      function renderOutsource() {
+        const vFilter = document.getElementById('osFilterVendor').value;
+        const sFilter = document.getElementById('osFilterStep').value;
+        const q = document.getElementById('osSearch').value.trim().toLowerCase();
+
+        // 요약 KPI 계산
+        const sumList = state.outsourceSummary.filter(it => vFilter === 'ALL' || it.vendor === vFilter);
+        let kWaitRaw = 0, kOutWork = 0, kWaitShip = 0, kShip = 0, kBuyAmt = 0;
+        sumList.forEach(it => {
+          const wRaw = Math.max(0, (it.rawIn || 0) - (it.outSent || 0));
+          const oWrk = Math.max(0, (it.outSent || 0) - (it.outDone || 0));
+          const wShp = Math.max(0, (it.outDone || 0) - (it.shipped || 0));
+          kWaitRaw += wRaw;
+          kOutWork += oWrk;
+          kWaitShip += wShp;
+          kShip += (it.shipped || 0);
+          kBuyAmt += (it.outDone || 0) * (it.buyPrice || 0);
+        });
+        document.getElementById('osKpiWaitRaw').textContent = `${fmt(kWaitRaw)} EA`;
+        document.getElementById('osKpiOutWork').textContent = `${fmt(kOutWork)} EA`;
+        document.getElementById('osKpiWaitShip').textContent = `${fmt(kWaitShip)} EA`;
+        document.getElementById('osKpiShip').textContent = `${fmt(kShip)} EA`;
+        document.getElementById('osKpiBuyAmt').textContent = `매입 예상: ${fmt(kBuyAmt)}원`;
+
+        // 원장 테이블
+        const filteredRows = state.outsourceRows.filter(r => {
+          if (vFilter !== 'ALL' && r.vendor !== vFilter) return false;
+          if (sFilter !== 'ALL' && r.step !== sFilter) return false;
+          if (q && !`${r.partNo} ${r.partName} ${r.heatLot} ${r.vendor} ${r.memo}`.toLowerCase().includes(q)) return false;
+          return true;
+        });
+
+        const tbody = document.getElementById('osLedgerBody');
+        if (!filteredRows.length) {
+          tbody.innerHTML = '<tr><td colspan="9" class="py-10 text-center text-slate-400 font-bold">표시할 가공외주 원장 내역이 없습니다.</td></tr>';
+        } else {
+          tbody.innerHTML = filteredRows.map(r => {
+            const stepBadge = r.step.includes('소재입고')
+              ? 'bg-slate-100 text-slate-800 border-slate-300'
+              : r.step.includes('출고')
+                ? 'bg-purple-100 text-purple-800 border-purple-200'
+                : 'bg-emerald-100 text-emerald-800 border-emerald-200';
+            const vendorBadge = r.vendor === '대산ENG'
+              ? 'bg-indigo-50 text-indigo-800 border-indigo-200'
+              : 'bg-purple-50 text-purple-800 border-purple-200';
+            return `<tr class="hover:bg-slate-50">
+              <td class="py-2.5 px-3 text-center font-bold text-slate-600">${esc(r.date)}</td>
+              <td class="py-2.5 px-2 text-center"><span class="px-2 py-0.5 rounded-full text-[10px] font-black border ${stepBadge}">${esc(r.step)}</span></td>
+              <td class="py-2.5 px-2 text-center"><span class="px-2 py-0.5 rounded-full text-[10px] font-black border ${vendorBadge}">${esc(r.vendor || '-')}</span></td>
+              <td class="py-2.5 px-3"><div class="font-black text-slate-900">${esc(r.partNo)}</div><div class="text-[11px] font-bold text-slate-500">${esc(r.partName)}</div></td>
+              <td class="py-2.5 px-2 text-center font-bold text-slate-700">${esc(r.heatLot || '-')}</td>
+              <td class="py-2.5 px-3 text-right font-black text-slate-900">${fmt(r.qty)}</td>
+              <td class="py-2.5 px-2 text-right font-bold text-slate-500">${r.buyPrice > 0 ? fmt(r.buyPrice)+'원' : '-'}</td>
+              <td class="py-2.5 px-3 text-slate-600">${esc(r.memo || '')}</td>
+              <td class="py-2.5 px-3 text-center space-x-1">
+                <button type="button" data-os-edit="${r.rowNumber}" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-black">수정</button>
+                <button type="button" data-os-del="${r.rowNumber}" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-black">삭제</button>
+              </td>
+            </tr>`;
+          }).join('');
+        }
+
+        // 품번별 요약 테이블
+        const sBody = document.getElementById('osSummaryBody');
+        const filteredSum = sumList.filter(it => !q || `${it.partNo} ${it.partName} ${it.vendor}`.toLowerCase().includes(q));
+        sBody.innerHTML = filteredSum.length ? filteredSum.map(it => {
+          const wRaw = Math.max(0, (it.rawIn || 0) - (it.outSent || 0));
+          const oWrk = Math.max(0, (it.outSent || 0) - (it.outDone || 0));
+          const wShp = Math.max(0, (it.outDone || 0) - (it.shipped || 0));
+          return `<tr class="hover:bg-slate-50">
+            <td class="py-2.5 px-3 text-center font-black text-purple-800">${esc(it.vendor)}</td>
+            <td class="py-2.5 px-3 font-black text-slate-900">${esc(it.partNo)}</td>
+            <td class="py-2.5 px-3 font-bold text-slate-700">${esc(it.partName)}</td>
+            <td class="py-2.5 px-2 text-right font-bold text-slate-500">${it.buyPrice > 0 ? fmt(it.buyPrice)+'원' : '-'}</td>
+            <td class="py-2.5 px-2 text-right font-black bg-slate-50/70">${fmt(wRaw)}</td>
+            <td class="py-2.5 px-2 text-right font-black bg-purple-50/40 text-purple-700">${fmt(oWrk)}</td>
+            <td class="py-2.5 px-2 text-right font-black bg-blue-50/40 text-blue-700">${fmt(wShp)}</td>
+            <td class="py-2.5 px-2 text-right font-black bg-emerald-50/40 text-emerald-700">${fmt(it.shipped)}</td>
+          </tr>`;
+        }).join('') : '<tr><td colspan="8" class="py-8 text-center text-slate-400 font-bold">품목이 없습니다.</td></tr>';
+      }
+
+      // ==================== TAB 2 렌더링: 윙부싱 ====================
+      function renderWb() {
+        const d = (state.wbSummary && state.wbSummary.data) || {};
+        document.getElementById('wbKpiOut').textContent = `${fmt(d.invOutsource)} EA`;
+        document.getElementById('wbKpiWait').textContent = `${fmt(d.invWaitMachine)} EA`;
+        document.getElementById('wbKpiWip').textContent = `${fmt(d.invWipTotal)} EA`;
+        document.getElementById('wbKpiWh').textContent = `${fmt(d.invWarehouse)} EA`;
+        document.getElementById('wbKpiMonth').textContent = `${fmt(d.monthShipped)} EA`;
+        document.getElementById('wbKpiMonthAmt').textContent = `예상 ${fmt((d.monthShipped || 0) * WB_UNIT_PRICE)}원`;
+
+        // WB 원장
+        const lBody = document.getElementById('wbLedgerBody');
+        lBody.innerHTML = state.wbLedgerRows.length ? state.wbLedgerRows.map(r => {
+          const badge = r.type === '외주발송' ? 'bg-purple-100 text-purple-800'
+            : r.type === '외주입고' ? 'bg-emerald-100 text-emerald-800' : 'bg-blue-100 text-blue-800';
+          return `<tr class="hover:bg-slate-50">
+            <td class="py-2 px-2.5 text-center font-bold text-slate-600">${esc(r.date)}</td>
+            <td class="py-2 px-2 text-center"><span class="px-2 py-0.5 rounded-full text-[10px] font-black ${badge}">${esc(r.type)}</span></td>
+            <td class="py-2 px-2 text-center font-bold">${esc(r.heatLot || '-')} <span class="text-slate-400">/</span> <span class="text-indigo-700">${esc(r.internalLot || '-')}</span></td>
+            <td class="py-2 px-2.5 text-right font-black text-slate-900">${fmt(r.qty)}</td>
+            <td class="py-2 px-2 text-slate-600">${esc(r.memo || '')}</td>
+            <td class="py-2 px-2 text-center whitespace-nowrap space-x-1">
+              <button type="button" data-wbl-edit="${r.rowNumber}" class="px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-black">수정</button>
+              <button type="button" data-wbl-del="${r.rowNumber}" class="px-2 py-0.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 text-[10px] font-black">삭제</button>
+            </td>
+          </tr>`;
+        }).join('') : '<tr><td colspan="6" class="py-8 text-center text-slate-400 font-bold">등록된 원장 내역이 없습니다.</td></tr>';
+
+        // WB 입고마킹
+        const mBody = document.getElementById('wbMarkingBody');
+        mBody.innerHTML = state.wbMarkingRows.length ? state.wbMarkingRows.map(r => {
+          const lotBadge = r.internalLot
+            ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black">${esc(r.internalLot)}</span>`
+            : `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-black">마킹대기</span>`;
+          return `<tr class="hover:bg-slate-50">
+            <td class="py-2 px-2.5 text-center font-bold text-slate-600">${esc(r.date)}</td>
+            <td class="py-2 px-2 text-center font-black text-slate-900">${esc(r.heatLot)}</td>
+            <td class="py-2 px-2 text-right font-black">${fmt(r.inQty)} <span class="text-rose-600 font-bold">/ ${fmt(r.defectQty)}</span></td>
+            <td class="py-2 px-2 text-center">${lotBadge}</td>
+            <td class="py-2 px-2 text-slate-600">${esc(r.memo || '')}</td>
+            <td class="py-2 px-2 text-center whitespace-nowrap space-x-1">
+              <button type="button" data-wbm-edit="${r.rowNumber}" class="px-2 py-0.5 rounded bg-sky-50 hover:bg-sky-100 text-sky-800 text-[10px] font-black">수정</button>
+              <button type="button" data-wbm-del="${r.rowNumber}" class="px-2 py-0.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 text-[10px] font-black">삭제</button>
+            </td>
+          </tr>`;
+        }).join('') : '<tr><td colspan="6" class="py-8 text-center text-slate-400 font-bold">등록된 입고마킹 내역이 없습니다.</td></tr>';
+      }
+
+      // ==================== TAB 3 렌더링: 외주단조 / TOP ====================
+      function renderBoxQuickParts() {
+        const wrap = document.getElementById('boxQuickParts');
+        const presets = boxTarget === 'forging'
+          ? [
+              { partNo: 'P5875E00', partName: 'P5875E00', qpb: 250, memo: '호성단조' },
+              { partNo: 'P5982E00', partName: 'P5982E00', qpb: 200, memo: '호성단조' },
+              { partNo: 'P6120E00', partName: 'P6120E00', qpb: 200, memo: '호성단조' }
+            ]
+          : [
+              { partNo: 'P6148T11', partName: 'TOP', qpb: 200, memo: 'TOP' },
+              { partNo: 'P6249T00', partName: 'TOP', qpb: 200, memo: 'TOP' },
+              { partNo: 'P6153T01', partName: 'TOP', qpb: 200, memo: 'TOP' }
+            ];
+        wrap.innerHTML = '<span class="text-[11px] font-bold text-slate-400 mr-1">빠른 선택:</span>' + presets.map((p, idx) =>
+          `<button type="button" data-preset-idx="${idx}" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-orange-100 hover:text-orange-800 text-slate-700 text-[11px] font-black transition">${p.partNo} (${p.qpb}/box)</button>`
+        ).join('');
+        wrap.querySelectorAll('button').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const p = presets[Number(btn.dataset.presetIdx)];
+            document.getElementById('boxPartNo').value = p.partNo;
+            document.getElementById('boxPartName').value = p.partName;
+            document.getElementById('boxQtyPer').value = p.qpb;
+            if (!document.getElementById('boxMemo').value) document.getElementById('boxMemo').value = p.memo;
+            updateBoxCalc();
+          });
+        });
+      }
+
+      function updateBoxCalc() {
+        const b = Number(document.getElementById('boxCount').value) || 0;
+        const q = Number(document.getElementById('boxQtyPer').value) || 0;
+        document.getElementById('boxCalcTotal').textContent = `${fmt(b * q)} EA`;
+      }
+
+      function renderBoxDb() {
+        const rows = boxTarget === 'forging' ? state.forgingRows : state.topRows;
+        const label = boxTarget === 'forging' ? '외주단조' : 'TOP';
+        document.getElementById('boxListTitle').textContent = `📋 ${label} 입고 목록`;
+        if (!boxEditRow) {
+          document.getElementById('boxFormTitle').textContent = `➕ ${label} 입고 등록`;
+        }
+        renderBoxQuickParts();
+
+        const activeCnt = rows.filter(r => r.status !== '완료').length;
+        const doneCnt = rows.filter(r => r.status === '완료').length;
+        const sumIn = rows.reduce((s, r) => s + (Number(r.inQty) || 0), 0);
+        document.getElementById('boxKpiActive').textContent = `${activeCnt}건`;
+        document.getElementById('boxKpiDone').textContent = `${doneCnt}건`;
+        document.getElementById('boxKpiInQty').textContent = `${fmt(sumIn)} EA`;
+
+        const sFilter = document.getElementById('boxFilterStatus').value;
+        const q = document.getElementById('boxSearch').value.trim().toLowerCase();
+        const filtered = rows.filter(r => {
+          if (sFilter === '진행중' && r.status === '완료') return false;
+          if (sFilter === '완료' && r.status !== '완료') return false;
+          if (q && !`${r.partNo} ${r.partName} ${r.lot} ${r.memo}`.toLowerCase().includes(q)) return false;
+          return true;
+        });
+
+        const tbody = document.getElementById('boxTableBody');
+        tbody.innerHTML = filtered.length ? filtered.map(r => {
+          const pct = r.inQty > 0 ? Math.min(100, Math.round(((r.goodQty + r.defectQty) / r.inQty) * 100)) : 0;
+          const isDone = r.status === '완료';
+          const statusCls = isDone ? 'bg-emerald-100 text-emerald-800 border-emerald-200' : 'bg-amber-100 text-amber-800 border-amber-200';
+          return `<tr class="hover:bg-slate-50">
+            <td class="py-2.5 px-3 text-center font-bold text-slate-600">${esc(r.date)}</td>
+            <td class="py-2.5 px-3"><div class="font-black text-slate-900">${esc(r.partNo)}</div><div class="text-[11px] font-bold text-slate-500">${esc(r.partName)}</div></td>
+            <td class="py-2.5 px-2 text-center font-black text-indigo-800">${esc(r.lot)}</td>
+            <td class="py-2.5 px-2 text-right font-bold text-slate-600">${fmt(r.boxCount)} × ${fmt(r.qtyPerBox)}</td>
+            <td class="py-2.5 px-3 text-right font-black text-slate-900">${fmt(r.inQty)}</td>
+            <td class="py-2.5 px-3">
+              <div class="flex justify-between text-[11px] font-bold mb-1">
+                <span class="text-emerald-700">양 ${fmt(r.goodQty)}</span>
+                <span class="text-rose-600">불 ${fmt(r.defectQty)}</span>
+                <span class="text-slate-500">${pct}%</span>
+              </div>
+              <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                <div class="h-full ${isDone ? 'bg-emerald-500' : 'bg-amber-500'} rounded-full" style="width:${pct}%"></div>
+              </div>
+            </td>
+            <td class="py-2.5 px-2 text-center"><span class="px-2 py-0.5 rounded-full text-[10px] font-black border ${statusCls}">${esc(r.status || '진행중')}</span></td>
+            <td class="py-2.5 px-2 text-slate-600">${esc(r.memo || '')}</td>
+            <td class="py-2.5 px-3 text-center whitespace-nowrap space-x-1">
+              <button type="button" data-box-toggle="${r.rowNumber}" class="px-2 py-1 rounded-lg ${isDone ? 'bg-amber-50 text-amber-800 hover:bg-amber-100' : 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100'} text-[11px] font-black">${isDone ? '진행' : '완료'}</button>
+              <button type="button" data-box-edit="${r.rowNumber}" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-black">수정</button>
+              <button type="button" data-box-del="${r.rowNumber}" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-black">삭제</button>
+            </td>
+          </tr>`;
+        }).join('') : '<tr><td colspan="9" class="py-10 text-center text-slate-400 font-bold">등록된 입고 내역이 없습니다.</td></tr>';
+      }
+
+      // ==================== TAB 4 렌더링: 세원금속 입고 & 엑셀 파서 ====================
+      function parseSewonExcelText(rawText) {
+        const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        const existingSnSet = new Set(state.sewonRows.map(r => String(r.sn || '').trim()));
+        const parsed = [];
+        let formatDetected = '';
+
+        lines.forEach(line => {
+          const cols = line.split('\t').map(c => c.trim());
+          if (cols.length < 4) return;
+          // 헤더 행 자동 스킵
+          if (/^(날짜|일자|품번|고객품번|입고일)/.test(cols[0]) || cols.includes('S/N') || cols.includes('고객품번')) return;
+
+          let item = null;
+          if (cols.length >= 15) {
+            // 기존 세원금속 엑셀 15~17열 원본 양식 (A=날짜, B=시간, C=고객사, D=고객품번, E=품명, F=재질, G=재중, H=발주무게, I=총중량, J=순중량, K=개수, L=작업자, M=박스종류, N=LOT, O=S/N)
+            formatDetected = '세원 엑셀 전체 양식(15열+) 자동 인식';
+            item = {
+              date: cols[0] || todayISO(),
+              time: cols[1] || '',
+              customer: cols[2] || '(주)펠릭스테크',
+              partNo: cols[3] || '',
+              partName: cols[4] || '',
+              material: cols[5] || '',
+              unitWeight: cols[6] || '',
+              tareWeight: cols[7] || '',
+              grossWeight: cols[8] || '',
+              netWeight: cols[9] || '',
+              qty: Number(String(cols[10] || '0').replace(/,/g, '')) || 0,
+              worker: cols[11] || '',
+              boxType: cols[12] || '',
+              lot: cols[13] || '',
+              sn: cols[14] || ''
+            };
+          } else {
+            // 핵심 5열 양식: 품번 | 품명 | 개수 | LOT | S/N (또는 6열: 날짜 | 품번 | 품명 | 개수 | LOT | S/N)
+            const startsWithDate = /^\d{4}[-./]\d{1,2}[-./]\d{1,2}$/.test(cols[0]);
+            if (startsWithDate && cols.length >= 6) {
+              formatDetected = '핵심 6열(일자+5열) 자동 인식';
+              item = {
+                date: cols[0].replace(/[./]/g, '-'),
+                customer: '(주)펠릭스테크',
+                partNo: cols[1] || '',
+                partName: cols[2] || '',
+                qty: Number(String(cols[3] || '0').replace(/,/g, '')) || 0,
+                lot: cols[4] || '',
+                sn: cols[5] || ''
+              };
+            } else {
+              formatDetected = '핵심 5열(품번·품명·개수·LOT·S/N) 자동 인식';
+              item = {
+                date: todayISO(),
+                customer: '(주)펠릭스테크',
+                partNo: cols[0] || '',
+                partName: cols[1] || '',
+                qty: Number(String(cols[2] || '0').replace(/,/g, '')) || 0,
+                lot: cols[3] || '',
+                sn: cols[4] || ''
+              };
+            }
+          }
+          if (item && (item.partNo || item.sn)) {
+            item._dup = item.sn && existingSnSet.has(String(item.sn).trim());
+            parsed.push(item);
+          }
+        });
+        return { parsed, formatDetected };
+      }
+
+      function renderSewonPreview() {
+        const wrap = document.getElementById('sewonPreviewWrap');
+        if (!sewonParsedRows.length) {
+          wrap.classList.add('hidden');
+          return;
+        }
+        wrap.classList.remove('hidden');
+        const dupCount = sewonParsedRows.filter(r => r._dup).length;
+        document.getElementById('sewonParsedBadge').textContent = `${sewonParsedRows.length}건 인식됨`;
+        const dupEl = document.getElementById('sewonDupWarn');
+        if (dupCount > 0) {
+          dupEl.textContent = `기존 S/N 중복 ${dupCount}건`;
+          dupEl.classList.remove('hidden');
+        } else {
+          dupEl.classList.add('hidden');
+        }
+        document.getElementById('btnSewonBulkSave').textContent = `📥 ${sewonParsedRows.length}건 일괄 저장`;
+
+        document.getElementById('sewonPreviewBody').innerHTML = sewonParsedRows.map((r, idx) => `
+          <tr class="${r._dup ? 'bg-rose-50/70' : 'hover:bg-slate-50'}">
+            <td class="py-1.5 px-2 text-center font-bold text-slate-400">${idx + 1}</td>
+            <td class="py-1.5 px-2 text-center font-bold text-slate-600">${esc(r.date)}</td>
+            <td class="py-1.5 px-2.5 font-black text-slate-900">${esc(r.partNo)}</td>
+            <td class="py-1.5 px-2.5 font-bold text-slate-700">${esc(r.partName)}</td>
+            <td class="py-1.5 px-2.5 text-right font-black text-slate-900">${fmt(r.qty)}</td>
+            <td class="py-1.5 px-2 text-center font-bold text-indigo-700">${esc(r.lot)}</td>
+            <td class="py-1.5 px-2 text-center font-black text-sky-800">${esc(r.sn)}</td>
+            <td class="py-1.5 px-2 text-center">${r._dup ? '<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-black">S/N 중복</span>' : '<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[10px] font-black">정상</span>'}</td>
+            <td class="py-1.5 px-2 text-center"><button type="button" data-rm-parsed="${idx}" class="text-rose-600 hover:underline text-[11px] font-black">삭제</button></td>
+          </tr>
+        `).join('');
+      }
+
+      function renderSewon() {
+        document.getElementById('sewonTotalCount').textContent = fmt(state.sewonTotalCount || state.sewonRows.length);
+        const q = document.getElementById('sewonSearch').value.trim().toLowerCase();
+        const filtered = state.sewonRows.filter(r =>
+          !q || `${r.sn} ${r.lot} ${r.partNo} ${r.partName} ${r.date}`.toLowerCase().includes(q)
+        );
+        const tbody = document.getElementById('sewonTableBody');
+        tbody.innerHTML = filtered.length ? filtered.map(r => {
+          const procStr = r.goodQty != null
+            ? `<span class="text-emerald-700 font-black">${fmt(r.goodQty)}</span> / <span class="text-rose-600 font-bold">${fmt(r.defectQty || 0)}</span>`
+            : '<span class="text-slate-400">미가공</span>';
+          return `<tr class="hover:bg-slate-50">
+            <td class="py-2 px-3 text-center font-bold text-slate-600">${esc(r.date)}</td>
+            <td class="py-2 px-3 font-black text-slate-900">${esc(r.partNo)}</td>
+            <td class="py-2 px-3 font-bold text-slate-700">${esc(r.partName)}</td>
+            <td class="py-2 px-3 text-right font-black text-slate-900">${fmt(r.qty)}</td>
+            <td class="py-2 px-2 text-center font-bold text-indigo-700">${esc(r.lot)}</td>
+            <td class="py-2 px-2 text-center font-black text-sky-800">${esc(r.sn)}</td>
+            <td class="py-2 px-3 text-right">${procStr}</td>
+            <td class="py-2 px-3 text-center whitespace-nowrap space-x-1">
+              <button type="button" data-sw-edit="${r.rowNumber}" class="px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-black">수정</button>
+              <button type="button" data-sw-del="${r.rowNumber}" class="px-2 py-0.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-black">삭제</button>
+            </td>
+          </tr>`;
+        }).join('') : '<tr><td colspan="8" class="py-10 text-center text-slate-400 font-bold">표시할 세원금속 입고 내역이 없습니다.</td></tr>';
+      }
+
+      // ==================== 전체 렌더링 ====================
+      function renderAll() {
+        const badge = document.getElementById('modeBadge');
+        if (state.isSample) {
+          badge.textContent = '샘플 미리보기 모드';
+          badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-black bg-amber-400 text-slate-950';
+        } else {
+          badge.textContent = '실시간 시트 연동중';
+          badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-black bg-emerald-400 text-slate-950';
+        }
+        document.getElementById('updatedAtText').textContent = `업데이트: ${state.updatedAt || '-'}`;
+        document.getElementById('badgeTabOutsource').textContent = state.outsourceRows.length;
+        document.getElementById('badgeTabWb').textContent = state.wbLedgerRows.length + state.wbMarkingRows.length;
+        document.getElementById('badgeTabBox').textContent = state.forgingRows.length + state.topRows.length;
+        document.getElementById('badgeTabSewon').textContent = state.sewonTotalCount || state.sewonRows.length;
+
+        populateMasters();
+        renderOutsource();
+        renderWb();
+        renderBoxDb();
+        renderSewon();
+      }
+
+      // ==================== 이벤트 바인딩 ====================
+      // 상단 버튼
+      document.getElementById('btnRefreshAll').addEventListener('click', fetchAllData);
+      document.getElementById('btnSampleMode').addEventListener('click', () => {
+        state = buildSampleState();
+        renderAll();
+        showToast('샘플 미리보기 모드로 전환했습니다.');
+      });
+
+      // 메인 탭 전환
+      document.querySelectorAll('[data-main-tab]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeTab = btn.dataset.mainTab;
+          document.querySelectorAll('[data-main-tab]').forEach(b => b.classList.toggle('active', b === btn));
+          document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+          document.getElementById('panel-' + activeTab).classList.remove('hidden');
+        });
+      });
+
+      // ---- TAB 1 이벤트: 가공외주 ----
+      function setOsStep(step) {
+        osSelectedStep = step;
+        document.querySelectorAll('.os-step-btn').forEach(b => {
+          b.className = 'os-step-btn step-btn py-2.5 px-3 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs sm:text-sm font-black transition';
+          if (b.dataset.osStep === step) {
+            const cls = step === '소재입고' ? 'active-in' : step === '외주가공출고' ? 'active-out' : 'active-done';
+            b.className = `os-step-btn step-btn ${cls} py-2.5 px-3 rounded-xl border text-xs sm:text-sm font-black transition`;
+          }
+        });
+      }
+      document.querySelectorAll('.os-step-btn').forEach(b => b.addEventListener('click', () => setOsStep(b.dataset.osStep)));
+      document.getElementById('osPartNo').addEventListener('change', updateOsPreview);
+      document.getElementById('osFilterVendor').addEventListener('change', renderOutsource);
+      document.getElementById('osFilterStep').addEventListener('change', renderOutsource);
+      document.getElementById('osSearch').addEventListener('input', renderOutsource);
+
+      document.querySelectorAll('.os-view-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          osCurrentView = btn.dataset.osView;
+          document.querySelectorAll('.os-view-btn').forEach(b => {
+            const act = b === btn;
+            b.classList.toggle('active', act);
+            b.classList.toggle('bg-white', !act);
+            b.classList.toggle('text-slate-700', !act);
+          });
+          document.getElementById('osLedgerWrap').classList.toggle('hidden', osCurrentView !== 'ledger');
+          document.getElementById('osSummaryWrap').classList.toggle('hidden', osCurrentView !== 'summary');
+        });
+      });
+
+      function resetOsForm() {
+        osEditRow = null;
+        document.getElementById('osFormTitle').textContent = '➕ 가공외주 입출고 등록';
+        document.getElementById('btnOsSubmit').textContent = '+ 원장 등록';
+        document.getElementById('btnOsCancelEdit').classList.add('hidden');
+        document.getElementById('osDate').value = todayISO();
+        document.getElementById('osHeatLot').value = '';
+        document.getElementById('osQty').value = '';
+        document.getElementById('osMemo').value = '';
+      }
+      document.getElementById('btnOsCancelEdit').addEventListener('click', resetOsForm);
+
+      document.getElementById('btnOsSubmit').addEventListener('click', () => {
+        const partNo = document.getElementById('osPartNo').value;
+        const qty = Number(document.getElementById('osQty').value) || 0;
+        if (!partNo) return showToast('품번을 선택해 주세요.', 'error');
+        if (qty <= 0) return showToast('수량(EA)을 1 이상 입력해 주세요.', 'error');
+        const master = state.master.find(m => m.partNo === partNo) || {};
+        const rec = {
+          date: document.getElementById('osDate').value || todayISO(),
+          step: osSelectedStep,
+          partNo,
+          heatLot: document.getElementById('osHeatLot').value.trim(),
+          qty,
+          memo: document.getElementById('osMemo').value.trim()
+        };
+        const isEdit = osEditRow != null;
+        const rowNum = osEditRow;
+        sendPost(
+          { type: isEdit ? 'invUpdate' : 'invAdd', sheetKey: 'outsource', rowNumber: rowNum, record: rec },
+          () => {
+            if (isEdit) {
+              const target = state.outsourceRows.find(r => r.rowNumber === rowNum);
+              if (target) Object.assign(target, rec, { partName: master.partName || partNo, group: master.group || '', buyPrice: master.outsourcePrice || 0, vendor: master.vendor || '' });
+            } else {
+              state.outsourceRows.unshift(Object.assign({ rowNumber: Date.now(), partName: master.partName || partNo, group: master.group || '', buyPrice: master.outsourcePrice || 0, vendor: master.vendor || '' }, rec));
+            }
+          },
+          isEdit ? '가공외주 원장 수정 완료' : '가공외주 원장 등록 완료'
+        );
+        resetOsForm();
+      });
+
+      document.getElementById('osLedgerBody').addEventListener('click', (e) => {
+        const editBtn = e.target.closest('[data-os-edit]');
+        if (editBtn) {
+          const rNum = Number(editBtn.dataset.osEdit);
+          const row = state.outsourceRows.find(r => r.rowNumber === rNum);
+          if (!row) return;
+          osEditRow = rNum;
+          setOsStep(row.step || '소재입고');
+          document.getElementById('osDate').value = row.date || todayISO();
+          document.getElementById('osPartNo').value = row.partNo;
+          updateOsPreview();
+          document.getElementById('osHeatLot').value = row.heatLot || '';
+          document.getElementById('osQty').value = row.qty || '';
+          document.getElementById('osMemo').value = row.memo || '';
+          document.getElementById('osFormTitle').textContent = `✏️ 가공외주 원장 수정 (${rNum}행)`;
+          document.getElementById('btnOsSubmit').textContent = '💾 수정 저장';
+          document.getElementById('btnOsCancelEdit').classList.remove('hidden');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          return;
+        }
+        const delBtn = e.target.closest('[data-os-del]');
+        if (delBtn) {
+          const rNum = Number(delBtn.dataset.osDel);
+          if (!confirm(`가공외주 원장 ${rNum}행 내역을 삭제할까요?`)) return;
+          sendPost(
+            { type: 'invDelete', sheetKey: 'outsource', rowNumber: rNum },
+            () => { state.outsourceRows = state.outsourceRows.filter(r => r.rowNumber !== rNum); },
+            '가공외주 내역 삭제 완료'
+          );
+        }
+      });
+
+      // ---- TAB 2 이벤트: 윙부싱 ----
+      function setWbType(t) {
+        wbSelectedType = t;
+        document.querySelectorAll('.wb-type-btn').forEach(b => {
+          b.className = 'wb-type-btn step-btn py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-black transition';
+          if (b.dataset.wbType === t) {
+            const cls = t === '외주발송' ? 'active-out' : t === '외주입고' ? 'active-done' : 'active-wh';
+            b.className = `wb-type-btn step-btn ${cls} py-2 rounded-xl border text-xs font-black transition`;
+          }
+        });
+      }
+      document.querySelectorAll('.wb-type-btn').forEach(b => b.addEventListener('click', () => setWbType(b.dataset.wbType)));
+
+      function resetWblForm() {
+        wblEditRow = null;
+        document.getElementById('wbLedgerTitle').textContent = '🚚 WB 외주 입출고 원장';
+        document.getElementById('btnWblSubmit').textContent = '+ 등록';
+        document.getElementById('btnWblCancel').classList.add('hidden');
+        document.getElementById('wblDate').value = todayISO();
+        document.getElementById('wblHeatLot').value = '';
+        document.getElementById('wblInternalLot').value = '';
+        document.getElementById('wblQty').value = '';
+        document.getElementById('wblMemo').value = '';
+      }
+      document.getElementById('btnWblCancel').addEventListener('click', resetWblForm);
+
+      document.getElementById('btnWblSubmit').addEventListener('click', () => {
+        const heatLot = document.getElementById('wblHeatLot').value.trim();
+        const qty = Number(document.getElementById('wblQty').value) || 0;
+        if (!heatLot) return showToast('소재LOT를 입력해 주세요.', 'error');
+        if (qty <= 0) return showToast('수량을 1 이상 입력해 주세요.', 'error');
+        const rec = {
+          date: document.getElementById('wblDate').value || todayISO(),
+          type: wbSelectedType,
+          heatLot,
+          internalLot: document.getElementById('wblInternalLot').value.trim(),
+          qty,
+          memo: document.getElementById('wblMemo').value.trim()
+        };
+        const isEdit = wblEditRow != null;
+        const rNum = wblEditRow;
+        sendPost(
+          { type: isEdit ? 'invUpdate' : 'invAdd', sheetKey: 'wbLedger', rowNumber: rNum, record: rec },
+          () => {
+            if (isEdit) {
+              const target = state.wbLedgerRows.find(r => r.rowNumber === rNum);
+              if (target) Object.assign(target, rec);
+            } else {
+              state.wbLedgerRows.unshift(Object.assign({ rowNumber: Date.now() }, rec));
+            }
+          },
+          isEdit ? 'WB 원장 수정 완료' : 'WB 원장 등록 완료'
+        );
+        resetWblForm();
+      });
+
+      document.getElementById('wbLedgerBody').addEventListener('click', (e) => {
+        const editBtn = e.target.closest('[data-wbl-edit]');
+        if (editBtn) {
+          const rNum = Number(editBtn.dataset.wblEdit);
+          const row = state.wbLedgerRows.find(r => r.rowNumber === rNum);
+          if (!row) return;
+          wblEditRow = rNum;
+          setWbType(row.type || '외주발송');
+          document.getElementById('wblDate').value = row.date || todayISO();
+          document.getElementById('wblHeatLot').value = row.heatLot || '';
+          document.getElementById('wblInternalLot').value = row.internalLot || '';
+          document.getElementById('wblQty').value = row.qty || '';
+          document.getElementById('wblMemo').value = row.memo || '';
+          document.getElementById('wbLedgerTitle').textContent = `✏️ WB 원장 수정 (${rNum}행)`;
+          document.getElementById('btnWblSubmit').textContent = '💾 저장';
+          document.getElementById('btnWblCancel').classList.remove('hidden');
+          return;
+        }
+        const delBtn = e.target.closest('[data-wbl-del]');
+        if (delBtn) {
+          const rNum = Number(delBtn.dataset.wblDel);
+          if (!confirm(`WB 원장 ${rNum}행 내역을 삭제할까요?`)) return;
+          sendPost(
+            { type: 'invDelete', sheetKey: 'wbLedger', rowNumber: rNum },
+            () => { state.wbLedgerRows = state.wbLedgerRows.filter(r => r.rowNumber !== rNum); },
+            'WB 원장 내역 삭제 완료'
+          );
+        }
+      });
+
+      function resetWbmForm() {
+        wbmEditRow = null;
+        document.getElementById('wbMarkTitle').textContent = '🏷️ 윙부싱 입고 · 마킹 LOT 관리';
+        document.getElementById('btnWbmSubmit').textContent = '+ 입고 등록';
+        document.getElementById('btnWbmCancel').classList.add('hidden');
+        document.getElementById('wbmDate').value = todayISO();
+        document.getElementById('wbmHeatLot').value = '';
+        document.getElementById('wbmInQty').value = '';
+        document.getElementById('wbmDefectQty').value = '0';
+        document.getElementById('wbmInternalLot').value = '';
+        document.getElementById('wbmMemo').value = '';
+      }
+      document.getElementById('btnWbmCancel').addEventListener('click', resetWbmForm);
+
+      document.getElementById('btnWbmSubmit').addEventListener('click', () => {
+        const heatLot = document.getElementById('wbmHeatLot').value.trim();
+        const inQty = Number(document.getElementById('wbmInQty').value) || 0;
+        if (!heatLot) return showToast('소재LOT를 입력해 주세요.', 'error');
+        if (inQty <= 0) return showToast('입고수량을 1 이상 입력해 주세요.', 'error');
+        const rec = {
+          date: document.getElementById('wbmDate').value || todayISO(),
+          heatLot,
+          inQty,
+          defectQty: Number(document.getElementById('wbmDefectQty').value) || 0,
+          internalLot: document.getElementById('wbmInternalLot').value.trim(),
+          memo: document.getElementById('wbmMemo').value.trim()
+        };
+        const isEdit = wbmEditRow != null;
+        const rNum = wbmEditRow;
+        sendPost(
+          { type: isEdit ? 'invUpdate' : 'invAdd', sheetKey: 'wbMarking', rowNumber: rNum, record: rec },
+          () => {
+            if (isEdit) {
+              const target = state.wbMarkingRows.find(r => r.rowNumber === rNum);
+              if (target) Object.assign(target, rec);
+            } else {
+              state.wbMarkingRows.unshift(Object.assign({ rowNumber: Date.now() }, rec));
+            }
+          },
+          isEdit ? '입고마킹 수정 완료' : '입고마킹 등록 완료'
+        );
+        resetWbmForm();
+      });
+
+      document.getElementById('wbMarkingBody').addEventListener('click', (e) => {
+        const editBtn = e.target.closest('[data-wbm-edit]');
+        if (editBtn) {
+          const rNum = Number(editBtn.dataset.wbmEdit);
+          const row = state.wbMarkingRows.find(r => r.rowNumber === rNum);
+          if (!row) return;
+          wbmEditRow = rNum;
+          document.getElementById('wbmDate').value = row.date || todayISO();
+          document.getElementById('wbmHeatLot').value = row.heatLot || '';
+          document.getElementById('wbmInQty').value = row.inQty || '';
+          document.getElementById('wbmDefectQty').value = row.defectQty || 0;
+          document.getElementById('wbmInternalLot').value = row.internalLot || '';
+          document.getElementById('wbmMemo').value = row.memo || '';
+          document.getElementById('wbMarkTitle').textContent = `✏️ 입고마킹 수정 (${rNum}행)`;
+          document.getElementById('btnWbmSubmit').textContent = '💾 저장';
+          document.getElementById('btnWbmCancel').classList.remove('hidden');
+          return;
+        }
+        const delBtn = e.target.closest('[data-wbm-del]');
+        if (delBtn) {
+          const rNum = Number(delBtn.dataset.wbmDel);
+          if (!confirm(`입고마킹 ${rNum}행 내역을 삭제할까요?`)) return;
+          sendPost(
+            { type: 'invDelete', sheetKey: 'wbMarking', rowNumber: rNum },
+            () => { state.wbMarkingRows = state.wbMarkingRows.filter(r => r.rowNumber !== rNum); },
+            '입고마킹 내역 삭제 완료'
+          );
+        }
+      });
+
+      // ---- TAB 3 이벤트: 외주단조 / TOP ----
+      document.querySelectorAll('.box-target-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          boxTarget = btn.dataset.boxTarget;
+          document.querySelectorAll('.box-target-btn').forEach(b => {
+            const act = b === btn;
+            b.classList.toggle('active', act);
+            b.classList.toggle('bg-white', !act);
+            b.classList.toggle('text-slate-700', !act);
+          });
+          resetBoxForm();
+          renderBoxDb();
+        });
+      });
+      ['boxCount', 'boxQtyPer'].forEach(id => document.getElementById(id).addEventListener('input', updateBoxCalc));
+      document.getElementById('boxFilterStatus').addEventListener('change', renderBoxDb);
+      document.getElementById('boxSearch').addEventListener('input', renderBoxDb);
+
+      function resetBoxForm() {
+        boxEditRow = null;
+        const label = boxTarget === 'forging' ? '외주단조' : 'TOP';
+        document.getElementById('boxFormTitle').textContent = `➕ ${label} 입고 등록`;
+        document.getElementById('btnBoxSubmit').textContent = '+ 입고 등록';
+        document.getElementById('btnBoxCancel').classList.add('hidden');
+        document.getElementById('boxDate').value = todayISO();
+        document.getElementById('boxPartNo').value = '';
+        document.getElementById('boxPartName').value = '';
+        document.getElementById('boxLot').value = '';
+        document.getElementById('boxCount').value = '';
+        document.getElementById('boxQtyPer').value = '';
+        document.getElementById('boxStatus').value = '진행중';
+        document.getElementById('boxMemo').value = '';
+        updateBoxCalc();
+      }
+      document.getElementById('btnBoxCancel').addEventListener('click', resetBoxForm);
+
+      document.getElementById('btnBoxSubmit').addEventListener('click', () => {
+        const partNo = document.getElementById('boxPartNo').value.trim().toUpperCase();
+        const lot = document.getElementById('boxLot').value.trim().toUpperCase();
+        const boxCount = Number(document.getElementById('boxCount').value) || 0;
+        const qtyPerBox = Number(document.getElementById('boxQtyPer').value) || 0;
+        if (!partNo || !lot) return showToast('품번과 LOT.NO를 입력해 주세요.', 'error');
+        if (boxCount <= 0 || qtyPerBox <= 0) return showToast('입고박스수와 박스당수량을 입력해 주세요.', 'error');
+        const rec = {
+          date: document.getElementById('boxDate').value || todayISO(),
+          partNo,
+          partName: document.getElementById('boxPartName').value.trim() || partNo,
+          lot,
+          boxCount,
+          qtyPerBox,
+          status: document.getElementById('boxStatus').value,
+          memo: document.getElementById('boxMemo').value.trim()
+        };
+        const isEdit = boxEditRow != null;
+        const rNum = boxEditRow;
+        const arr = boxTarget === 'forging' ? state.forgingRows : state.topRows;
+        sendPost(
+          { type: isEdit ? 'invUpdate' : 'invAdd', sheetKey: boxTarget, rowNumber: rNum, record: rec },
+          () => {
+            if (isEdit) {
+              const target = arr.find(r => r.rowNumber === rNum);
+              if (target) Object.assign(target, rec, { inQty: boxCount * qtyPerBox });
+            } else {
+              arr.unshift(Object.assign({ rowNumber: Date.now(), inQty: boxCount * qtyPerBox, goodQty: 0, defectQty: 0 }, rec));
+            }
+          },
+          isEdit ? '입고 내역 수정 완료' : '입고 등록 완료'
+        );
+        resetBoxForm();
+      });
+
+      document.getElementById('boxTableBody').addEventListener('click', (e) => {
+        const arr = boxTarget === 'forging' ? state.forgingRows : state.topRows;
+        const togBtn = e.target.closest('[data-box-toggle]');
+        if (togBtn) {
+          const rNum = Number(togBtn.dataset.boxToggle);
+          const row = arr.find(r => r.rowNumber === rNum);
+          if (!row) return;
+          const nextStatus = row.status === '완료' ? '진행중' : '완료';
+          const rec = Object.assign({}, row, { status: nextStatus });
+          sendPost(
+            { type: 'invUpdate', sheetKey: boxTarget, rowNumber: rNum, record: rec },
+            () => { row.status = nextStatus; },
+            `상태를 '${nextStatus}'(으)로 변경 완료`
+          );
+          return;
+        }
+        const editBtn = e.target.closest('[data-box-edit]');
+        if (editBtn) {
+          const rNum = Number(editBtn.dataset.boxEdit);
+          const row = arr.find(r => r.rowNumber === rNum);
+          if (!row) return;
+          boxEditRow = rNum;
+          document.getElementById('boxDate').value = row.date || todayISO();
+          document.getElementById('boxPartNo').value = row.partNo || '';
+          document.getElementById('boxPartName').value = row.partName || '';
+          document.getElementById('boxLot').value = row.lot || '';
+          document.getElementById('boxCount').value = row.boxCount || '';
+          document.getElementById('boxQtyPer').value = row.qtyPerBox || '';
+          document.getElementById('boxStatus').value = row.status || '진행중';
+          document.getElementById('boxMemo').value = row.memo || '';
+          updateBoxCalc();
+          document.getElementById('boxFormTitle').textContent = `✏️ 입고 내역 수정 (${rNum}행)`;
+          document.getElementById('btnBoxSubmit').textContent = '💾 수정 저장';
+          document.getElementById('btnBoxCancel').classList.remove('hidden');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          return;
+        }
+        const delBtn = e.target.closest('[data-box-del]');
+        if (delBtn) {
+          const rNum = Number(delBtn.dataset.boxDel);
+          if (!confirm(`${rNum}행 입고 내역을 삭제할까요?`)) return;
+          sendPost(
+            { type: 'invDelete', sheetKey: boxTarget, rowNumber: rNum },
+            () => {
+              if (boxTarget === 'forging') state.forgingRows = state.forgingRows.filter(r => r.rowNumber !== rNum);
+              else state.topRows = state.topRows.filter(r => r.rowNumber !== rNum);
+            },
+            '입고 내역 삭제 완료'
+          );
+        }
+      });
+
+      // ---- TAB 4 이벤트: 세원금속 입고 ----
+      function setSewonMode(mode) {
+        sewonMode = mode;
+        document.querySelectorAll('.sewon-mode-btn').forEach(b => {
+          const act = b.dataset.sewonMode === mode;
+          b.classList.toggle('active', act);
+          b.classList.toggle('bg-white', !act);
+          b.classList.toggle('text-slate-700', !act);
+        });
+        document.getElementById('sewonPasteCard').classList.toggle('hidden', mode !== 'paste');
+        document.getElementById('sewonSingleCard').classList.toggle('hidden', mode !== 'single');
+      }
+      document.querySelectorAll('.sewon-mode-btn').forEach(b => b.addEventListener('click', () => setSewonMode(b.dataset.sewonMode)));
+
+      document.getElementById('sewonPasteBox').addEventListener('input', (e) => {
+        const { parsed, formatDetected } = parseSewonExcelText(e.target.value);
+        sewonParsedRows = parsed;
+        document.getElementById('sewonFormatLabel').textContent = formatDetected;
+        renderSewonPreview();
+      });
+      document.getElementById('btnSewonPasteClear').addEventListener('click', () => {
+        document.getElementById('sewonPasteBox').value = '';
+        sewonParsedRows = [];
+        renderSewonPreview();
+      });
+      document.getElementById('sewonPreviewBody').addEventListener('click', (e) => {
+        const rm = e.target.closest('[data-rm-parsed]');
+        if (rm) {
+          sewonParsedRows.splice(Number(rm.dataset.rmParsed), 1);
+          renderSewonPreview();
+        }
+      });
+      document.getElementById('btnSewonBulkSave').addEventListener('click', () => {
+        if (!sewonParsedRows.length) return showToast('저장할 데이터가 없습니다.', 'error');
+        const rowsToSend = sewonParsedRows.map(r => {
+          const copy = Object.assign({}, r);
+          delete copy._dup;
+          return copy;
+        });
+        sendPost(
+          { type: 'invBulkAdd', sheetKey: 'sewon', rows: rowsToSend },
+          () => {
+            rowsToSend.slice().reverse().forEach((r, idx) => {
+              state.sewonRows.unshift(Object.assign({ rowNumber: Date.now() + idx, goodQty: null, defectQty: null }, r));
+            });
+            state.sewonTotalCount = (state.sewonTotalCount || 0) + rowsToSend.length;
+          },
+          `세원금속 입고 ${rowsToSend.length}건 일괄 등록 완료`
+        );
+        document.getElementById('sewonPasteBox').value = '';
+        sewonParsedRows = [];
+        renderSewonPreview();
+      });
+
+      // 세원 단건 품번 입력 시 품명 자동 채움
+      document.getElementById('swPartNo').addEventListener('change', (e) => {
+        const found = state.master.find(m => m.partNo.toLowerCase() === e.target.value.trim().toLowerCase());
+        if (found && found.partName && !document.getElementById('swPartName').value.trim()) {
+          document.getElementById('swPartName').value = found.partName;
+        }
+      });
+      document.getElementById('sewonSearch').addEventListener('input', renderSewon);
+
+      function resetSwForm() {
+        swEditRow = null;
+        document.getElementById('sewonFormTitle').textContent = '✏️ 세원금속 입고 단건 등록';
+        document.getElementById('btnSwSubmit').textContent = '+ 입고 등록';
+        document.getElementById('btnSwCancel').classList.add('hidden');
+        document.getElementById('swDate').value = todayISO();
+        document.getElementById('swCustomer').value = '(주)펠릭스테크';
+        document.getElementById('swPartNo').value = '';
+        document.getElementById('swPartName').value = '';
+        document.getElementById('swQty').value = '';
+        document.getElementById('swLot').value = '';
+        document.getElementById('swSn').value = '';
+      }
+      document.getElementById('btnSwCancel').addEventListener('click', resetSwForm);
+
+      document.getElementById('btnSwSubmit').addEventListener('click', () => {
+        const partNo = document.getElementById('swPartNo').value.trim();
+        const partName = document.getElementById('swPartName').value.trim();
+        const qty = Number(document.getElementById('swQty').value) || 0;
+        const lot = document.getElementById('swLot').value.trim().toUpperCase();
+        const sn = document.getElementById('swSn').value.trim();
+        if (!partNo || !sn) return showToast('품번과 S/N(쇼트번호)을 입력해 주세요.', 'error');
+        if (qty <= 0) return showToast('개수(EA)를 1 이상 입력해 주세요.', 'error');
+        const rec = {
+          date: document.getElementById('swDate').value || todayISO(),
+          customer: document.getElementById('swCustomer').value.trim() || '(주)펠릭스테크',
+          partNo, partName, qty, lot, sn
+        };
+        const isEdit = swEditRow != null;
+        const rNum = swEditRow;
+        sendPost(
+          { type: isEdit ? 'invUpdate' : 'invAdd', sheetKey: 'sewon', rowNumber: rNum, record: rec },
+          () => {
+            if (isEdit) {
+              const target = state.sewonRows.find(r => r.rowNumber === rNum);
+              if (target) Object.assign(target, rec);
+            } else {
+              state.sewonRows.unshift(Object.assign({ rowNumber: Date.now(), goodQty: null, defectQty: null }, rec));
+              state.sewonTotalCount = (state.sewonTotalCount || 0) + 1;
+            }
+          },
+          isEdit ? '세원금속 입고 수정 완료' : '세원금속 입고 등록 완료'
+        );
+        resetSwForm();
+      });
+
+      document.getElementById('sewonTableBody').addEventListener('click', (e) => {
+        const editBtn = e.target.closest('[data-sw-edit]');
+        if (editBtn) {
+          const rNum = Number(editBtn.dataset.swEdit);
+          const row = state.sewonRows.find(r => r.rowNumber === rNum);
+          if (!row) return;
+          setSewonMode('single');
+          swEditRow = rNum;
+          document.getElementById('swDate').value = row.date || todayISO();
+          document.getElementById('swCustomer').value = row.customer || '(주)펠릭스테크';
+          document.getElementById('swPartNo').value = row.partNo || '';
+          document.getElementById('swPartName').value = row.partName || '';
+          document.getElementById('swQty').value = row.qty || '';
+          document.getElementById('swLot').value = row.lot || '';
+          document.getElementById('swSn').value = row.sn || '';
+          document.getElementById('sewonFormTitle').textContent = `✏️ 세원금속 입고 수정 (${rNum}행)`;
+          document.getElementById('btnSwSubmit').textContent = '💾 수정 저장';
+          document.getElementById('btnSwCancel').classList.remove('hidden');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          return;
+        }
+        const delBtn = e.target.closest('[data-sw-del]');
+        if (delBtn) {
+          const rNum = Number(delBtn.dataset.swDel);
+          if (!confirm(`세원금속 입고DB ${rNum}행 내역을 삭제할까요?`)) return;
+          sendPost(
+            { type: 'invDelete', sheetKey: 'sewon', rowNumber: rNum },
+            () => {
+              state.sewonRows = state.sewonRows.filter(r => r.rowNumber !== rNum);
+              state.sewonTotalCount = Math.max(0, (state.sewonTotalCount || 1) - 1);
+            },
+            '세원금속 입고 내역 삭제 완료'
+          );
+        }
+      });
+
+      // ==================== 초기 세션 확인 ====================
+      try {
+        const saved = sessionStorage.getItem('sewon_admin_pin_ok');
+        if (saved && sha256Hex('sewon_admin_pin:' + saved) === PIN_HASH_TARGET) {
+          unlockApp(saved);
+        }
+      } catch (e) {}
+    })();
+  </script>
+</body>
+</html>

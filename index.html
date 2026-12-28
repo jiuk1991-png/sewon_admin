@@ -149,7 +149,7 @@
       <div class="space-y-1">
         <div class="sb-section-title px-3 pb-1 text-[11px] font-extrabold text-slate-400 tracking-wide flex items-center justify-between">
           <span>영업관리</span>
-          <span class="text-[10px] font-bold text-slate-300">7</span>
+          <span class="text-[10px] font-bold text-slate-300">6</span>
         </div>
         <div id="navGroup-sales" class="space-y-0.5"></div>
       </div>
@@ -161,6 +161,15 @@
           <span class="text-[10px] font-bold text-slate-300">1</span>
         </div>
         <div id="navGroup-quality" class="space-y-0.5"></div>
+      </div>
+
+      <!-- 기준정보 (마스터) -->
+      <div class="space-y-1">
+        <div class="sb-section-title px-3 pb-1 text-[11px] font-extrabold text-slate-400 tracking-wide flex items-center justify-between">
+          <span>기준정보 (마스터)</span>
+          <span class="text-[10px] font-bold text-slate-300">2</span>
+        </div>
+        <div id="navGroup-master" class="space-y-0.5"></div>
       </div>
     </div>
 
@@ -328,12 +337,12 @@
                   <span class="w-2.5 h-2.5 rounded-full bg-sky-500"></span>
                   <h3 class="text-sm font-black text-slate-900">영업관리</h3>
                 </div>
-                <span class="text-[11px] font-bold text-slate-400">7개 화면</span>
+                <span class="text-[11px] font-bold text-slate-400">6개 화면</span>
               </div>
               <div id="homeCards-sales" class="space-y-1.5"></div>
             </div>
 
-            <!-- 품질관리 + 바로가기 -->
+            <!-- 품질관리 + 기준정보(마스터) + 바로가기 -->
             <div class="space-y-4">
               <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3">
                 <div class="flex items-center justify-between pb-2 border-b border-slate-100">
@@ -344,6 +353,18 @@
                   <span class="text-[11px] font-bold text-slate-400">1개 화면</span>
                 </div>
                 <div id="homeCards-quality" class="space-y-1.5"></div>
+              </div>
+
+              <!-- 기준정보 (마스터) -->
+              <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3">
+                <div class="flex items-center justify-between pb-2 border-b border-slate-100">
+                  <div class="flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+                    <h3 class="text-sm font-black text-slate-900">기준정보 (마스터)</h3>
+                  </div>
+                  <span class="text-[11px] font-bold text-slate-400">2개 화면</span>
+                </div>
+                <div id="homeCards-master" class="space-y-1.5"></div>
               </div>
 
               <!-- 관리자 참고/바로가기 박스 -->
@@ -378,7 +399,7 @@
     (function () {
       const GOOGLE_SHEET_URL = 'https://script.google.com/macros/s/AKfycbxuJ_5DnbLc4sFoU_wkjVOLKZY1jpf5_fq_CnoszyJKvMjQBHWpZQiIRxFYJlhtHm1LBw/exec';
 
-      // ==================== 메뉴 정의 (생산관리 4 · 영업관리 7 · 품질관리 1) ====================
+      // ==================== 메뉴 정의 (생산관리 4 · 영업관리 6 · 품질관리 1 · 기준정보 2) ====================
       const MENU_ITEMS = [
         // 생산관리
         {
@@ -419,15 +440,6 @@
         },
 
         // 영업관리
-        {
-          id: 'customers',
-          group: 'sales',
-          groupLabel: '영업관리',
-          title: '고객 · 거래처 관리',
-          desc: '사업자등록증 Drive OCR · 거래명세표/발주 연동',
-          file: 'customer_manager.html',
-          icon: '<path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>'
-        },
         {
           id: 'inventory',
           group: 'sales',
@@ -493,6 +505,27 @@
           desc: '불량유형 분류 · 귀책 구분 · 월간 PPM',
           file: 'quality_defect_dashboard.html',
           icon: '<path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>'
+        },
+
+        // 기준정보 (마스터)
+        {
+          id: 'item_master',
+          group: 'master',
+          groupLabel: '기준정보 (마스터)',
+          title: '품목마스터 관리',
+          desc: '품번 · 기준UPH · 매출/외주단가 통합 현황판',
+          file: 'item_master_manager.html',
+          badge: 'PIN',
+          icon: '<path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 10h16M4 14h16M4 18h16"/>'
+        },
+        {
+          id: 'customers',
+          group: 'master',
+          groupLabel: '기준정보 (마스터)',
+          title: '고객 · 거래처 관리',
+          desc: '사업자등록증 Drive OCR · 거래명세표/발주 연동',
+          file: 'customer_manager.html',
+          icon: '<path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>'
         }
       ];
 
@@ -518,7 +551,7 @@
 
       // ==================== 사이드바 & 홈 카드 초기 렌더링 ====================
       function renderMenus() {
-        ['prod', 'sales', 'quality'].forEach(grp => {
+        ['prod', 'sales', 'quality', 'master'].forEach(grp => {
           const items = MENU_ITEMS.filter(m => m.group === grp);
 
           // 좌측 사이드바

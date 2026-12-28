@@ -320,7 +320,7 @@
           <div class="p-4 border-b border-slate-200 bg-indigo-950 text-white flex items-center justify-between">
             <div>
               <h2 id="wbLedgerTitle" class="text-sm sm:text-base font-black">🚚 WB 외주 입출고 원장</h2>
-              <p class="text-[11px] text-indigo-200">WB_입출고_원장 (성철엠텍 선삭 발송 · 입고 · 창고입고)</p>
+              <p class="text-[11px] text-indigo-200">WB_입출고_원장 · 외주발송/입고는 소재LOT만 기록 (사내LOT는 마킹 시작 시 부여)</p>
             </div>
           </div>
           <div class="p-4 space-y-3 border-b border-slate-200 bg-slate-50/50">
@@ -329,7 +329,7 @@
               <button type="button" data-wb-type="외주입고" class="wb-type-btn step-btn py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-black transition">📥 외주입고</button>
               <button type="button" data-wb-type="창고입고" class="wb-type-btn step-btn py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-black transition">🏢 창고입고</button>
             </div>
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <div id="wblFieldsGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
               <div>
                 <label class="block text-[11px] font-extrabold text-slate-600 mb-1">일자</label>
                 <input id="wblDate" type="date" class="w-full h-9 px-2.5 rounded-xl border border-slate-300 text-xs font-bold bg-white" />
@@ -338,9 +338,9 @@
                 <label class="block text-[11px] font-extrabold text-slate-600 mb-1">소재LOT *</label>
                 <input id="wblHeatLot" type="text" placeholder="예: 3A" class="w-full h-9 px-2.5 rounded-xl border border-slate-300 text-xs font-bold bg-white" />
               </div>
-              <div>
-                <label class="block text-[11px] font-extrabold text-slate-600 mb-1">사내LOT (선택)</label>
-                <input id="wblInternalLot" type="text" placeholder="예: D360-1" class="w-full h-9 px-2.5 rounded-xl border border-slate-300 text-xs font-bold bg-white" />
+              <div id="wblInternalLotWrap" class="hidden">
+                <label class="block text-[11px] font-extrabold text-slate-600 mb-1">사내LOT (창고입고 선택)</label>
+                <input id="wblInternalLot" type="text" placeholder="예: D362-1" class="w-full h-9 px-2.5 rounded-xl border border-slate-300 text-xs font-bold bg-white" />
               </div>
               <div>
                 <label class="block text-[11px] font-extrabold text-slate-600 mb-1">수량(EA) *</label>
@@ -359,7 +359,7 @@
                 <tr>
                   <th class="py-2 px-2.5 text-center">일자</th>
                   <th class="py-2 px-2 text-center">구분</th>
-                  <th class="py-2 px-2 text-center">소재/사내LOT</th>
+                  <th class="py-2 px-2 text-center">소재LOT</th>
                   <th class="py-2 px-2.5 text-right">수량</th>
                   <th class="py-2 px-2 text-left">비고</th>
                   <th class="py-2 px-2 text-center">관리</th>
@@ -372,14 +372,15 @@
 
         <!-- B. WING_BUSH_입고마킹 -->
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
-          <div class="p-4 border-b border-slate-200 bg-sky-900 text-white flex items-center justify-between">
+          <div class="p-4 border-b border-slate-200 bg-sky-900 text-white flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 id="wbMarkTitle" class="text-sm sm:text-base font-black">🏷️ 윙부싱 입고 · 마킹 LOT 관리</h2>
-              <p class="text-[11px] text-sky-200">WING_BUSH_입고마킹 (소재LOT 입고 등록 &amp; 사내LOT 확인/수정)</p>
+              <p class="text-[11px] text-sky-200">입고 시 소재LOT만 등록 → 마킹 공정 시작 시 사내LOT 부여 (2026=D·2027=E… / -1 주간 · -2 야간)</p>
             </div>
+            <span id="wbTodayLotBadge" class="px-2.5 py-1 rounded-xl bg-sky-800 border border-sky-700 text-[11px] font-black text-sky-100 tabular">☀️ - · 🌙 -</span>
           </div>
           <div class="p-4 space-y-3 border-b border-slate-200 bg-slate-50/50">
-            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
               <div>
                 <label class="block text-[11px] font-extrabold text-slate-600 mb-1">입고일</label>
                 <input id="wbmDate" type="date" class="w-full h-9 px-2 rounded-xl border border-slate-300 text-xs font-bold bg-white" />
@@ -396,13 +397,17 @@
                 <label class="block text-[11px] font-extrabold text-slate-600 mb-1">불량수량</label>
                 <input id="wbmDefectQty" type="number" min="0" value="0" class="w-full h-9 px-2.5 rounded-xl border border-slate-300 text-xs font-bold tabular bg-white" />
               </div>
-              <div>
-                <label class="block text-[11px] font-extrabold text-slate-600 mb-1">사내LOT (선택)</label>
-                <input id="wbmInternalLot" type="text" placeholder="마킹 시 자동" class="w-full h-9 px-2.5 rounded-xl border border-slate-300 text-xs font-bold bg-white" />
-              </div>
+            </div>
+            <!-- 사내LOT는 수정/마킹부여 시에만 표시 -->
+            <div id="wbmInternalEditRow" class="hidden flex flex-wrap items-center gap-2 bg-sky-50 border border-sky-200 rounded-xl px-3 py-2">
+              <span class="text-[11px] font-black text-sky-900">사내LOT (마킹 부여):</span>
+              <input id="wbmInternalLot" type="text" placeholder="예: D362-1" class="h-8 w-28 px-2.5 rounded-lg border border-sky-300 text-xs font-black bg-white uppercase tabular" />
+              <button id="btnWbmAutoDay" type="button" class="h-8 px-2.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 text-[11px] font-black transition">☀️ 주간(-1)</button>
+              <button id="btnWbmAutoNight" type="button" class="h-8 px-2.5 rounded-lg bg-indigo-100 hover:bg-indigo-200 text-indigo-900 text-[11px] font-black transition">🌙 야간(-2)</button>
+              <button id="btnWbmClearInternal" type="button" class="h-8 px-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-[11px] font-bold">비우기</button>
             </div>
             <div class="flex gap-2">
-              <input id="wbmMemo" type="text" placeholder="비고 (선택)" class="flex-1 h-9 px-3 rounded-xl border border-slate-300 text-xs font-bold bg-white" />
+              <input id="wbmMemo" type="text" placeholder="비고 (선택 · 사내LOT는 마킹 시작 시 자동 부여)" class="flex-1 h-9 px-3 rounded-xl border border-slate-300 text-xs font-bold bg-white" />
               <button id="btnWbmSubmit" type="button" class="h-9 px-4 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-xs font-black shadow transition">+ 입고 등록</button>
               <button id="btnWbmCancel" type="button" class="hidden h-9 px-3 rounded-xl bg-slate-200 text-slate-700 text-xs font-black">취소</button>
             </div>
@@ -414,7 +419,7 @@
                   <th class="py-2 px-2.5 text-center">입고일</th>
                   <th class="py-2 px-2 text-center">소재LOT</th>
                   <th class="py-2 px-2 text-right">입고 / 불량</th>
-                  <th class="py-2 px-2 text-center">사내LOT</th>
+                  <th class="py-2 px-2 text-center">사내LOT (마킹)</th>
                   <th class="py-2 px-2 text-left">비고</th>
                   <th class="py-2 px-2 text-center">관리</th>
                 </tr>
@@ -730,6 +735,23 @@
         const day = String(d.getDate()).padStart(2, '0');
         return `${y}-${m}-${day}`;
       };
+      // 윙부싱 사내LOT 계산: 2026=D, 2027=E, 2028=F... + 연간일수(001~366) + (-1 주간 / -2 야간)
+      function computeWbInternalLot(shift, baseDateStr) {
+        let y, m, d;
+        if (baseDateStr && /^\d{4}-\d{2}-\d{2}$/.test(baseDateStr)) {
+          [y, m, d] = baseDateStr.split('-').map(Number);
+        } else {
+          const now = new Date();
+          if (shift === 'night' && now.getHours() < 8) now.setDate(now.getDate() - 1);
+          y = now.getFullYear();
+          m = now.getMonth() + 1;
+          d = now.getDate();
+        }
+        const yearChar = String.fromCharCode(68 + (y - 2026));
+        const dayOfYear = Math.round((Date.UTC(y, m - 1, d) - Date.UTC(y, 0, 1)) / 86400000) + 1;
+        const suffix = shift === 'night' ? '2' : '1';
+        return `${yearChar}${String(dayOfYear).padStart(3, '0')}-${suffix}`;
+      }
       const fmt = (n) => (Number(n) || 0).toLocaleString('ko-KR');
       const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
 
@@ -773,8 +795,8 @@
             { vendor: '대산ENG', partNo: '82620F', partName: 'TIE ROD', buyPrice: 500, rawIn: 1200, outSent: 900, outDone: 600, shipped: 400, monthShipped: 200 }
           ],
           wbLedgerRows: [
-            { rowNumber: 3, date: '2026-12-19', type: '외주입고', heatLot: '3A', internalLot: 'D355-1', qty: 1680, memo: '성철엠텍→우리' },
-            { rowNumber: 2, date: '2026-12-18', type: '외주발송', heatLot: '3A', internalLot: 'D355-1', qty: 2000, memo: '우리→성철엠텍' }
+            { rowNumber: 3, date: '2026-12-19', type: '외주입고', heatLot: '3A', internalLot: '', qty: 1680, memo: '성철엠텍→우리' },
+            { rowNumber: 2, date: '2026-12-18', type: '외주발송', heatLot: '3A', internalLot: '', qty: 2000, memo: '우리→성철엠텍' }
           ],
           wbMarkingRows: [
             { rowNumber: 3, date: '2026-12-20', heatLot: '7K', inQty: 1620, defectQty: 2, internalLot: '', memo: '마킹 대기' },
@@ -1090,15 +1112,24 @@
         document.getElementById('wbKpiMonth').textContent = `${fmt(d.monthShipped)} EA`;
         document.getElementById('wbKpiMonthAmt').textContent = `예상 ${fmt((d.monthShipped || 0) * WB_UNIT_PRICE)}원`;
 
-        // WB 원장
+        const todayDayLot = computeWbInternalLot('day');
+        const todayNightLot = computeWbInternalLot('night');
+        const badgeEl = document.getElementById('wbTodayLotBadge');
+        if (badgeEl) badgeEl.textContent = `☀️ 주간 ${todayDayLot} · 🌙 야간 ${todayNightLot}`;
+
+        // WB 원장 (외주발송/외주입고는 소재LOT 중심 표시, 창고입고 등 사내LOT 있는 경우만 보조 배지)
         const lBody = document.getElementById('wbLedgerBody');
         lBody.innerHTML = state.wbLedgerRows.length ? state.wbLedgerRows.map(r => {
           const badge = r.type === '외주발송' ? 'bg-purple-100 text-purple-800'
             : r.type === '외주입고' ? 'bg-emerald-100 text-emerald-800' : 'bg-blue-100 text-blue-800';
+          const showInternal = r.type === '창고입고' && r.internalLot;
+          const lotHtml = showInternal
+            ? `<div class="font-black text-slate-900">${esc(r.heatLot || '-')}</div><div class="text-[10px] font-bold text-indigo-700">${esc(r.internalLot)}</div>`
+            : `<span class="font-black text-slate-900">${esc(r.heatLot || '-')}</span>`;
           return `<tr class="hover:bg-slate-50">
             <td class="py-2 px-2.5 text-center font-bold text-slate-600">${esc(r.date)}</td>
             <td class="py-2 px-2 text-center"><span class="px-2 py-0.5 rounded-full text-[10px] font-black ${badge}">${esc(r.type)}</span></td>
-            <td class="py-2 px-2 text-center font-bold">${esc(r.heatLot || '-')} <span class="text-slate-400">/</span> <span class="text-indigo-700">${esc(r.internalLot || '-')}</span></td>
+            <td class="py-2 px-2 text-center">${lotHtml}</td>
             <td class="py-2 px-2.5 text-right font-black text-slate-900">${fmt(r.qty)}</td>
             <td class="py-2 px-2 text-slate-600">${esc(r.memo || '')}</td>
             <td class="py-2 px-2 text-center whitespace-nowrap space-x-1">
@@ -1108,17 +1139,23 @@
           </tr>`;
         }).join('') : '<tr><td colspan="6" class="py-8 text-center text-slate-400 font-bold">등록된 원장 내역이 없습니다.</td></tr>';
 
-        // WB 입고마킹
+        // WB 입고마킹 (사내LOT는 마킹 공정 시작 시 부여 — 대기 건은 주간/야간 원클릭 부여 지원)
         const mBody = document.getElementById('wbMarkingBody');
         mBody.innerHTML = state.wbMarkingRows.length ? state.wbMarkingRows.map(r => {
-          const lotBadge = r.internalLot
+          const lotHtml = r.internalLot
             ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black">${esc(r.internalLot)}</span>`
-            : `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-black">마킹대기</span>`;
+            : `<div class="flex flex-col items-center gap-1">
+                 <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-black">마킹대기</span>
+                 <div class="flex gap-1">
+                   <button type="button" data-wbm-assign-day="${r.rowNumber}" title="${todayDayLot} 부여" class="px-1.5 py-0.5 rounded bg-amber-50 hover:bg-amber-200 border border-amber-200 text-amber-900 text-[10px] font-black">☀️주간</button>
+                   <button type="button" data-wbm-assign-night="${r.rowNumber}" title="${todayNightLot} 부여" class="px-1.5 py-0.5 rounded bg-indigo-50 hover:bg-indigo-200 border border-indigo-200 text-indigo-900 text-[10px] font-black">🌙야간</button>
+                 </div>
+               </div>`;
           return `<tr class="hover:bg-slate-50">
             <td class="py-2 px-2.5 text-center font-bold text-slate-600">${esc(r.date)}</td>
             <td class="py-2 px-2 text-center font-black text-slate-900">${esc(r.heatLot)}</td>
             <td class="py-2 px-2 text-right font-black">${fmt(r.inQty)} <span class="text-rose-600 font-bold">/ ${fmt(r.defectQty)}</span></td>
-            <td class="py-2 px-2 text-center">${lotBadge}</td>
+            <td class="py-2 px-2 text-center">${lotHtml}</td>
             <td class="py-2 px-2 text-slate-600">${esc(r.memo || '')}</td>
             <td class="py-2 px-2 text-center whitespace-nowrap space-x-1">
               <button type="button" data-wbm-edit="${r.rowNumber}" class="px-2 py-0.5 rounded bg-sky-50 hover:bg-sky-100 text-sky-800 text-[10px] font-black">수정</button>
@@ -1507,6 +1544,18 @@
             b.className = `wb-type-btn step-btn ${cls} py-2 rounded-xl border text-xs font-black transition`;
           }
         });
+        const isWh = t === '창고입고';
+        const wrap = document.getElementById('wblInternalLotWrap');
+        const grid = document.getElementById('wblFieldsGrid');
+        if (wrap) wrap.classList.toggle('hidden', !isWh);
+        if (grid) {
+          grid.classList.toggle('sm:grid-cols-4', isWh);
+          grid.classList.toggle('sm:grid-cols-3', !isWh);
+        }
+        if (!isWh) {
+          const inp = document.getElementById('wblInternalLot');
+          if (inp) inp.value = '';
+        }
       }
       document.querySelectorAll('.wb-type-btn').forEach(b => b.addEventListener('click', () => setWbType(b.dataset.wbType)));
 
@@ -1532,7 +1581,7 @@
           date: document.getElementById('wblDate').value || todayISO(),
           type: wbSelectedType,
           heatLot,
-          internalLot: document.getElementById('wblInternalLot').value.trim(),
+          internalLot: wbSelectedType === '창고입고' ? document.getElementById('wblInternalLot').value.trim().toUpperCase() : '',
           qty,
           memo: document.getElementById('wblMemo').value.trim()
         };
@@ -1563,7 +1612,7 @@
           setWbType(row.type || '외주발송');
           document.getElementById('wblDate').value = row.date || todayISO();
           document.getElementById('wblHeatLot').value = row.heatLot || '';
-          document.getElementById('wblInternalLot').value = row.internalLot || '';
+          document.getElementById('wblInternalLot').value = row.type === '창고입고' ? (row.internalLot || '') : '';
           document.getElementById('wblQty').value = row.qty || '';
           document.getElementById('wblMemo').value = row.memo || '';
           document.getElementById('wbLedgerTitle').textContent = `✏️ WB 원장 수정 (${rNum}행)`;
@@ -1588,6 +1637,7 @@
         document.getElementById('wbMarkTitle').textContent = '🏷️ 윙부싱 입고 · 마킹 LOT 관리';
         document.getElementById('btnWbmSubmit').textContent = '+ 입고 등록';
         document.getElementById('btnWbmCancel').classList.add('hidden');
+        document.getElementById('wbmInternalEditRow').classList.add('hidden');
         document.getElementById('wbmDate').value = todayISO();
         document.getElementById('wbmHeatLot').value = '';
         document.getElementById('wbmInQty').value = '';
@@ -1596,21 +1646,30 @@
         document.getElementById('wbmMemo').value = '';
       }
       document.getElementById('btnWbmCancel').addEventListener('click', resetWbmForm);
+      document.getElementById('btnWbmAutoDay').addEventListener('click', () => {
+        document.getElementById('wbmInternalLot').value = computeWbInternalLot('day');
+      });
+      document.getElementById('btnWbmAutoNight').addEventListener('click', () => {
+        document.getElementById('wbmInternalLot').value = computeWbInternalLot('night');
+      });
+      document.getElementById('btnWbmClearInternal').addEventListener('click', () => {
+        document.getElementById('wbmInternalLot').value = '';
+      });
 
       document.getElementById('btnWbmSubmit').addEventListener('click', () => {
         const heatLot = document.getElementById('wbmHeatLot').value.trim();
         const inQty = Number(document.getElementById('wbmInQty').value) || 0;
         if (!heatLot) return showToast('소재LOT를 입력해 주세요.', 'error');
         if (inQty <= 0) return showToast('입고수량을 1 이상 입력해 주세요.', 'error');
+        const isEdit = wbmEditRow != null;
         const rec = {
           date: document.getElementById('wbmDate').value || todayISO(),
           heatLot,
           inQty,
           defectQty: Number(document.getElementById('wbmDefectQty').value) || 0,
-          internalLot: document.getElementById('wbmInternalLot').value.trim(),
+          internalLot: isEdit ? document.getElementById('wbmInternalLot').value.trim().toUpperCase() : '',
           memo: document.getElementById('wbmMemo').value.trim()
         };
-        const isEdit = wbmEditRow != null;
         const rNum = wbmEditRow;
         sendPost(
           { type: isEdit ? 'invUpdate' : 'invAdd', sheetKey: 'wbMarking', rowNumber: rNum, record: rec },
@@ -1622,12 +1681,30 @@
               state.wbMarkingRows.unshift(Object.assign({ rowNumber: Date.now() }, rec));
             }
           },
-          isEdit ? '입고마킹 수정 완료' : '입고마킹 등록 완료'
+          isEdit ? '입고마킹 수정 완료' : '입고 등록 완료 (사내LOT는 마킹 시작 시 부여)'
         );
         resetWbmForm();
       });
 
       document.getElementById('wbMarkingBody').addEventListener('click', (e) => {
+        const assignDayBtn = e.target.closest('[data-wbm-assign-day]');
+        const assignNightBtn = e.target.closest('[data-wbm-assign-night]');
+        if (assignDayBtn || assignNightBtn) {
+          const shift = assignNightBtn ? 'night' : 'day';
+          const rNum = Number((assignNightBtn || assignDayBtn).dataset[assignNightBtn ? 'wbmAssignNight' : 'wbmAssignDay']);
+          const row = state.wbMarkingRows.find(r => r.rowNumber === rNum);
+          if (!row) return;
+          const genLot = computeWbInternalLot(shift);
+          const shiftLabel = shift === 'night' ? '야간(-2)' : '주간(-1)';
+          if (!confirm(`소재LOT [${row.heatLot}]에 마킹 사내LOT [${genLot}] (${shiftLabel})를 부여할까요?`)) return;
+          const rec = Object.assign({}, row, { internalLot: genLot });
+          sendPost(
+            { type: 'invUpdate', sheetKey: 'wbMarking', rowNumber: rNum, record: rec },
+            () => { row.internalLot = genLot; },
+            `마킹 사내LOT [${genLot}] 부여 완료`
+          );
+          return;
+        }
         const editBtn = e.target.closest('[data-wbm-edit]');
         if (editBtn) {
           const rNum = Number(editBtn.dataset.wbmEdit);
@@ -1640,6 +1717,7 @@
           document.getElementById('wbmDefectQty').value = row.defectQty || 0;
           document.getElementById('wbmInternalLot').value = row.internalLot || '';
           document.getElementById('wbmMemo').value = row.memo || '';
+          document.getElementById('wbmInternalEditRow').classList.remove('hidden');
           document.getElementById('wbMarkTitle').textContent = `✏️ 입고마킹 수정 (${rNum}행)`;
           document.getElementById('btnWbmSubmit').textContent = '💾 저장';
           document.getElementById('btnWbmCancel').classList.remove('hidden');

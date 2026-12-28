@@ -1642,13 +1642,29 @@
         });
       });
 
-      // 윙부싱 QR 없는 LOT 버튼 로드 (마킹: 빈 사내LOT 행 → 당일 Dxxx-N 자동생성 / 2~5공정: 확정된 사내LOT 표시)
+      // 윙부싱 사내LOT 계산: 2026=D, 2027=E, 2028=F... + 연간일수(001~366) + (-1 주간 / -2 야간)
+      function computeWbInternalLot(shift) {
+        const now = new Date();
+        // 야간작업 중 자정(00:00~07:59) 경과 시 전날 야간조 작업일 기준으로 유지
+        if (shift === 'night' && now.getHours() < 8) {
+          now.setDate(now.getDate() - 1);
+        }
+        const y = now.getFullYear();
+        const m = now.getMonth() + 1;
+        const d = now.getDate();
+        const yearChar = String.fromCharCode(68 + (y - 2026));
+        const dayOfYear = Math.round((Date.UTC(y, m - 1, d) - Date.UTC(y, 0, 1)) / 86400000) + 1;
+        const suffix = shift === 'night' ? '2' : '1';
+        return yearChar + String(dayOfYear).padStart(3, '0') + '-' + suffix;
+      }
+
+      // 윙부싱 QR 없는 LOT 버튼 로드 (마킹: 빈 사내LOT 행 → 연도알파벳+연간일수+(-1 주간/-2 야간) 자동생성 / 2~5공정: 확정된 사내LOT 표시)
       const btnLoadWbLots = document.getElementById('btnLoadWbLots');
       if (btnLoadWbLots) {
         btnLoadWbLots.addEventListener('click', () => {
           const wrap = document.getElementById('wbLotButtons');
           wrap.innerHTML = '<span class="text-xs font-bold text-indigo-600">LOT 조회 중...</span>';
-          fetch(`${GOOGLE_SHEET_URL}?action=wingBushLots`)
+          fetch(`${GOOGLE_SHEET_URL}?action=wingBushLots&shift=${encodeURIComponent(currentShift)}`)
             .then(r => r.json())
             .then(res => {
               if (!res || !res.ok || !Array.isArray(res.lots)) {
@@ -1656,7 +1672,8 @@
                 return;
               }
               const isMarking = currentPresetKey === 'wb_marking';
-              const nextInternal = res.nextInternalLot || 'D001-1';
+              const nextInternal = computeWbInternalLot(currentShift);
+              const shiftTag = currentShift === 'night' ? '야간' : '주간';
               const list = isMarking
                 ? res.lots.filter(x => !x.internalLot)
                 : res.lots.filter(x => x.internalLot);
@@ -1670,7 +1687,7 @@
 
               wrap.innerHTML = list.map(item => {
                 const label = isMarking
-                  ? `소재: ${escapeHtml(item.heatLot)} → ${escapeHtml(nextInternal)} (${item.inQty}EA)`
+                  ? `소재: ${escapeHtml(item.heatLot)} → ${escapeHtml(nextInternal)} (${shiftTag} · ${item.inQty}EA)`
                   : `${escapeHtml(item.heatLot)} / ${escapeHtml(item.internalLot)}`;
                 const useInternal = isMarking ? nextInternal : item.internalLot;
                 return `<button type="button" data-wb-heat="${escapeHtml(item.heatLot)}" data-wb-internal="${escapeHtml(useInternal)}" data-wb-qty="${item.inQty || 0}" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black shadow-sm transition">${label}</button>`;
@@ -1688,7 +1705,7 @@
                   if (inQty > 0) document.getElementById('goodQtyInput').value = inQty;
                   document.getElementById('defectQtyInput').value = 0;
                   showToast(isMarking
-                    ? `[마킹] 소재 ${heatLot} → 사내LOT ${internalLot} 자동 세팅`
+                    ? `[마킹·${shiftTag}] 소재 ${heatLot} → 사내LOT ${internalLot} 자동 세팅`
                     : `[WING BUSH] ${heatLot} / ${internalLot} 선택 완료`);
                 });
               });

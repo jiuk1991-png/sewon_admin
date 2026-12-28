@@ -19,47 +19,42 @@
       border-color: #0d9488;
     }
     .brush-btn.active {
-      ring: 2px;
       border-color: #0f172a;
-      box-shadow: 0 0 0 2px rgba(15, 23, 42, 0.2);
+      box-shadow: 0 0 0 2px rgba(15, 23, 42, 0.22);
     }
     .kpi-btn.active {
       border-color: #0d9488;
       box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.16);
     }
 
-    /* 결재 엑셀 표 스타일 */
+    /* 결재 엑셀 표 스타일 (화면: 절대 안 잘리는 넉넉한 폭) */
     .sheet-table {
       border-collapse: collapse;
       width: 100%;
-      font-size: 11px;
+      font-size: 12px;
     }
     .sheet-table th, .sheet-table td {
       border: 1px solid #94a3b8;
-      padding: 2px 4px;
+      padding: 3px 5px;
       vertical-align: middle;
+      white-space: nowrap;
     }
     .sheet-table th {
       background-color: #f1f5f9;
       font-weight: 800;
       color: #1e293b;
       text-align: center;
-      white-space: nowrap;
     }
     .sheet-table th.th-pink {
       background-color: #fce7f3;
       color: #831843;
-    }
-    .sheet-table th.th-blue {
-      background-color: #e0f2fe;
-      color: #0c4a6e;
     }
     .cell-inp {
       width: 100%;
       background: transparent;
       border: none;
       outline: none;
-      font-size: 11px;
+      font-size: 12px;
       font-weight: 700;
       padding: 2px 3px;
       min-width: 0;
@@ -75,6 +70,14 @@
     .cell-center {
       text-align: center;
     }
+
+    /* 인쇄 시 순수 텍스트 span만 표시 (input 잘림 원천 차단) */
+    .print-val {
+      display: none;
+      white-space: nowrap;
+      font-weight: 700;
+    }
+
     /* 일별 셀 상태: 기종교환(노랑) / 종료(회색) */
     td.day-change { background-color: #fef08a !important; }
     td.day-end { background-color: #cbd5e1 !important; color: #475569; }
@@ -90,37 +93,105 @@
       text-align: center;
     }
 
-    /* A4 가로 인쇄 최적화 */
+    /* ==================== A4 가로 딱 1장 자동 맞춤 인쇄 ==================== */
     @media print {
-      @page { size: A4 landscape; margin: 7mm; }
-      body { background: #ffffff !important; color: #000000 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      @page { size: A4 landscape; margin: 5mm; }
+      html, body {
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #ffffff !important;
+        color: #000000 !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+        overflow: visible !important;
+      }
       .no-print { display: none !important; }
-      #weeklyPanel { padding: 0 !important; margin: 0 !important; max-width: none !important; }
-      #approvalDoc { border: none !important; box-shadow: none !important; padding: 0 !important; border-radius: 0 !important; }
-      .sheet-table { font-size: 9.5px !important; }
-      .sheet-table th, .sheet-table td { padding: 1.5px 3px !important; border-color: #475569 !important; }
-      .cell-inp { font-size: 9.5px !important; padding: 0 2px !important; }
-      .sec-block { break-inside: avoid; page-break-inside: avoid; }
-      .print-grid-2 { display: grid !important; grid-template-columns: 72% 28% !important; gap: 6px !important; }
+      .page-outer {
+        max-width: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+      #weeklyPanel {
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      #approvalDoc {
+        width: 1560px !important;
+        max-width: none !important;
+        border: none !important;
+        box-shadow: none !important;
+        border-radius: 0 !important;
+        padding: 4px 6px !important;
+        margin: 0 auto !important;
+        zoom: var(--print-zoom, 0.685);
+      }
+      #approvalDoc .doc-header-wrap {
+        padding-bottom: 6px !important;
+        margin-bottom: 6px !important;
+      }
+      #weeklyBlocksContainer {
+        gap: 6px !important;
+      }
+      #weeklyBlocksContainer > .sec-block {
+        margin-top: 6px !important;
+        break-inside: avoid;
+      }
+      .print-grid-2 {
+        display: grid !important;
+        grid-template-columns: 1095px 445px !important;
+        gap: 14px !important;
+        align-items: start !important;
+      }
+      .print-grid-2 > div {
+        overflow: visible !important;
+        min-width: 0 !important;
+      }
+      .sheet-table {
+        min-width: 0 !important;
+        width: 100% !important;
+        font-size: 10px !important;
+        line-height: 1.25 !important;
+      }
+      .sheet-table th, .sheet-table td {
+        min-width: 0 !important;
+        padding: 2px 3.5px !important;
+        border-color: #475569 !important;
+        white-space: nowrap !important;
+      }
+      /* 인쇄 시 input 숨기고 순수 텍스트 span 표시 → 글자 잘림 0% */
+      .cell-inp,
+      .title-inp,
+      .note-inp,
+      .wb-base-inp {
+        display: none !important;
+      }
+      .print-val {
+        display: inline-block !important;
+      }
+      .print-val-block {
+        display: block !important;
+      }
+      .sec-title {
+        font-size: 11.5px !important;
+        margin-bottom: 2px !important;
+      }
     }
   </style>
 </head>
 <body class="bg-slate-100 text-slate-900 min-h-screen">
-  <div class="max-w-[1520px] mx-auto p-3 sm:p-4 space-y-3">
+  <div class="page-outer max-w-[1640px] mx-auto p-3 sm:p-4 space-y-3">
 
     <!-- ==================== 상단 헤더 & 2개 탭 (인쇄 시 숨김) ==================== -->
     <header class="no-print bg-slate-900 text-white rounded-2xl p-4 shadow-md flex flex-col xl:flex-row xl:items-center justify-between gap-3">
-      <div class="flex flex-wrap items-center gap-3">
-        <div>
-          <div class="flex items-center gap-2 flex-wrap">
-            <h1 class="text-lg sm:text-xl font-black">📊 생산현황판 · 주간 생산실적 및 계획</h1>
-            <span id="syncStatusBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-teal-500 text-white">시트 연동</span>
-            <span id="dirtyBadge" class="hidden px-2.5 py-0.5 rounded-full text-[11px] font-black bg-amber-400 text-slate-950">● 미저장 변경</span>
-          </div>
-          <p class="text-[11px] text-slate-300 mt-0.5">
-            웹에서 계획을 직접 등록·수정하면 구글 시트(<code>주간생산계획</code> / <code>생산계획</code>)에 저장되고, 현장 <code>생산기록</code> 월 누적 실적이 자동 집계됩니다.
-          </p>
+      <div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <h1 class="text-lg sm:text-xl font-black">📊 생산현황판 · 주간 생산실적 및 계획</h1>
+          <span id="syncStatusBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-teal-500 text-white">시트 연동</span>
+          <span id="dirtyBadge" class="hidden px-2.5 py-0.5 rounded-full text-[11px] font-black bg-amber-400 text-slate-950">● 미저장 변경</span>
         </div>
+        <p class="text-[11px] text-slate-300 mt-0.5">
+          웹에서 계획을 직접 수정하면 구글 시트(<code>주간생산계획</code> / <code>생산계획</code>)에 저장되고, 현장 <code>생산기록</code> 월 누적 실적이 자동 집계됩니다.
+        </p>
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
@@ -131,6 +202,9 @@
       </div>
     </header>
 
+    <!-- 공통 품목마스터 자동완성 리스트 -->
+    <datalist id="masterModelList"></datalist>
+
     <!-- ====================================================================== -->
     <!-- TAB 1: 주간 생산실적 및 계획 (엑셀 결재 서류 구조) -->
     <!-- ====================================================================== -->
@@ -138,7 +212,6 @@
       <!-- 주차 컨트롤 & 브러시 도구바 (인쇄 시 숨김) -->
       <section class="no-print bg-white rounded-2xl border border-slate-200 p-3 shadow-sm flex flex-col gap-2.5">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <!-- 좌측: 주차/날짜 선택 -->
           <div class="flex flex-wrap items-center gap-2">
             <select id="selYear" class="h-9 px-2.5 rounded-xl border border-slate-300 bg-white text-xs font-black">
               <option value="2026">2026년</option>
@@ -162,12 +235,11 @@
             </select>
           </div>
 
-          <!-- 우측: 액션 버튼 -->
           <div class="flex flex-wrap items-center gap-1.5">
             <button id="btnCopyPrevWeek" type="button" class="h-9 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-black transition">📋 지난주 복사</button>
             <button id="btnApplyActuals" type="button" class="h-9 px-3 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-800 text-xs font-black transition">⚡ 월 누적실적 자동반영</button>
             <button id="btnSaveWeekly" type="button" class="h-9 px-4 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs sm:text-sm font-black shadow transition">💾 구글시트 저장</button>
-            <button id="btnPrintWeekly" type="button" class="h-9 px-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-black shadow transition">🖨️ A4 결재서류 출력</button>
+            <button id="btnPrintWeekly" type="button" class="h-9 px-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-black shadow transition">🖨️ A4 1장 결재출력</button>
           </div>
         </div>
 
@@ -178,28 +250,30 @@
             <button type="button" data-brush="edit" class="brush-btn active px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-slate-800 text-[11px] font-black transition">✏️ 숫자 입력</button>
             <button type="button" data-brush="change" class="brush-btn px-2.5 py-1 rounded-lg border border-amber-300 bg-yellow-200 text-slate-900 text-[11px] font-black transition">🟡 기종교환 칠하기</button>
             <button type="button" data-brush="end" class="brush-btn px-2.5 py-1 rounded-lg border border-slate-400 bg-slate-300 text-slate-900 text-[11px] font-black transition">⬜ 종료 칠하기</button>
-            <span class="text-[11px] font-semibold text-slate-400 ml-1 hidden sm:inline">※ 칠하기 선택 후 일별 목표량 칸을 클릭하면 색상이 토글됩니다.</span>
+            <span class="text-[11px] font-semibold text-slate-400 ml-1 hidden md:inline">※ 기종변경 시 기존 기종 행은 두고 '+ 설비/기종 추가'로 새 품번을 넣으면 둘 다 월 누적실적이 자동 집계됩니다.</span>
           </div>
           <span id="weeklyUpdatedText" class="text-[11px] font-bold text-slate-400">-</span>
         </div>
       </section>
 
-      <!-- ==================== A4 결재 서류 본문 ==================== -->
+      <!-- ==================== A4 1장 결재 서류 본문 ==================== -->
       <article id="approvalDoc" class="bg-white rounded-2xl border border-slate-300 shadow-sm p-4 sm:p-5 space-y-4">
         <!-- 문서 최상단: 제목 + 3칸 결재란 (주임 / 차장 / 상무) -->
-        <div class="flex items-start justify-between gap-4 border-b-2 border-slate-800 pb-3">
-          <div class="text-xs space-y-1 pt-1 min-w-[160px]">
-            <div class="font-extrabold text-slate-600">단위 : EA</div>
+        <div class="doc-header-wrap flex items-start justify-between gap-4 border-b-2 border-slate-800 pb-3">
+          <div class="text-xs space-y-1 pt-1 min-w-[180px]">
+            <div class="font-extrabold text-slate-700">단위 : EA</div>
             <div class="flex items-center gap-1">
               <span class="text-[11px] font-bold text-slate-500">소재기준:</span>
-              <input id="inpMaterialNote" type="text" value="26. 12. 28 소재수량 입력" class="border-b border-slate-300 text-[11px] font-black text-slate-800 w-36 focus:outline-none focus:border-teal-600" />
+              <input id="inpMaterialNote" type="text" value="26. 12. 28 소재수량 입력" class="note-inp border-b border-slate-300 text-[11px] font-black text-slate-800 w-40 focus:outline-none focus:border-teal-600" />
+              <span id="printMaterialNote" class="print-val text-[11px] font-black text-slate-900"></span>
             </div>
           </div>
 
-          <div class="flex-1 text-center pt-1">
-            <input id="inpDocTitle" type="text" value="12월 5주 생산실적 및 계획" class="w-full text-center text-xl sm:text-2xl font-black text-slate-900 bg-transparent border-b border-transparent hover:border-slate-300 focus:border-teal-600 focus:outline-none" />
-            <div class="flex items-center justify-center gap-3 mt-1 text-[11px] font-bold text-slate-500">
-              <span>금주 기간: <strong id="docWeekRange" class="text-slate-800 tabular">-</strong></span>
+          <div class="flex-1 text-center pt-0.5">
+            <input id="inpDocTitle" type="text" value="12월 5주 생산실적 및 계획" class="title-inp w-full text-center text-xl sm:text-2xl font-black text-slate-900 bg-transparent border-b border-transparent hover:border-slate-300 focus:border-teal-600 focus:outline-none" />
+            <div id="printDocTitle" class="print-val print-val-block text-2xl font-black text-slate-950 text-center"></div>
+            <div class="flex items-center justify-center gap-3 mt-1 text-[11px] font-bold text-slate-600">
+              <span>금주 기간: <strong id="docWeekRange" class="text-slate-900 tabular">-</strong></span>
               <span class="inline-flex items-center gap-1"><span class="inline-block w-3 h-3 rounded-sm bg-yellow-200 border border-amber-400"></span>기종교환</span>
               <span class="inline-flex items-center gap-1"><span class="inline-block w-3 h-3 rounded-sm bg-slate-300 border border-slate-500"></span>종료</span>
             </div>
@@ -215,9 +289,9 @@
                 <th class="w-16 h-6 bg-slate-100 font-black text-slate-800">상무</th>
               </tr>
               <tr>
-                <td class="h-12 bg-white"></td>
-                <td class="h-12 bg-white"></td>
-                <td class="h-12 bg-white"></td>
+                <td class="h-11 bg-white"></td>
+                <td class="h-11 bg-white"></td>
+                <td class="h-11 bg-white"></td>
               </tr>
             </tbody>
           </table>
@@ -232,7 +306,6 @@
     <!-- TAB 2: 납기 신호등 관리 (기존 생산계획 시트 직접 등록/수정/삭제) -->
     <!-- ====================================================================== -->
     <div id="duedatePanel" class="hidden space-y-4">
-      <!-- 납기 상태 신호등 요약 카드 -->
       <section class="grid grid-cols-2 lg:grid-cols-5 gap-3">
         <button type="button" data-filter="all" class="kpi-btn active bg-white rounded-2xl border-2 border-slate-200 p-3.5 text-left shadow-sm transition">
           <div class="text-xs font-extrabold text-slate-500">📋 전체 계획</div>
@@ -256,7 +329,6 @@
         </button>
       </section>
 
-      <!-- 생산계획 직접 등록/수정 카드 -->
       <section class="no-print bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
         <div class="flex items-center justify-between">
           <h2 id="dueFormTitle" class="text-sm sm:text-base font-black text-slate-900">➕ 납기 생산계획 등록 (구글시트 <code>생산계획</code> 직접 저장)</h2>
@@ -273,8 +345,7 @@
           </div>
           <div>
             <label class="block text-[11px] font-extrabold text-slate-600 mb-1">품번 *</label>
-            <input id="duePartNo" list="dueMasterList" type="text" placeholder="09543632A" class="w-full h-9 px-2.5 rounded-xl border border-slate-300 text-xs font-black" />
-            <datalist id="dueMasterList"></datalist>
+            <input id="duePartNo" list="masterModelList" type="text" placeholder="09543632A" class="w-full h-9 px-2.5 rounded-xl border border-slate-300 text-xs font-black" />
           </div>
           <div>
             <label class="block text-[11px] font-extrabold text-slate-600 mb-1">품명</label>
@@ -295,7 +366,6 @@
         </div>
       </section>
 
-      <!-- 납기 테이블 -->
       <section class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <input id="dueSearchInput" type="text" class="w-full sm:w-72 h-9 px-3.5 rounded-xl border border-slate-300 text-xs font-bold focus:outline-none focus:border-teal-500" placeholder="🔍 품번, 품명, 비고 검색..." />
@@ -357,7 +427,7 @@
         toastTimer = setTimeout(() => { el.classList.remove('opacity-100'); el.classList.add('opacity-0'); }, 2400);
       }
 
-      // ==================== 기본 엑셀 결재서류 템플릿 (6개 설비 라인 + 우측 보조표) ====================
+      // ==================== 기본 엑셀 결재서류 템플릿 (현장 키오스크 실제 설비명 통일!) ====================
       function createDefaultWeeklyData(year, month, week, startMonday) {
         return {
           title: `${month}월 ${week}주 생산실적 및 계획`,
@@ -375,7 +445,6 @@
                 { equip: '면삭 & 포장', model: '20W4-8', matchKey: 'wb_facePack', plan: 40000, material: '', actual: 0, days: [8000, 8000, 8000, 8000, '', ''], dayFlags: ['', '', '', '', '', ''], note: '' }
               ],
               wbStockBase: 70172,
-              wbStockNote: `${pad2(month)}.${pad2(new Date().getDate())} 08:00 기준`,
               wbWeeks: [
                 { label: '1주', prod: 34708, shipPlan: 32000, shipDone: 32000 },
                 { label: '2주', prod: 37566, shipPlan: 32000, shipDone: 32000 },
@@ -386,7 +455,7 @@
             },
             {
               id: 'skirt',
-              title: '2. SKIRT 전용기',
+              title: '2. SKIRT 전용기 (핀홀 1~12호기)',
               mode: 'standard',
               rightType: 'nextPlan',
               rows: [
@@ -405,11 +474,11 @@
             },
             {
               id: 'top',
-              title: '3. QSK Top',
+              title: '3. QSK Top (선삭_CNC)',
               mode: 'standard',
               rightType: 'topStock',
               rows: [
-                { equip: '1,2,3호기 탱핑,포장', model: 'P6148T11', matchKey: 'P6148T11', plan: 4912, material: 452, actual: 4460, days: [165, 165, 120, 165, '', ''], dayFlags: ['', '', 'change', '', '', ''], ship1Date: '12월 29일', ship1Qty: '완료', ship2Date: '12월 29일', ship2Qty: '810' }
+                { equip: 'CNC 1~3호기', model: 'P6148T11', matchKey: 'P6148T11', plan: 4912, material: 452, actual: 4460, days: [165, 165, 120, 165, '', ''], dayFlags: ['', '', 'change', '', '', ''], ship1Date: '12월 29일', ship1Qty: '완료', ship2Date: '12월 29일', ship2Qty: '810' }
               ],
               nextPlans: [
                 { inDate: '입고대기', model: 'P6249T00', qty: '3,142', shipDate: '01월 07일', shipQty: '540', matQty: '4,912' }
@@ -417,13 +486,13 @@
             },
             {
               id: 'lvd_mct',
-              title: '4. LVD MCT',
+              title: '4. LVD MCT (MCT 19·20·23·24호기)',
               mode: 'standard',
               rightType: 'nextPlan',
               rows: [
-                { equip: '1호기', model: 'K9K', matchKey: '09542264', plan: 70196, material: 12860, actual: 57336, days: [2100, 2100, 1900, 2100, '', ''], dayFlags: ['', '', '', '', '', ''], ship1Date: '', ship1Qty: '', ship2Date: '', ship2Qty: '' },
-                { equip: '2호기', model: 'TOYOTA', matchKey: 'TOYOTA', plan: 29800, material: 46300, actual: 0, days: [2100, 2100, 1900, 2100, '', ''], dayFlags: ['', '', '', '', '', ''], ship1Date: '12월 29일', ship1Qty: '4,288', ship2Date: '-', ship2Qty: '-' },
-                { equip: '3~4호기', model: 'M9R', matchKey: '09543201', plan: 377926, material: 13861, actual: 364065, days: [4200, 4200, 3800, 4200, '', ''], dayFlags: ['', '', '', '', '', ''], ship1Date: '12월 29일', ship1Qty: '6,000', ship2Date: '01월 05일', ship2Qty: '16,170' }
+                { equip: 'MCT 19호기', model: 'K9K', matchKey: '09542264', plan: 70196, material: 12860, actual: 57336, days: [2100, 2100, 1900, 2100, '', ''], dayFlags: ['', '', '', '', '', ''], ship1Date: '', ship1Qty: '', ship2Date: '', ship2Qty: '' },
+                { equip: 'MCT 20호기', model: 'TOYOTA', matchKey: 'TOYOTA', plan: 29800, material: 46300, actual: 0, days: [2100, 2100, 1900, 2100, '', ''], dayFlags: ['', '', '', '', '', ''], ship1Date: '12월 29일', ship1Qty: '4,288', ship2Date: '-', ship2Qty: '-' },
+                { equip: 'MCT 23~24호기', model: 'M9R', matchKey: '09543201', plan: 377926, material: 13861, actual: 364065, days: [4200, 4200, 3800, 4200, '', ''], dayFlags: ['', '', '', '', '', ''], ship1Date: '12월 29일', ship1Qty: '6,000', ship2Date: '01월 05일', ship2Qty: '16,170' }
               ],
               nextPlans: [
                 { inDate: '', model: 'K9K', qty: '', shipDate: '', shipQty: '', matQty: '70,196' },
@@ -433,11 +502,11 @@
             },
             {
               id: 'lvd_auto',
-              title: '5. LVD 자동',
+              title: '5. LVD 자동 (자동 1~2호기)',
               mode: 'standard',
               rightType: 'nextPlan',
               rows: [
-                { equip: '1~2호기', model: '6.7L', matchKey: '09356882', plan: 305053, material: 5871, actual: 299182, days: [8200, 8200, 7200, 8200, '', ''], dayFlags: ['', '', '', '', '', ''], ship1Date: '12월 29일', ship1Qty: '완료', ship2Date: '01월 05일', ship2Qty: '24,000' }
+                { equip: '자동 1~2호기', model: '6.7L', matchKey: '09356882', plan: 305053, material: 5871, actual: 299182, days: [8200, 8200, 7200, 8200, '', ''], dayFlags: ['', '', '', '', '', ''], ship1Date: '12월 29일', ship1Qty: '완료', ship2Date: '01월 05일', ship2Qty: '24,000' }
               ],
               nextPlans: [
                 { inDate: '', model: '6.7L', qty: '', shipDate: '', shipQty: '', matQty: '305,053' }
@@ -445,11 +514,11 @@
             },
             {
               id: 'acadia',
-              title: '6. ACADIA 면삭',
+              title: '6. ACADIA 면삭 (MCT 9·14호기)',
               mode: 'standard',
               rightType: 'markingStock',
               rows: [
-                { equip: '1~2호기', model: '6125', matchKey: '09356125', plan: 48544, material: 0, actual: 40367, days: [2400, 2400, 2000, 2400, '', ''], dayFlags: ['', '', '', '', '', ''], ship1Date: '12월 29일', ship1Qty: '완료', ship2Date: '01월 05일', ship2Qty: '완료' }
+                { equip: 'MCT 9·14호기', model: '6125', matchKey: '09356125', plan: 48544, material: 0, actual: 40367, days: [2400, 2400, 2000, 2400, '', ''], dayFlags: ['', '', '', '', '', ''], ship1Date: '12월 29일', ship1Qty: '완료', ship2Date: '01월 05일', ship2Qty: '완료' }
               ],
               nextPlans: [
                 { inDate: '', model: '마킹재고', qty: '', shipDate: '', shipQty: '', matQty: '39,586' }
@@ -461,7 +530,7 @@
 
       // ==================== 전역 상태 ====================
       let currentTab = 'weekly';
-      let brushMode = 'edit'; // 'edit' | 'change' | 'end'
+      let brushMode = 'edit';
       let isDirty = false;
       let weeklyData = null;
       let latestMonthlyActuals = null;
@@ -469,7 +538,6 @@
       let savedWeeksList = [];
       let masterItems = [];
 
-      // 납기 탭 상태
       let allDuePlans = [];
       let activeDueFilter = 'all';
       let dueEditRow = null;
@@ -482,7 +550,7 @@
       // ==================== 주차 날짜 계산 ====================
       function getMondayForYearMonthWeek(year, month, week) {
         const firstDay = new Date(year, month - 1, 1);
-        const dow = firstDay.getDay(); // 0=Sun..6=Sat
+        const dow = firstDay.getDay();
         const offsetToMon = dow === 0 ? -6 : (1 - dow);
         const week1Mon = new Date(year, month - 1, 1 + offsetToMon);
         const target = new Date(week1Mon);
@@ -492,23 +560,15 @@
 
       function getCurrentWeekMeta() {
         const now = getTodayDate();
-        const y = now.getFullYear();
-        const m = now.getMonth() + 1;
-        const w = Math.min(5, Math.ceil(now.getDate() / 7));
-        return { y, m, w };
+        return { y: now.getFullYear(), m: now.getMonth() + 1, w: Math.min(5, Math.ceil(now.getDate() / 7)) };
       }
 
       function getSelectedWeekKey() {
-        const y = document.getElementById('selYear').value;
-        const m = pad2(document.getElementById('selMonth').value);
-        const w = document.getElementById('selWeek').value;
-        return `${y}-${m}-W${w}`;
+        return `${document.getElementById('selYear').value}-${pad2(document.getElementById('selMonth').value)}-W${document.getElementById('selWeek').value}`;
       }
 
       function getSelectedMonthKey() {
-        const y = document.getElementById('selYear').value;
-        const m = pad2(document.getElementById('selMonth').value);
-        return `${y}_${m}`;
+        return `${document.getElementById('selYear').value}_${pad2(document.getElementById('selMonth').value)}`;
       }
 
       function getSixDayLabels(mondayStr) {
@@ -522,24 +582,76 @@
         return out;
       }
 
-      // ==================== 현장 월간 누적 실적 자동 매칭 ====================
-      function lookupActualForRow(secId, row, actuals) {
+      // ==================== 계획표 설비명 → 키오스크 실제 설비명 파서 ====================
+      function expandKioskMachines(secId, equipStr) {
+        const s = String(equipStr || '').replace(/\s+/g, '');
+        const nums = [];
+        // 범위 (예: 1~4, 23~24) 및 콤마/가운뎃점 (예: 9,14 / 9·14)
+        const rangeMatch = s.match(/(\d+)~(\d+)/);
+        if (rangeMatch) {
+          const a = Number(rangeMatch[1]), b = Number(rangeMatch[2]);
+          for (let n = a; n <= b; n++) nums.push(n);
+        } else {
+          const allN = s.match(/\d+/g);
+          if (allN) allN.forEach(x => nums.push(Number(x)));
+        }
+        if (secId === 'skirt') return nums.map(n => `핀홀${n}호기`);
+        if (secId === 'lvd_mct') {
+          // 구 명칭(1~4호기)과 실 명칭(MCT 19,20,23,24호기) 모두 매핑
+          const legacyMap = { 1: 19, 2: 20, 3: 23, 4: 24 };
+          return nums.map(n => `MCT${legacyMap[n] || n}호기`);
+        }
+        if (secId === 'lvd_auto') return nums.map(n => `자동${n}호기`);
+        if (secId === 'acadia') {
+          const legacyMap = { 1: 9, 2: 14 };
+          return nums.map(n => `MCT${legacyMap[n] || n}호기`);
+        }
+        if (secId === 'top') return ['선삭_CNC'];
+        return [];
+      }
+
+      // ==================== 현장 월간 누적 실적 스마트 매칭 ====================
+      function normalizeModelKey(row) {
+        return String(row.matchKey || row.model || '').toUpperCase().replace(/\(.*?\)/g, '').trim();
+      }
+
+      function lookupActualForRow(sec, row, actuals) {
         if (!actuals) return null;
-        if (secId === 'wb') {
+        if (sec.id === 'wb') {
           const wb = actuals.wb || {};
           if (row.matchKey === 'wb_keyHole' || String(row.equip).includes('KEY')) return wb.keyHole || 0;
           if (row.matchKey === 'wb_grind' || String(row.equip).includes('연마')) return wb.grind || 0;
           return wb.facePack || 0;
         }
-        const key = String(row.matchKey || row.model || '').toUpperCase().replace(/\(.*?\)/g, '').trim();
+        const key = normalizeModelKey(row);
         if (!key) return null;
+        const alias = key === '6.7L' ? 'FORD SCORPION' : key;
 
-        const map = secId === 'skirt' ? (actuals.byPartPinhole || {})
-          : secId === 'acadia' ? (actuals.byPartFacing || {})
+        // 동일 섹션 내 같은 기종이 2줄 이상 나눠져 있는 경우 → 설비명(byMachineAndPart) 기준으로 분리 집계!
+        const sameModelCount = sec.rows.filter(r => normalizeModelKey(r) === key).length;
+        if (sameModelCount > 1 && actuals.byMachineAndPart) {
+          const kioskMachines = expandKioskMachines(sec.id, row.equip);
+          if (kioskMachines.length > 0) {
+            let sumM = 0, hitM = false;
+            Object.keys(actuals.byMachineAndPart).forEach(mpKey => {
+              const [mName, pPart] = mpKey.split('|');
+              if (!kioskMachines.includes(mName)) return;
+              const target = pPart.startsWith('NAME:') ? pPart.slice(5) : pPart;
+              if (target.includes(key) || key.includes(target) || target.includes(alias)) {
+                sumM += actuals.byMachineAndPart[mpKey];
+                hitM = true;
+              }
+            });
+            if (hitM) return sumM;
+          }
+        }
+
+        // 일반 케이스(1기종=1줄, 기종변경 후 새 품번 추가 포함): 품번 + 공정(핀홀/면삭/전체) 기준 월 누적 집계
+        const map = sec.id === 'skirt' ? (actuals.byPartPinhole || {})
+          : sec.id === 'acadia' ? (actuals.byPartFacing || {})
           : (actuals.byPartAll || {});
 
         if (map[key] != null) return map[key];
-        // 부분 문자열 매칭 (예: 5834E144 -> P5834E144, 6125 -> 09356125, 3632A -> 09543632A)
         let sum = 0, matched = false;
         Object.keys(map).forEach(pNo => {
           if (pNo.includes(key) || key.includes(pNo)) {
@@ -549,9 +661,7 @@
         });
         if (matched) return sum;
 
-        // 품명 매칭 (K9K, M9R, TOYOTA, Ford Scorpion 등)
         const nameMap = actuals.byPartName || {};
-        const alias = key === '6.7L' ? 'FORD SCORPION' : key;
         Object.keys(nameMap).forEach(pName => {
           if (pName.includes(alias) || alias.includes(pName)) {
             sum += nameMap[pName];
@@ -569,7 +679,7 @@
         let updatedCells = 0;
         weeklyData.sections.forEach(sec => {
           sec.rows.forEach(row => {
-            const val = lookupActualForRow(sec.id, row, latestMonthlyActuals);
+            const val = lookupActualForRow(sec, row, latestMonthlyActuals);
             if (val !== null && val > 0) {
               row.actual = val;
               updatedCells++;
@@ -591,12 +701,44 @@
         }
       }
 
+      // ==================== A4 가로 딱 1장 자동 맞춤 스케일 계산 ====================
+      function computePrintZoom() {
+        const doc = document.getElementById('approvalDoc');
+        if (!doc) return;
+        // 인쇄 폭 1560px 기준으로 가로(287mm≈1084px)와 세로(200mm≈755px) 모두 딱 1장에 들어오도록 계산
+        const a4WidthPx = 1072;
+        const a4HeightPx = 740;
+        let totalRows = 0;
+        if (weeklyData && Array.isArray(weeklyData.sections)) {
+          weeklyData.sections.forEach(s => {
+            totalRows += Math.max(s.rows.length, (s.wbWeeks ? s.wbWeeks.length + 1 : (s.nextPlans ? s.nextPlans.length : 0))) + 2;
+          });
+        }
+        // 헤더(~78px) + 섹션당 제목/여백(~22px * 6 = 132px) + 행당(~20.5px)
+        const estimatedPrintHeight = 82 + 132 + (totalRows * 20.5);
+        const zoomW = a4WidthPx / 1560; // ~0.687
+        const zoomH = a4HeightPx / estimatedPrintHeight;
+        const finalZoom = Math.max(0.48, Math.min(zoomW, zoomH));
+        doc.style.setProperty('--print-zoom', finalZoom.toFixed(3));
+      }
+
+      window.addEventListener('beforeprint', () => {
+        syncPrintMirrors();
+        computePrintZoom();
+      });
+
+      function syncPrintMirrors() {
+        document.getElementById('printDocTitle').textContent = document.getElementById('inpDocTitle').value || '';
+        document.getElementById('printMaterialNote').textContent = document.getElementById('inpMaterialNote').value || '';
+      }
+
       // ==================== 주간 결재서류 렌더링 ====================
       function renderWeeklyDoc() {
         if (!weeklyData) return;
         document.getElementById('inpDocTitle').value = weeklyData.title || '';
         document.getElementById('inpMaterialNote').value = weeklyData.materialNote || '';
         document.getElementById('inpStartMonday').value = weeklyData.startMonday || '';
+        syncPrintMirrors();
 
         const dayLabels = getSixDayLabels(weeklyData.startMonday);
         document.getElementById('docWeekRange').textContent = `${dayLabels[0]} ~ ${dayLabels[5]}`;
@@ -608,35 +750,35 @@
         container.innerHTML = weeklyData.sections.map((sec, sIdx) => {
           const isWb = sec.mode === 'wb';
 
-          // 좌측 메인 표
+          // 화면(1280px 이상)에서 가로 스크롤·글자 잘림 없이 딱 맞고, 인쇄 시 print-val 순수 텍스트로 출력
           const leftHead = isWb
             ? `<tr>
-                <th class="w-24">구분</th>
-                <th class="w-20">기종</th>
-                <th class="w-16">작업계획</th>
-                <th class="w-16">소재상태</th>
-                <th class="w-16">작업실적</th>
-                <th class="w-16">잔여량</th>
-                ${dayLabels.map(d => `<th class="th-pink w-14">${d}</th>`).join('')}
-                <th class="th-pink min-w-[90px]">예상 계획</th>
-                <th class="no-print w-7"></th>
+                <th class="min-w-[98px]">구분</th>
+                <th class="min-w-[92px]">기종</th>
+                <th class="min-w-[68px]">작업계획</th>
+                <th class="min-w-[64px]">소재상태</th>
+                <th class="min-w-[68px]">작업실적</th>
+                <th class="min-w-[66px]">잔여량</th>
+                ${dayLabels.map(d => `<th class="th-pink min-w-[58px]">${d}</th>`).join('')}
+                <th class="th-pink min-w-[120px]">예상 계획</th>
+                <th class="no-print w-6"></th>
               </tr>`
             : `<tr>
-                <th rowspan="2" class="w-24">구분</th>
-                <th rowspan="2" class="w-24">기종</th>
-                <th rowspan="2" class="w-16">작업계획</th>
-                <th rowspan="2" class="w-16">소재상태</th>
-                <th rowspan="2" class="w-16">작업실적</th>
-                <th rowspan="2" class="w-16">잔여량</th>
-                ${dayLabels.map(d => `<th rowspan="2" class="th-pink w-14">${d}</th>`).join('')}
+                <th rowspan="2" class="min-w-[100px]">구분</th>
+                <th rowspan="2" class="min-w-[126px]">기종</th>
+                <th rowspan="2" class="min-w-[68px]">작업계획</th>
+                <th rowspan="2" class="min-w-[64px]">소재상태</th>
+                <th rowspan="2" class="min-w-[68px]">작업실적</th>
+                <th rowspan="2" class="min-w-[66px]">잔여량</th>
+                ${dayLabels.map(d => `<th rowspan="2" class="th-pink min-w-[58px]">${d}</th>`).join('')}
                 <th colspan="4" class="th-pink">출하 계획</th>
-                <th rowspan="2" class="no-print w-7"></th>
+                <th rowspan="2" class="no-print w-6"></th>
               </tr>
               <tr>
-                <th class="th-pink w-16">날짜</th>
-                <th class="th-pink w-14">수량(EA)</th>
-                <th class="th-pink w-16">날짜</th>
-                <th class="th-pink w-14">수량(EA)</th>
+                <th class="th-pink min-w-[68px]">날짜</th>
+                <th class="th-pink min-w-[54px]">수량(EA)</th>
+                <th class="th-pink min-w-[68px]">날짜</th>
+                <th class="th-pink min-w-[54px]">수량(EA)</th>
               </tr>`;
 
           const leftRows = sec.rows.map((r, rIdx) => {
@@ -644,30 +786,63 @@
             const actN = parseNum(r.actual);
             const remain = planN - actN;
             const matN = parseNum(r.material);
+            const matDisp = r.material === '' ? '' : (matN < 0 ? `(${fmt(Math.abs(matN))})` : fmt(r.material));
             const matCls = matN < 0 ? 'text-rose-600' : 'text-slate-800';
             const remCls = remain < 0 ? 'text-rose-600' : 'text-slate-900';
 
             const dayCells = [0,1,2,3,4,5].map(dIdx => {
               const flag = (r.dayFlags && r.dayFlags[dIdx]) || '';
               const cls = flag === 'change' ? 'day-change' : flag === 'end' ? 'day-end' : '';
-              return `<td class="day-cell ${cls}" data-sec="${sIdx}" data-row="${rIdx}" data-day="${dIdx}">
-                <input class="cell-inp cell-num" data-bind="row" data-sec="${sIdx}" data-row="${rIdx}" data-field="day_${dIdx}" value="${esc(r.days[dIdx] === '' ? '' : fmt(r.days[dIdx]))}" />
+              const dispVal = r.days[dIdx] === '' ? '' : fmt(r.days[dIdx]);
+              return `<td class="day-cell cell-num ${cls}" data-sec="${sIdx}" data-row="${rIdx}" data-day="${dIdx}">
+                <input class="cell-inp cell-num" data-bind="row" data-sec="${sIdx}" data-row="${rIdx}" data-field="day_${dIdx}" value="${esc(dispVal)}" />
+                <span class="print-val cell-num">${esc(dispVal)}</span>
               </td>`;
             }).join('');
 
             const tailCells = isWb
-              ? `<td><input class="cell-inp" data-bind="row" data-sec="${sIdx}" data-row="${rIdx}" data-field="note" value="${esc(r.note || '')}" /></td>`
-              : `<td><input class="cell-inp cell-center" data-bind="row" data-sec="${sIdx}" data-row="${rIdx}" data-field="ship1Date" value="${esc(r.ship1Date || '')}" /></td>
-                 <td><input class="cell-inp cell-center ${r.ship1Qty === '완료' ? 'text-emerald-700' : ''}" data-bind="row" data-sec="${sIdx}" data-row="${rIdx}" data-field="ship1Qty" value="${esc(r.ship1Qty || '')}" /></td>
-                 <td><input class="cell-inp cell-center" data-bind="row" data-sec="${sIdx}" data-row="${rIdx}" data-field="ship2Date" value="${esc(r.ship2Date || '')}" /></td>
-                 <td><input class="cell-inp cell-center ${r.ship2Qty === '완료' ? 'text-emerald-700' : ''}" data-bind="row" data-sec="${sIdx}" data-row="${rIdx}" data-field="ship2Qty" value="${esc(r.ship2Qty || '')}" /></td>`;
+              ? `<td>
+                   <input class="cell-inp" data-bind="row" data-sec="${sIdx}" data-row="${rIdx}" data-field="note" value="${esc(r.note || '')}" />
+                   <span class="print-val">${esc(r.note || '')}</span>
+                 </td>`
+              : `<td class="cell-center">
+                   <input class="cell-inp cell-center" data-bind="row" data-sec="${sIdx}" data-row="${rIdx}" data-field="ship1Date" value="${esc(r.ship1Date || '')}" />
+                   <span class="print-val">${esc(r.ship1Date || '')}</span>
+                 </td>
+                 <td class="cell-center">
+                   <input class="cell-inp cell-center ${r.ship1Qty === '완료' ? 'text-emerald-700' : ''}" data-bind="row" data-sec="${sIdx}" data-row="${rIdx}" data-field="ship1Qty" value="${esc(r.ship1Qty || '')}" />
+                   <span class="print-val ${r.ship1Qty === '완료' ? 'text-emerald-700' : ''}">${esc(r.ship1Qty || '')}</span>
+                 </td>
+                 <td class="cell-center">
+                   <input class="cell-inp cell-center" data-bind="row" data-sec="${sIdx}" data-row="${rIdx}" data-field="ship2Date" value="${esc(r.ship2Date || '')}" />
+                   <span class="print-val">${esc(r.ship2Date || '')}</span>
+                 </td>
+                 <td class="cell-center">
+                   <input class="cell-inp cell-center ${r.ship2Qty === '완료' ? 'text-emerald-700' : ''}" data-bind="row" data-sec="${sIdx}" data-row="${rIdx}" data-field="ship2Qty" value="${esc(r.ship2Qty || '')}" />
+                   <span class="print-val ${r.ship2Qty === '완료' ? 'text-emerald-700' : ''}">${esc(r.ship2Qty || '')}</span>
+                 </td>`;
 
             return `<tr>
-              <td class="bg-sky-50/50"><input class="cell-inp cell-center text-slate-700" data-bind="row" data-sec="${sIdx}" data-row="${rIdx}" data-field="equip" value="${esc(r.equip)}" /></td>
-              <td><input class="cell-inp cell-center font-black text-slate-900" data-bind="row" data-sec="${sIdx}" data-row="${rIdx}" data-field="model" value="${esc(r.model)}" /></td>
-              <td><input class="cell-inp cell-num" data-bind="row" data-sec="${sIdx}" data-row="${rIdx}" data-field="plan" value="${esc(fmt(r.plan))}" /></td>
-              <td><input class="cell-inp cell-num ${matCls}" data-bind="row" data-sec="${sIdx}" data-row="${rIdx}" data-field="material" value="${r.material === '' ? '' : (matN < 0 ? `(${fmt(Math.abs(matN))})` : fmt(r.material))}" /></td>
-              <td class="bg-emerald-50/40"><input class="cell-inp cell-num text-emerald-800" data-bind="row" data-sec="${sIdx}" data-row="${rIdx}" data-field="actual" value="${esc(fmt(r.actual))}" /></td>
+              <td class="bg-sky-50/50 cell-center">
+                <input class="cell-inp cell-center text-slate-800" data-bind="row" data-sec="${sIdx}" data-row="${rIdx}" data-field="equip" value="${esc(r.equip)}" />
+                <span class="print-val text-slate-800">${esc(r.equip)}</span>
+              </td>
+              <td class="cell-center">
+                <input list="masterModelList" class="cell-inp cell-center font-black text-slate-900" data-bind="row" data-sec="${sIdx}" data-row="${rIdx}" data-field="model" value="${esc(r.model)}" />
+                <span class="print-val font-black text-slate-950">${esc(r.model)}</span>
+              </td>
+              <td class="cell-num">
+                <input class="cell-inp cell-num" data-bind="row" data-sec="${sIdx}" data-row="${rIdx}" data-field="plan" value="${esc(fmt(r.plan))}" />
+                <span class="print-val">${esc(fmt(r.plan))}</span>
+              </td>
+              <td class="cell-num ${matCls}">
+                <input class="cell-inp cell-num ${matCls}" data-bind="row" data-sec="${sIdx}" data-row="${rIdx}" data-field="material" value="${esc(matDisp)}" />
+                <span class="print-val ${matCls}">${esc(matDisp)}</span>
+              </td>
+              <td class="bg-emerald-50/40 cell-num">
+                <input class="cell-inp cell-num text-emerald-800" data-bind="row" data-sec="${sIdx}" data-row="${rIdx}" data-field="actual" value="${esc(fmt(r.actual))}" />
+                <span class="print-val text-emerald-800">${esc(fmt(r.actual))}</span>
+              </td>
               <td class="cell-num font-black px-1.5 ${remCls} bg-slate-50">${fmt(remain)}</td>
               ${dayCells}
               ${tailCells}
@@ -675,22 +850,20 @@
             </tr>`;
           }).join('');
 
-          // 우측 보조 표 (20W4-8 주간 재고현황 OR 차주 예상계획)
+          // 우측 보조 표
           let rightHtml = '';
           if (sec.rightType === 'wbStock') {
             let runningStock = parseNum(sec.wbStockBase);
             let sumProd = 0, sumPlan = 0, sumDone = 0;
             const wbRowsHtml = (sec.wbWeeks || []).map((w, wIdx) => {
-              const p = parseNum(w.prod);
-              const sp = parseNum(w.shipPlan);
-              const sd = parseNum(w.shipDone);
+              const p = parseNum(w.prod), sp = parseNum(w.shipPlan), sd = parseNum(w.shipDone);
               runningStock = runningStock + p - sd;
               sumProd += p; sumPlan += sp; sumDone += sd;
               return `<tr>
                 <td class="text-center font-extrabold bg-slate-50">${esc(w.label)}</td>
-                <td><input class="cell-inp cell-num" data-bind="wbw" data-sec="${sIdx}" data-widx="${wIdx}" data-field="prod" value="${fmt(p)}" /></td>
-                <td><input class="cell-inp cell-num" data-bind="wbw" data-sec="${sIdx}" data-widx="${wIdx}" data-field="shipPlan" value="${fmt(sp)}" /></td>
-                <td><input class="cell-inp cell-num text-emerald-700" data-bind="wbw" data-sec="${sIdx}" data-widx="${wIdx}" data-field="shipDone" value="${fmt(sd)}" /></td>
+                <td class="cell-num"><input class="cell-inp cell-num" data-bind="wbw" data-sec="${sIdx}" data-widx="${wIdx}" data-field="prod" value="${fmt(p)}" /><span class="print-val">${fmt(p)}</span></td>
+                <td class="cell-num"><input class="cell-inp cell-num" data-bind="wbw" data-sec="${sIdx}" data-widx="${wIdx}" data-field="shipPlan" value="${fmt(sp)}" /><span class="print-val">${fmt(sp)}</span></td>
+                <td class="cell-num"><input class="cell-inp cell-num text-emerald-700" data-bind="wbw" data-sec="${sIdx}" data-widx="${wIdx}" data-field="shipDone" value="${fmt(sd)}" /><span class="print-val text-emerald-700">${fmt(sd)}</span></td>
                 <td class="cell-num font-black text-blue-900 bg-blue-50/30 px-1.5">${fmt(runningStock)}</td>
               </tr>`;
             }).join('');
@@ -700,17 +873,17 @@
                 <div class="flex items-center justify-between text-[11px] font-black text-slate-800">
                   <span>1. 20W4-8 주간 재고현황(단위:EA)</span>
                   <span class="text-[10px] font-bold text-slate-500 flex items-center gap-1">
-                    이월:<input class="w-16 text-right border-b border-slate-300 font-black text-slate-800 bg-transparent focus:outline-none" data-bind="wbBase" data-sec="${sIdx}" value="${fmt(sec.wbStockBase)}" />
+                    이월:<input class="wb-base-inp w-16 text-right border-b border-slate-300 font-black text-slate-800 bg-transparent focus:outline-none" data-bind="wbBase" data-sec="${sIdx}" value="${fmt(sec.wbStockBase)}" /><span class="print-val font-black text-slate-800">${fmt(sec.wbStockBase)}</span>
                   </span>
                 </div>
-                <table class="sheet-table">
+                <table class="sheet-table min-w-[420px]">
                   <thead>
                     <tr>
-                      <th class="th-pink w-10">구분</th>
-                      <th class="th-pink">생산량</th>
-                      <th class="th-pink">출하 계획</th>
-                      <th class="th-pink">출하 여부</th>
-                      <th class="th-pink">완성품 재고</th>
+                      <th class="th-pink min-w-[44px]">구분</th>
+                      <th class="th-pink min-w-[74px]">생산량</th>
+                      <th class="th-pink min-w-[74px]">출하 계획</th>
+                      <th class="th-pink min-w-[74px]">출하 여부</th>
+                      <th class="th-pink min-w-[80px]">완성품 재고</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -731,12 +904,12 @@
               : '차주 예상계획 · 출하계획 · 소재수량';
             const npRows = (sec.nextPlans || []).map((np, nIdx) => `
               <tr>
-                <td><input class="cell-inp cell-center" data-bind="np" data-sec="${sIdx}" data-nidx="${nIdx}" data-field="inDate" value="${esc(np.inDate || '')}" /></td>
-                <td><input class="cell-inp cell-center font-bold" data-bind="np" data-sec="${sIdx}" data-nidx="${nIdx}" data-field="model" value="${esc(np.model || '')}" /></td>
-                <td><input class="cell-inp cell-num" data-bind="np" data-sec="${sIdx}" data-nidx="${nIdx}" data-field="qty" value="${esc(np.qty || '')}" /></td>
-                <td><input class="cell-inp cell-center" data-bind="np" data-sec="${sIdx}" data-nidx="${nIdx}" data-field="shipDate" value="${esc(np.shipDate || '')}" /></td>
-                <td><input class="cell-inp cell-num" data-bind="np" data-sec="${sIdx}" data-nidx="${nIdx}" data-field="shipQty" value="${esc(np.shipQty || '')}" /></td>
-                <td class="${sec.rightType === 'markingStock' ? 'bg-yellow-200' : 'bg-slate-50/70'}"><input class="cell-inp cell-num font-black" data-bind="np" data-sec="${sIdx}" data-nidx="${nIdx}" data-field="matQty" value="${esc(np.matQty || '')}" /></td>
+                <td class="cell-center"><input class="cell-inp cell-center" data-bind="np" data-sec="${sIdx}" data-nidx="${nIdx}" data-field="inDate" value="${esc(np.inDate || '')}" /><span class="print-val">${esc(np.inDate || '')}</span></td>
+                <td class="cell-center"><input list="masterModelList" class="cell-inp cell-center font-bold" data-bind="np" data-sec="${sIdx}" data-nidx="${nIdx}" data-field="model" value="${esc(np.model || '')}" /><span class="print-val font-bold">${esc(np.model || '')}</span></td>
+                <td class="cell-num"><input class="cell-inp cell-num" data-bind="np" data-sec="${sIdx}" data-nidx="${nIdx}" data-field="qty" value="${esc(np.qty || '')}" /><span class="print-val">${esc(np.qty || '')}</span></td>
+                <td class="cell-center"><input class="cell-inp cell-center" data-bind="np" data-sec="${sIdx}" data-nidx="${nIdx}" data-field="shipDate" value="${esc(np.shipDate || '')}" /><span class="print-val">${esc(np.shipDate || '')}</span></td>
+                <td class="cell-num"><input class="cell-inp cell-num" data-bind="np" data-sec="${sIdx}" data-nidx="${nIdx}" data-field="shipQty" value="${esc(np.shipQty || '')}" /><span class="print-val">${esc(np.shipQty || '')}</span></td>
+                <td class="cell-num ${sec.rightType === 'markingStock' ? 'bg-yellow-200' : 'bg-slate-50/70'}"><input class="cell-inp cell-num font-black" data-bind="np" data-sec="${sIdx}" data-nidx="${nIdx}" data-field="matQty" value="${esc(np.matQty || '')}" /><span class="print-val font-black">${esc(np.matQty || '')}</span></td>
               </tr>
             `).join('');
             rightHtml = `
@@ -745,19 +918,19 @@
                   <span>${subTitle}</span>
                   <button type="button" data-add-np="${sIdx}" class="no-print text-[10px] px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-600 font-black">+줄</button>
                 </div>
-                <table class="sheet-table">
+                <table class="sheet-table min-w-[440px]">
                   <thead>
                     <tr>
                       <th colspan="3" class="th-pink">차주예상계획</th>
                       <th colspan="2" class="th-pink">출하계획</th>
-                      <th rowspan="2" class="th-pink w-16">소재수량</th>
+                      <th rowspan="2" class="th-pink min-w-[74px]">소재수량</th>
                     </tr>
                     <tr>
-                      <th class="th-pink w-14">입고일</th>
-                      <th class="th-pink">기종</th>
-                      <th class="th-pink w-14">수량</th>
-                      <th class="th-pink w-14">날짜</th>
-                      <th class="th-pink w-12">수량</th>
+                      <th class="th-pink min-w-[66px]">입고일</th>
+                      <th class="th-pink min-w-[106px]">기종</th>
+                      <th class="th-pink min-w-[62px]">수량</th>
+                      <th class="th-pink min-w-[68px]">날짜</th>
+                      <th class="th-pink min-w-[56px]">수량</th>
                     </tr>
                   </thead>
                   <tbody>${npRows}</tbody>
@@ -768,22 +941,24 @@
           return `
             <section class="sec-block space-y-1.5">
               <div class="flex items-center justify-between">
-                <h2 class="text-xs sm:text-sm font-black text-slate-900">${esc(sec.title)}</h2>
+                <h2 class="sec-title text-xs sm:text-sm font-black text-slate-900">${esc(sec.title)}</h2>
                 <button type="button" data-add-row="${sIdx}" class="no-print px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-teal-100 hover:text-teal-800 text-[11px] font-black text-slate-600 transition">+ 설비/기종 추가</button>
               </div>
-              <div class="print-grid-2 grid grid-cols-1 2xl:grid-cols-12 gap-3 items-start">
-                <div class="2xl:col-span-8 overflow-x-auto">
-                  <table class="sheet-table ${isWb ? 'min-w-[820px]' : 'min-w-[980px]'} print:min-w-0">
+              <div class="print-grid-2 grid grid-cols-1 gap-3 items-start">
+                <div class="overflow-x-auto">
+                  <table class="sheet-table ${isWb ? 'min-w-[920px]' : 'min-w-[1060px]'}">
                     <thead>${leftHead}</thead>
                     <tbody>${leftRows}</tbody>
                   </table>
                 </div>
-                <div class="2xl:col-span-4 overflow-x-auto">
+                <div class="overflow-x-auto">
                   ${rightHtml}
                 </div>
               </div>
             </section>`;
         }).join('');
+
+        computePrintZoom();
       }
 
       // ==================== 주간 데이터 서버 로드 / 저장 ====================
@@ -805,7 +980,7 @@
               savedWeeksList = Array.isArray(res.savedWeeks) ? res.savedWeeks : [];
               if (Array.isArray(res.master) && res.master.length) {
                 masterItems = res.master;
-                populateDueMasterList();
+                populateMasterModelList();
               }
               renderSavedWeeksDropdown(weekKey);
 
@@ -883,10 +1058,12 @@
           .catch(() => showToast('저장 중 오류가 발생했습니다.', 'error'));
       }
 
-      // ==================== 탭 2: 납기 신호등 관리 (기존 생산계획 시트 CRUD) ====================
-      function populateDueMasterList() {
-        const dl = document.getElementById('dueMasterList');
-        dl.innerHTML = masterItems.map(m => `<option value="${esc(m.partNo)}">${esc(m.partName || '')}</option>`).join('');
+      // ==================== 탭 2: 납기 신호등 관리 ====================
+      function populateMasterModelList() {
+        const dl = document.getElementById('masterModelList');
+        dl.innerHTML = masterItems.map(m =>
+          `<option value="${esc(m.partNo)}">${esc(m.partName ? `${m.partNo} (${m.partName})` : m.partNo)}</option>`
+        ).join('');
       }
 
       function evalDuePlan(p) {
@@ -984,11 +1161,8 @@
       }
 
       // ==================== 이벤트 바인딩 ====================
-      // 월 드롭다운 채우기
       const selMonth = document.getElementById('selMonth');
-      for (let m = 1; m <= 12; m++) {
-        selMonth.innerHTML += `<option value="${m}">${m}월</option>`;
-      }
+      for (let m = 1; m <= 12; m++) selMonth.innerHTML += `<option value="${m}">${m}월</option>`;
       const meta = getCurrentWeekMeta();
       document.getElementById('selYear').value = String(meta.y);
       document.getElementById('selMonth').value = String(meta.m);
@@ -996,7 +1170,6 @@
       document.getElementById('inpStartMonday').value = getMondayForYearMonthWeek(meta.y, meta.m, meta.w);
       document.getElementById('dueReceiptDate').value = getTodayStr();
 
-      // 상단 탭 전환
       document.querySelectorAll('[data-top-tab]').forEach(btn => {
         btn.addEventListener('click', () => {
           currentTab = btn.dataset.topTab;
@@ -1011,7 +1184,6 @@
         });
       });
 
-      // 연/월/주 변경 시 재조회
       ['selYear', 'selMonth', 'selWeek'].forEach(id => {
         document.getElementById(id).addEventListener('change', () => {
           const y = Number(document.getElementById('selYear').value);
@@ -1030,10 +1202,10 @@
       });
 
       document.getElementById('inpDocTitle').addEventListener('input', (e) => {
-        if (weeklyData) { weeklyData.title = e.target.value; setDirty(true); }
+        if (weeklyData) { weeklyData.title = e.target.value; syncPrintMirrors(); setDirty(true); }
       });
       document.getElementById('inpMaterialNote').addEventListener('input', (e) => {
-        if (weeklyData) { weeklyData.materialNote = e.target.value; setDirty(true); }
+        if (weeklyData) { weeklyData.materialNote = e.target.value; syncPrintMirrors(); setDirty(true); }
       });
 
       document.getElementById('selSavedWeeks').addEventListener('change', (e) => {
@@ -1066,22 +1238,20 @@
       });
 
       document.getElementById('btnApplyActuals').addEventListener('click', () => {
-        if (!latestMonthlyActuals) {
-          loadWeeklyPlan();
-          return;
-        }
+        if (!latestMonthlyActuals) { loadWeeklyPlan(); return; }
         applyMonthlyActualsToWeeklyData(true);
       });
 
       document.getElementById('btnSaveWeekly').addEventListener('click', saveWeeklyPlanToSheet);
       document.getElementById('btnPrintWeekly').addEventListener('click', () => {
+        syncPrintMirrors();
+        computePrintZoom();
         const origTitle = document.title;
         document.title = (weeklyData && weeklyData.title) ? weeklyData.title : '생산실적_및_계획';
         window.print();
         setTimeout(() => { document.title = origTitle; }, 500);
       });
 
-      // 브러시 모드 전환
       document.querySelectorAll('[data-brush]').forEach(btn => {
         btn.addEventListener('click', () => {
           brushMode = btn.dataset.brush;
@@ -1090,7 +1260,6 @@
         });
       });
 
-      // 주간 문서 셀 편집 이벤트 위임
       const container = document.getElementById('weeklyBlocksContainer');
       container.addEventListener('change', (e) => {
         const inp = e.target.closest('[data-bind]');
@@ -1118,7 +1287,12 @@
             }
           } else {
             row[field] = inp.value;
-            if (field === 'model') row.matchKey = inp.value;
+            if (field === 'model') {
+              row.matchKey = inp.value;
+              // 기종 입력 즉시 월 누적실적 자동 매칭!
+              const autoVal = lookupActualForRow(sec, row, latestMonthlyActuals);
+              if (autoVal !== null) row.actual = autoVal;
+            }
           }
           setDirty(true);
           renderWeeklyDoc();
@@ -1135,11 +1309,11 @@
           const nIdx = Number(inp.dataset.nidx);
           sec.nextPlans[nIdx][inp.dataset.field] = inp.value;
           setDirty(true);
+          renderWeeklyDoc();
         }
       });
 
       container.addEventListener('click', (e) => {
-        // 행 추가
         const addBtn = e.target.closest('[data-add-row]');
         if (addBtn && weeklyData) {
           const sIdx = Number(addBtn.dataset.addRow);
@@ -1151,7 +1325,6 @@
           renderWeeklyDoc();
           return;
         }
-        // 행 삭제
         const delBtn = e.target.closest('[data-del-row]');
         if (delBtn && weeklyData) {
           const [sIdx, rIdx] = delBtn.dataset.delRow.split(':').map(Number);
@@ -1161,7 +1334,6 @@
           renderWeeklyDoc();
           return;
         }
-        // 차주 예상계획 줄 추가
         const addNp = e.target.closest('[data-add-np]');
         if (addNp && weeklyData) {
           const sIdx = Number(addNp.dataset.addNp);
@@ -1170,7 +1342,6 @@
           renderWeeklyDoc();
           return;
         }
-        // 브러시 모드로 일별 셀 색상 칠하기
         if (brushMode !== 'edit') {
           const td = e.target.closest('td.day-cell');
           if (td && weeklyData) {
@@ -1186,7 +1357,7 @@
         }
       });
 
-      // ---- TAB 2 (납기 신호등) 이벤트 ----
+      // ---- TAB 2 이벤트 ----
       document.querySelectorAll('.kpi-btn').forEach(btn => {
         btn.addEventListener('click', () => {
           document.querySelectorAll('.kpi-btn').forEach(b => b.classList.remove('active'));

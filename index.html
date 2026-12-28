@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>세원테크 ERP 워크스페이스</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230d9488'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-size='18' font-weight='900' fill='white' font-family='sans-serif'%3ES%3C/text%3E%3C/svg%3E" />
   <script src="https://cdn.tailwindcss.com"></script>
@@ -11,14 +11,35 @@
       --brand: #0d9488;
       --brand-dark: #0f766e;
       --brand-soft: #f0fdfa;
+      --app-h: 100dvh;
     }
     html, body {
       height: 100%;
+      height: 100dvh;
+      height: var(--app-h, 100dvh);
+      width: 100%;
       margin: 0;
+      padding: 0;
       font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Segoe UI", Roboto, "Noto Sans KR", "Malgun Gothic", sans-serif;
       background-color: #f8fafc;
       color: #0f172a;
       overflow: hidden;
+      overscroll-behavior: none;
+    }
+    .app-shell {
+      height: 100%;
+      width: 100%;
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    #frameStack {
+      -webkit-overflow-scrolling: touch;
+    }
+    #frameStack iframe {
+      display: block;
+      width: 100%;
+      height: 100%;
+      border: 0;
+      background-color: #f1f5f9;
     }
     .tabular { font-variant-numeric: tabular-nums; }
 
@@ -79,7 +100,7 @@
     }
   </style>
 </head>
-<body class="h-screen w-screen flex overflow-hidden">
+<body class="app-shell flex overflow-hidden">
 
   <!-- 모바일 사이드바 백드롭 -->
   <div id="mobileBackdrop" class="fixed inset-0 bg-slate-900/40 backdrop-blur-[1px] z-30 hidden lg:hidden"></div>
@@ -594,6 +615,12 @@
             iframe.className = 'w-full h-full border-0 bg-slate-100';
             iframe.addEventListener('load', () => {
               if (activeId === id) loadingBar.classList.add('hidden');
+              // 모바일에서 자식 페이지 맨 아래 내용이 브라우저 하단바에 가리지 않도록 여유 여백 자동 보정
+              try {
+                if (window.innerWidth < 1024 && iframe.contentDocument && iframe.contentDocument.body) {
+                  iframe.contentDocument.body.style.paddingBottom = '56px';
+                }
+              } catch (e) {}
             });
             frameStack.appendChild(iframe);
             loadedFrames[id] = iframe;
@@ -765,6 +792,20 @@
       document.getElementById('brandHomeBtn').addEventListener('click', () => activatePage('home'));
       document.getElementById('btnReloadActive').addEventListener('click', reloadActive);
       document.getElementById('btnRefreshHomeKpi').addEventListener('click', fetchHomeSummary);
+
+      // 모바일 브라우저 주소창/하단바 높이 실시간 보정 (Safari · Chrome · 카톡/네이버 인앱 대응)
+      function syncAppHeight() {
+        const h = (window.visualViewport && window.visualViewport.height) || window.innerHeight;
+        if (h > 200) {
+          document.documentElement.style.setProperty('--app-h', Math.floor(h) + 'px');
+        }
+      }
+      syncAppHeight();
+      window.addEventListener('resize', syncAppHeight);
+      window.addEventListener('orientationchange', () => setTimeout(syncAppHeight, 150));
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', syncAppHeight);
+      }
 
       // URL 해시 기반 초기 진입
       function openFromHash() {

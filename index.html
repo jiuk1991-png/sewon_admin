@@ -119,7 +119,7 @@
       <div class="space-y-1">
         <div class="sb-section-title px-3 pb-1 text-[11px] font-extrabold text-slate-400 tracking-wide flex items-center justify-between">
           <span>생산관리</span>
-          <span class="text-[10px] font-bold text-slate-300">6</span>
+          <span class="text-[10px] font-bold text-slate-300">3</span>
         </div>
         <div id="navGroup-prod" class="space-y-0.5"></div>
       </div>
@@ -128,7 +128,7 @@
       <div class="space-y-1">
         <div class="sb-section-title px-3 pb-1 text-[11px] font-extrabold text-slate-400 tracking-wide flex items-center justify-between">
           <span>영업관리</span>
-          <span class="text-[10px] font-bold text-slate-300">3</span>
+          <span class="text-[10px] font-bold text-slate-300">6</span>
         </div>
         <div id="navGroup-sales" class="space-y-0.5"></div>
       </div>
@@ -295,7 +295,7 @@
                   <span class="w-2.5 h-2.5 rounded-full bg-teal-500"></span>
                   <h3 class="text-sm font-black text-slate-900">생산관리</h3>
                 </div>
-                <span class="text-[11px] font-bold text-slate-400">6개 화면</span>
+                <span class="text-[11px] font-bold text-slate-400">3개 화면</span>
               </div>
               <div id="homeCards-prod" class="space-y-1.5"></div>
             </div>
@@ -307,7 +307,7 @@
                   <span class="w-2.5 h-2.5 rounded-full bg-sky-500"></span>
                   <h3 class="text-sm font-black text-slate-900">영업관리</h3>
                 </div>
-                <span class="text-[11px] font-bold text-slate-400">3개 화면</span>
+                <span class="text-[11px] font-bold text-slate-400">6개 화면</span>
               </div>
               <div id="homeCards-sales" class="space-y-1.5"></div>
             </div>
@@ -357,19 +357,9 @@
     (function () {
       const GOOGLE_SHEET_URL = 'https://script.google.com/macros/s/AKfycbxuJ_5DnbLc4sFoU_wkjVOLKZY1jpf5_fq_CnoszyJKvMjQBHWpZQiIRxFYJlhtHm1LBw/exec';
 
-      // ==================== 메뉴 정의 (생산관리 6 · 영업관리 3 · 품질관리 1) ====================
+      // ==================== 메뉴 정의 (생산관리 3 · 영업관리 6 · 품질관리 1) ====================
       const MENU_ITEMS = [
         // 생산관리
-        {
-          id: 'inventory',
-          group: 'prod',
-          groupLabel: '생산관리',
-          title: '통합 입출고관리',
-          desc: '가공외주 · 윙부싱 · 단조/TOP · 세원 입고',
-          file: 'inventory_io_manager.html',
-          badge: 'PIN',
-          icon: '<path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>'
-        },
         {
           id: 'production',
           group: 'prod',
@@ -389,24 +379,6 @@
           icon: '<path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>'
         },
         {
-          id: 'outsource_inv',
-          group: 'prod',
-          groupLabel: '생산관리',
-          title: '외주 재고현황판',
-          desc: '성철엠텍 · 대산ENG 4단계 물류 흐름',
-          file: 'outsource_inventory_dashboard.html',
-          icon: '<path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>'
-        },
-        {
-          id: 'wb_inv',
-          group: 'prod',
-          groupLabel: '생산관리',
-          title: '윙부싱 5단계 재고',
-          desc: '20W4-8 선삭외주~출하 파이프라인',
-          file: 'wb_inventory_dashboard.html',
-          icon: '<path stroke-linecap="round" stroke-linejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4"/>'
-        },
-        {
           id: 'monthly_report',
           group: 'prod',
           groupLabel: '생산관리',
@@ -417,6 +389,34 @@
         },
 
         // 영업관리
+        {
+          id: 'inventory',
+          group: 'sales',
+          groupLabel: '영업관리',
+          title: '통합 입출고관리',
+          desc: '가공외주 · 윙부싱 · 단조/TOP · 세원 입고',
+          file: 'inventory_io_manager.html',
+          badge: 'PIN',
+          icon: '<path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>'
+        },
+        {
+          id: 'outsource_inv',
+          group: 'sales',
+          groupLabel: '영업관리',
+          title: '외주 재고현황판',
+          desc: '성철엠텍 · 대산ENG 4단계 물류 흐름',
+          file: 'outsource_inventory_dashboard.html',
+          icon: '<path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>'
+        },
+        {
+          id: 'wb_inv',
+          group: 'sales',
+          groupLabel: '영업관리',
+          title: '윙부싱 5단계 재고',
+          desc: '20W4-8 선삭외주~출하 파이프라인',
+          file: 'wb_inventory_dashboard.html',
+          icon: '<path stroke-linecap="round" stroke-linejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4"/>'
+        },
         {
           id: 'shipping',
           group: 'sales',

@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>출하 등록 &amp; 거래명세표</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230d9488'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-size='18' font-weight='900' fill='white' font-family='sans-serif'%3ES%3C/text%3E%3C/svg%3E" />
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     body {
@@ -101,7 +102,15 @@
         <summary class="cursor-pointer font-extrabold text-slate-700">사업자등록번호 · 대표자 · 주소 수정하기 / 매입업체 등록</summary>
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-3">
           <div class="grid grid-cols-2 gap-2">
-            <div class="col-span-2 font-black text-blue-800">공급받는자 정보 (좌측)</div>
+            <div class="col-span-2 flex flex-wrap items-center justify-between gap-2">
+              <span class="font-black text-blue-800">공급받는자 정보 (좌측)</span>
+              <div class="flex items-center gap-1.5">
+                <select id="savedCustomerSelect" class="h-8 px-2 rounded-lg border border-blue-300 bg-white text-[11px] font-bold text-blue-900">
+                  <option value="">거래처_마스터 불러오기</option>
+                </select>
+                <button id="btnRegisterCustomer" type="button" class="h-8 px-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-black transition">+ 고객 저장</button>
+              </div>
+            </div>
             <input id="custBizNo" type="text" value="615-81-13816" placeholder="사업자등록번호" class="h-9 px-2.5 rounded-lg border border-slate-300 bg-white font-bold" />
             <input id="custOwner" type="text" value="이정희" placeholder="대표자 성명" class="h-9 px-2.5 rounded-lg border border-slate-300 bg-white font-bold" />
             <input id="custAddr" type="text" value="경남 김해시 진례면 테크노밸리로 148" placeholder="사업장 주소" class="col-span-2 h-9 px-2.5 rounded-lg border border-slate-300 bg-white font-bold" />
@@ -1455,6 +1464,101 @@
         renderTable();
       });
 
+      // 거래처_마스터 (Google Sheets) 실시간 연동 + 기존 localStorage 호환
+      let sheetPartnersList = [];
+      function renderCustomerSelect(selectedName) {
+        const sel = document.getElementById('savedCustomerSelect');
+        if (!sel) return;
+        const vendors = loadVendors();
+        const namesSet = new Set(['(주)세원금속', ...Object.keys(vendors)]);
+        sheetPartnersList.forEach(p => { if (p && p.name) namesSet.add(p.name); });
+        const names = Array.from(namesSet);
+        sel.innerHTML = '<option value="">거래처_마스터 불러오기</option>' +
+          names.map(n => `<option value="${n.replace(/"/g, '&quot;')}"${n === selectedName ? ' selected' : ''}>${n}</option>`).join('');
+      }
+
+      function applyPartnerToCustomer(partnerName) {
+        const fromSheet = sheetPartnersList.find(p => p.name === partnerName);
+        const fromLocal = loadVendors()[partnerName];
+        const v = fromSheet || fromLocal || (partnerName === '(주)세원금속' ? {
+          name: DEFAULT_PARTY.custName, bizNo: DEFAULT_PARTY.custBizNo, owner: DEFAULT_PARTY.custOwner, addr: DEFAULT_PARTY.custAddr
+        } : { name: partnerName, bizNo: '', owner: '', addr: '' });
+        document.getElementById('customerName').value = v.name || partnerName;
+        document.getElementById('custBizNo').value = v.bizNo || '';
+        document.getElementById('custOwner').value = v.owner || '';
+        document.getElementById('custAddr').value = v.addr || '';
+        renderCustomerSelect(v.name || partnerName);
+        syncHeaderInfo();
+      }
+
+      function syncPartnersFromSheet() {
+        fetch(`${GOOGLE_SHEET_URL}?action=partners`)
+          .then(r => r.json())
+          .then(res => {
+            if (!res || !res.ok || !Array.isArray(res.partners)) return;
+            sheetPartnersList = res.partners;
+            const merged = loadVendors();
+            res.partners.forEach(p => {
+              if (!p || !p.name) return;
+              merged[p.name] = {
+                name: p.name,
+                bizNo: p.bizNo || (merged[p.name] && merged[p.name].bizNo) || '',
+                owner: p.owner || (merged[p.name] && merged[p.name].owner) || '',
+                addr: p.addr || (merged[p.name] && merged[p.name].addr) || ''
+              };
+            });
+            saveVendors(merged);
+            renderVendorSelect(document.getElementById('supplierName').value.trim());
+            renderCustomerSelect(document.getElementById('customerName').value.trim());
+          })
+          .catch(() => {});
+      }
+
+      function savePartnerToSheet(category, name, bizNo, owner, addr) {
+        fetch(GOOGLE_SHEET_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            type: 'partnerAdd',
+            upsertByName: true,
+            record: { category, name, bizNo, owner, addr }
+          })
+        }).catch(() => {});
+      }
+
+      // 공급받는자(고객사) 불러오기 / 저장 이벤트
+      const custSelEl = document.getElementById('savedCustomerSelect');
+      if (custSelEl) {
+        custSelEl.addEventListener('change', (e) => {
+          const name = e.target.value;
+          if (!name) return;
+          applyPartnerToCustomer(name);
+          showToast(`[${name}] 고객사 사업자정보를 불러왔습니다.`);
+        });
+      }
+      const btnRegCust = document.getElementById('btnRegisterCustomer');
+      if (btnRegCust) {
+        btnRegCust.addEventListener('click', () => {
+          const name = document.getElementById('customerName').value.trim();
+          if (!name) {
+            showToast('공급받는자(상호)를 먼저 입력해주세요.', 'error');
+            return;
+          }
+          const bizNo = document.getElementById('custBizNo').value.trim();
+          const owner = document.getElementById('custOwner').value.trim();
+          const addr = document.getElementById('custAddr').value.trim();
+          const vendors = loadVendors();
+          vendors[name] = { name, bizNo, owner, addr };
+          saveVendors(vendors);
+          savePartnerToSheet('매출처', name, bizNo, owner, addr);
+          renderCustomerSelect(name);
+          renderVendorSelect(document.getElementById('supplierName').value.trim());
+          syncHeaderInfo();
+          showToast(`[${name}] 고객사가 거래처_마스터에 저장되었습니다.`);
+        });
+      }
+
       // 매입 업체 등록 / 불러오기 / 삭제 이벤트
       document.getElementById('savedVendorSelect').addEventListener('change', (e) => {
         const name = e.target.value;
@@ -1469,17 +1573,17 @@
           showToast('공급자(상호)를 먼저 입력해주세요.', 'error');
           return;
         }
+        const bizNo = document.getElementById('supBizNo').value.trim();
+        const owner = document.getElementById('supOwner').value.trim();
+        const addr = document.getElementById('supAddr').value.trim();
         const vendors = loadVendors();
-        vendors[name] = {
-          name,
-          bizNo: document.getElementById('supBizNo').value.trim(),
-          owner: document.getElementById('supOwner').value.trim(),
-          addr: document.getElementById('supAddr').value.trim()
-        };
+        vendors[name] = { name, bizNo, owner, addr };
         saveVendors(vendors);
+        savePartnerToSheet('매입처', name, bizNo, owner, addr);
         renderVendorSelect(name);
+        renderCustomerSelect(document.getElementById('customerName').value.trim());
         syncHeaderInfo();
-        showToast(`[${name}] 업체가 등록(저장)되었습니다.`);
+        showToast(`[${name}] 업체가 거래처_마스터에 등록(저장)되었습니다.`);
       });
 
       document.getElementById('btnDeleteVendor').addEventListener('click', () => {
@@ -1509,8 +1613,10 @@
       document.getElementById('shipDate').value = todayIso();
       document.getElementById('docNo').value = `${todayIso().replace(/-/g, '')}-01`;
       renderVendorSelect('');
+      renderCustomerSelect('(주)세원금속');
       syncHeaderInfo();
       renderTable();
+      syncPartnersFromSheet();
       document.getElementById('btnSyncPrices').click();
     })();
   </script>

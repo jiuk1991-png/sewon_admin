@@ -1,0 +1,1162 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>구매 발주 관리 · 발주서 QP-073-02 (세원 ERP)</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230d9488'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-size='18' font-weight='900' fill='white' font-family='sans-serif'%3ES%3C/text%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Segoe UI", Roboto, "Noto Sans KR", "Malgun Gothic", sans-serif;
+    }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .top-tab.active {
+      background-color: #0d9488;
+      color: #ffffff;
+      border-color: #0d9488;
+    }
+    .filter-pill.active {
+      background-color: #0f172a;
+      color: #ffffff;
+      border-color: #0f172a;
+    }
+
+    /* 공식 발주서 표 스타일 */
+    .po-table {
+      border-collapse: collapse;
+      width: 100%;
+      font-size: 12.5px;
+    }
+    .po-table th, .po-table td {
+      border: 1px solid #334155;
+      padding: 4px 6px;
+      vertical-align: middle;
+    }
+    .po-table th {
+      background-color: #f8fafc;
+      font-weight: 800;
+      text-align: center;
+      color: #0f172a;
+    }
+    .po-info-table {
+      border-collapse: collapse;
+      width: 100%;
+      font-size: 12.5px;
+    }
+    .po-info-table th, .po-info-table td {
+      border: 1px solid #334155;
+      padding: 5px 8px;
+      vertical-align: middle;
+    }
+    .po-info-table th {
+      background-color: #f8fafc;
+      font-weight: 800;
+      text-align: center;
+      width: 92px;
+      letter-spacing: 0.12em;
+    }
+    .po-inp {
+      width: 100%;
+      background: transparent;
+      border: none;
+      outline: none;
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 2px 3px;
+      min-width: 0;
+    }
+    .po-inp:focus {
+      background: #fef9c3;
+      border-radius: 3px;
+    }
+    .approval-box { border-collapse: collapse; }
+    .approval-box th, .approval-box td {
+      border: 1.5px solid #1e293b;
+      text-align: center;
+    }
+
+    /* 인쇄 전용 순수 텍스트 테이블 (화면에서는 숨김, 인쇄 시만 표시) */
+    #poPrintTableWrap { display: none; }
+    .print-only-text { display: none; }
+
+    /* ==================== 공식 발주서 QP-073-02 A4 가로 1장 인쇄 ==================== */
+    @media print {
+      @page { size: A4 landscape; margin: 7mm 8mm; }
+      html, body {
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #ffffff !important;
+        color: #000000 !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      .no-print { display: none !important; }
+      #historyPanel, #catalogPanel { display: none !important; }
+      #editorPanel { display: block !important; margin: 0 !important; padding: 0 !important; }
+      .page-outer { max-width: none !important; padding: 0 !important; margin: 0 !important; }
+      #poDoc {
+        border: none !important;
+        box-shadow: none !important;
+        border-radius: 0 !important;
+        padding: 0 !important;
+        margin: 0 auto !important;
+        width: 100% !important;
+        max-width: none !important;
+        zoom: var(--po-print-zoom, 0.94);
+      }
+      #poEditTableWrap { display: none !important; }
+      #poPrintTableWrap { display: block !important; }
+      .po-header-grid {
+        display: grid !important;
+        grid-template-columns: 1fr 1fr 1fr !important;
+        gap: 10px !important;
+        align-items: stretch !important;
+      }
+      .screen-only-inp { display: none !important; }
+      .print-only-text { display: inline !important; }
+      .po-table { font-size: 11px !important; }
+      .po-table th, .po-table td {
+        padding: 3px 6px !important;
+        border: 1px solid #1e293b !important;
+        height: 22px !important;
+      }
+      .po-info-table { font-size: 11.5px !important; }
+      .po-info-table th, .po-info-table td {
+        padding: 4px 6px !important;
+        border: 1px solid #1e293b !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen">
+  <div class="page-outer max-w-[1380px] mx-auto px-3 sm:px-5 py-4 space-y-3.5">
+
+    <!-- 상단 헤더 (인쇄 시 숨김) -->
+    <header class="no-print bg-slate-900 text-white rounded-2xl px-4 sm:px-6 py-3.5 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <h1 class="text-lg sm:text-xl font-black tracking-tight">📝 구매 발주 관리</h1>
+          <span id="syncBadge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-teal-600/90 text-white">연동 준비중</span>
+          <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-800 border border-slate-700 text-slate-300">양식 QP-073-02 (REV.0) · 부가세 별도</span>
+        </div>
+        <p class="text-xs text-slate-300 mt-0.5">
+          절삭유·윤활유 · 공구 · 포장재 · 기타 소모품 통합 발주 · <b>거래처_마스터</b> &amp; <b>단골 품목/단가</b> 자동 연동
+        </p>
+      </div>
+      <div class="flex items-center gap-2 flex-wrap">
+        <button type="button" id="tabBtnEditor" onclick="switchTab('editor')" class="top-tab active px-3.5 py-2 rounded-xl text-xs font-extrabold border border-slate-700 transition">
+          📝 발주서 작성 · 출력
+        </button>
+        <button type="button" id="tabBtnHistory" onclick="switchTab('history')" class="top-tab px-3.5 py-2 rounded-xl text-xs font-extrabold border border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700 transition">
+          📋 발주 이력 · 입고추적
+        </button>
+        <button type="button" id="tabBtnCatalog" onclick="switchTab('catalog')" class="top-tab px-3.5 py-2 rounded-xl text-xs font-extrabold border border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700 transition">
+          📦 업체별 단골품목·단가
+        </button>
+      </div>
+    </header>
+
+    <!-- 안내 배너 -->
+    <div id="infoBanner" class="no-print hidden rounded-2xl border px-4 py-3 text-xs font-bold"></div>
+
+    <!-- ==================== TAB 1: 발주서 작성 & 공식 A4 가로 인쇄 ==================== -->
+    <div id="editorPanel" class="space-y-3">
+
+      <!-- 컨트롤 바 (인쇄 시 숨김) -->
+      <section class="no-print bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm space-y-2.5 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2.5">
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="flex items-center gap-1.5 bg-teal-50 border border-teal-200 rounded-xl px-2.5 py-1.5">
+              <span class="font-black text-teal-900">거래처 불러오기</span>
+              <select id="selVendorQuick" onchange="onVendorSelected(this.value)" class="bg-white border border-teal-300 rounded-lg px-2 py-1 font-extrabold text-slate-900">
+                <option value="">거래처 선택</option>
+              </select>
+            </div>
+            <button type="button" onclick="loadVendorCatalogItems()" class="px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-900 font-extrabold transition">
+              📦 단골품목 불러오기
+            </button>
+            <button type="button" onclick="copyLastVendorPo()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold transition">
+              📋 직전 발주 복사
+            </button>
+            <button type="button" onclick="resetNewPo()" class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-600 font-bold transition">
+              ✨ 새 발주서
+            </button>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer font-bold text-slate-700">
+              <input id="chkPrintZeroRows" type="checkbox" checked onchange="renderPrintTable()" class="accent-teal-600" />
+              <span>수량 0 품목도 인쇄 포함</span>
+            </label>
+            <button type="button" onclick="savePurchaseOrder()" class="px-3.5 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-black shadow-sm transition">
+              💾 발주서 저장
+            </button>
+            <button type="button" onclick="printPurchaseOrder()" class="px-4 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black shadow-sm transition">
+              🖨️ A4 발주서 인쇄
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 공식 발주서 양식 QP-073-02 (REV.0) ==================== -->
+      <div id="poDoc" class="bg-white rounded-2xl border border-slate-300 shadow-sm p-5 sm:p-7 space-y-3">
+
+        <!-- 1) 제목 + 결재란 -->
+        <div class="flex items-start justify-between gap-4">
+          <div class="w-48 hidden sm:block"></div>
+          <div class="flex-1 flex justify-center pt-1">
+            <div class="border-2 border-slate-900 px-12 sm:px-20 py-2 text-2xl sm:text-3xl font-black tracking-[0.45em] text-slate-950 text-center">
+              발 주 서
+            </div>
+          </div>
+          <div class="shrink-0">
+            <table class="approval-box text-xs">
+              <tr>
+                <th rowspan="2" class="w-7 bg-slate-50 font-black leading-relaxed">결<br><br>재</th>
+                <th class="w-16 py-1 bg-slate-50 font-extrabold">작 성</th>
+                <th class="w-16 py-1 bg-slate-50 font-extrabold">검 토</th>
+                <th class="w-16 py-1 bg-slate-50 font-extrabold">승 인</th>
+              </tr>
+              <tr>
+                <td class="h-14"></td>
+                <td class="h-14"></td>
+                <td class="h-14"></td>
+              </tr>
+            </table>
+          </div>
+        </div>
+
+        <!-- 2) 인사말 -->
+        <div class="text-xs sm:text-[13px] font-bold text-slate-800 leading-relaxed -mt-2">
+          <p class="pl-4">귀사의 일익 번창 하심을 기원 합니다.</p>
+          <p>아래와 같이 발주하오니 양질의 제품을 당사 지정 장소에 납품하여 주시기 바랍니다.</p>
+        </div>
+
+        <!-- 3) 수신업체 / 발주정보 / 당사정보 3단 헤더 -->
+        <div class="po-header-grid grid grid-cols-1 md:grid-cols-3 gap-3 items-stretch">
+          <!-- 좌측: 수신업체 -->
+          <table class="po-info-table">
+            <tr>
+              <th>업 체 명</th>
+              <td class="text-center font-black">
+                <input id="poVendor" type="text" value="삼성유화" oninput="syncPoHeaderMirrors()" class="screen-only-inp po-inp text-center font-black" />
+                <span id="prPoVendor" class="print-only-text font-black">삼성유화</span>
+              </td>
+            </tr>
+            <tr>
+              <th>담 당 자</th>
+              <td class="text-center font-bold">
+                <input id="poVendorContact" type="text" value="대표님" oninput="syncPoHeaderMirrors()" class="screen-only-inp po-inp text-center" />
+                <span id="prPoVendorContact" class="print-only-text font-bold">대표님</span>
+              </td>
+            </tr>
+            <tr>
+              <th>발주일자</th>
+              <td class="text-center font-bold">
+                <input id="poOrderDate" type="date" onchange="syncPoHeaderMirrors()" class="screen-only-inp po-inp text-center tabular" />
+                <span id="prPoOrderDate" class="print-only-text font-bold"></span>
+              </td>
+            </tr>
+          </table>
+
+          <!-- 중앙: 발주NO / 발주부서 / 발주담당 -->
+          <table class="po-info-table">
+            <tr>
+              <th>발 주 NO</th>
+              <td class="text-center font-black tabular">
+                <input id="poNo" type="text" oninput="syncPoHeaderMirrors()" class="screen-only-inp po-inp text-center font-black tabular" />
+                <span id="prPoNo" class="print-only-text font-black tabular"></span>
+              </td>
+            </tr>
+            <tr>
+              <th>발주부서</th>
+              <td class="text-center font-bold">
+                <input id="poDept" type="text" value="생산관리" oninput="syncPoHeaderMirrors()" class="screen-only-inp po-inp text-center" />
+                <span id="prPoDept" class="print-only-text font-bold">생산관리</span>
+              </td>
+            </tr>
+            <tr>
+              <th>발주담당</th>
+              <td class="text-center font-bold">
+                <select id="poManager" onchange="syncPoHeaderMirrors()" class="screen-only-inp po-inp text-center bg-transparent font-extrabold cursor-pointer">
+                  <option value="김신일 상무">김신일 상무</option>
+                  <option value="김민석 차장">김민석 차장</option>
+                </select>
+                <span id="prPoManager" class="print-only-text font-bold">김신일 상무</span>
+              </td>
+            </tr>
+          </table>
+
+          <!-- 우측: 당사 고정 정보 -->
+          <div class="border border-slate-800 px-3 py-2 flex flex-col items-center justify-center text-center bg-white">
+            <div class="text-xl font-black tracking-widest text-slate-950">(주)세원테크</div>
+            <div class="text-xs font-extrabold text-slate-800 mt-1">경남 김해시 진례면 테크노밸리로 59</div>
+            <div class="text-[11px] font-bold text-slate-700 mt-0.5 tabular">TEL : 055-324-8733 &nbsp;&nbsp; FAX : 055-324-8734</div>
+          </div>
+        </div>
+
+        <!-- 4) 공통 납기일자 설정 바 (화면 전용) -->
+        <div class="no-print flex flex-wrap items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs">
+          <div class="flex flex-wrap items-center gap-3">
+            <label class="flex items-center gap-1.5 font-extrabold text-slate-700">
+              <span>공통 납기일자</span>
+              <input id="poDueDate" type="date" onchange="applyCommonDueDate()" class="border border-slate-300 rounded-lg px-2 py-1 bg-white font-bold tabular" />
+            </label>
+            <label class="flex items-center gap-1.5 font-extrabold text-slate-700">
+              <span>거래처 FAX</span>
+              <input id="poVendorFax" type="text" value="053-816-2126" oninput="syncPoHeaderMirrors()" placeholder="053-816-2126" class="border border-slate-300 rounded-lg px-2 py-1 bg-white font-bold w-36 tabular" />
+            </label>
+            <label class="flex items-center gap-1.5 font-extrabold text-slate-700">
+              <span>상태</span>
+              <select id="poStatus" class="border border-slate-300 rounded-lg px-2 py-1 bg-white font-extrabold">
+                <option value="발주대기">발주대기</option>
+                <option value="발주완료" selected>발주완료</option>
+                <option value="입고완료">입고완료</option>
+              </select>
+            </label>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="addPoItemRow()" class="px-3 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-black transition">+ 품목 줄 추가</button>
+          </div>
+        </div>
+
+        <!-- 5-A) 화면 편집용 품목 테이블 -->
+        <div id="poEditTableWrap" class="overflow-x-auto">
+          <table class="po-table min-w-[960px]">
+            <thead>
+              <tr>
+                <th class="w-36">품 명 (분류)</th>
+                <th class="min-w-[220px]">규 격</th>
+                <th class="w-20">수 량</th>
+                <th class="w-20">단 위</th>
+                <th class="w-28">단 가 (원)</th>
+                <th class="w-32">금 액 (부가세 별도)</th>
+                <th class="w-32">납기일자</th>
+                <th class="w-36">비 고</th>
+                <th class="w-10">삭제</th>
+              </tr>
+            </thead>
+            <tbody id="poEditTbody"></tbody>
+            <tfoot>
+              <tr class="bg-slate-100 font-black">
+                <td colspan="5" class="text-center tracking-[0.5em] text-sm py-2">합 계 (부가세 별도)</td>
+                <td id="poEditTotalAmt" class="text-right tabular text-base text-slate-950 pr-2">0</td>
+                <td colspan="3" class="text-xs font-bold text-slate-500 pl-2">※ 공급가액 합계 기준</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+
+        <!-- 5-B) 인쇄 전용 순수 텍스트 테이블 (품명·납기일자 자동 세로 병합 + 빈 줄 보정) -->
+        <div id="poPrintTableWrap">
+          <table class="po-table" id="poPrintTable">
+            <thead>
+              <tr>
+                <th style="width:15%">품 명</th>
+                <th style="width:27%">규 격</th>
+                <th style="width:7%">수 량</th>
+                <th style="width:7%">단 위</th>
+                <th style="width:11%">단 가</th>
+                <th style="width:13%">금 액</th>
+                <th style="width:10%">납기일자</th>
+                <th style="width:10%">비 고</th>
+              </tr>
+            </thead>
+            <tbody id="poPrintTbody"></tbody>
+          </table>
+        </div>
+
+        <!-- 6) 공식 양식 바닥글 -->
+        <div class="flex items-center justify-between text-xs font-bold text-slate-700 pt-1">
+          <span>양식 QP-073-02 (REV.0)</span>
+          <span class="tabular font-extrabold">FAX : <span id="prFooterFax">053-816-2126</span></span>
+          <span class="font-extrabold">(주)세원테크</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== TAB 2: 발주 이력 & 입고 추적 ==================== -->
+    <div id="historyPanel" class="hidden no-print space-y-3">
+      <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <div class="text-xs font-bold text-slate-500">전체 발주 이력</div>
+          <div id="kpiPoTotalCount" class="text-2xl font-black text-slate-900 mt-1 tabular">0건</div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <div class="text-xs font-bold text-slate-500">당월 구매 합계 (부가세 별도)</div>
+          <div id="kpiPoMonthAmt" class="text-2xl font-black text-teal-700 mt-1 tabular">0원</div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <div class="text-xs font-bold text-slate-500">미입고 (입고 대기중)</div>
+          <div id="kpiPoPending" class="text-2xl font-black text-amber-600 mt-1 tabular">0건</div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <div class="text-xs font-bold text-slate-500">입고 완료</div>
+          <div id="kpiPoDone" class="text-2xl font-black text-emerald-700 mt-1 tabular">0건</div>
+        </div>
+      </section>
+
+      <section class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" data-po-filter="all" onclick="setPoFilter('all')" class="filter-pill active px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-extrabold">전체</button>
+            <button type="button" data-po-filter="발주대기" onclick="setPoFilter('발주대기')" class="filter-pill px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-extrabold bg-slate-50 text-slate-700">발주대기</button>
+            <button type="button" data-po-filter="발주완료" onclick="setPoFilter('발주완료')" class="filter-pill px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-extrabold bg-slate-50 text-slate-700">발주완료(미입고)</button>
+            <button type="button" data-po-filter="입고완료" onclick="setPoFilter('입고완료')" class="filter-pill px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-extrabold bg-slate-50 text-slate-700">입고완료</button>
+          </div>
+          <input id="poHistorySearch" type="text" oninput="renderHistoryTable()" placeholder="발주NO · 업체명 · 담당자 검색"
+            class="border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-bold w-56 focus:outline-none focus:border-teal-500" />
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs border-collapse min-w-[920px]">
+            <thead>
+              <tr class="bg-slate-800 text-white">
+                <th class="py-2.5 px-3 text-center rounded-tl-xl">발주 NO</th>
+                <th class="py-2.5 px-3 text-center">상태</th>
+                <th class="py-2.5 px-3 text-center">발주일자</th>
+                <th class="py-2.5 px-3 text-center">납기일자</th>
+                <th class="py-2.5 px-3 text-left">업체명</th>
+                <th class="py-2.5 px-3 text-center">발주담당</th>
+                <th class="py-2.5 px-3 text-center">품목수</th>
+                <th class="py-2.5 px-3 text-right">공급가액 합계</th>
+                <th class="py-2.5 px-3 text-center rounded-tr-xl">작업</th>
+              </tr>
+            </thead>
+            <tbody id="poHistoryTbody" class="divide-y divide-slate-200 bg-white"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- ==================== TAB 3: 업체별 단골 품목 · 단가 관리 ==================== -->
+    <div id="catalogPanel" class="hidden no-print space-y-3">
+      <section class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-black text-slate-900">업체별 단골 구매 품목 · 단가 마스터</h2>
+            <p class="text-xs text-slate-500 mt-0.5">절삭유·윤활유, 공구, 포장재, 소모품 단가를 한 번 등록해 두면 발주서에서 업체 선택 시 자동으로 불러옵니다.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <select id="catVendorFilter" onchange="renderCatalogTable()" class="border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-bold bg-white">
+              <option value="all">전체 업체</option>
+            </select>
+            <button type="button" onclick="openCatalogModal()" class="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-black shadow-sm">
+              + 단골 품목 등록
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs border-collapse min-w-[820px]">
+            <thead>
+              <tr class="bg-slate-800 text-white">
+                <th class="py-2.5 px-3 text-left rounded-tl-xl">업체명</th>
+                <th class="py-2.5 px-3 text-left">품명 (분류)</th>
+                <th class="py-2.5 px-3 text-left">규격</th>
+                <th class="py-2.5 px-3 text-center">단위</th>
+                <th class="py-2.5 px-3 text-right">단가 (원)</th>
+                <th class="py-2.5 px-3 text-left">비고</th>
+                <th class="py-2.5 px-3 text-center rounded-tr-xl">관리</th>
+              </tr>
+            </thead>
+            <tbody id="catalogTbody" class="divide-y divide-slate-200 bg-white"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- ==================== 단골 품목 등록/수정 모달 ==================== -->
+  <div id="catalogModal" class="no-print fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-md overflow-hidden">
+      <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between">
+        <h3 id="catModalTitle" class="text-sm font-black">단골 구매 품목 등록</h3>
+        <button type="button" onclick="closeCatalogModal()" class="text-slate-400 hover:text-white text-lg font-black leading-none">&times;</button>
+      </div>
+      <form onsubmit="submitCatalogForm(event)" class="p-5 space-y-3 text-xs">
+        <input type="hidden" id="cmItemId" />
+        <div>
+          <label class="block font-extrabold text-slate-700 mb-1">업체명 *</label>
+          <input id="cmVendor" list="vendorDataList" type="text" required placeholder="예: 삼성유화" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold" />
+        </div>
+        <div>
+          <label class="block font-extrabold text-slate-700 mb-1">품명 (분류) *</label>
+          <input id="cmGroup" list="itemGroupList" type="text" required placeholder="예: 절삭유 & 윤활유, 절삭공구, 포장재" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold" />
+        </div>
+        <div>
+          <label class="block font-extrabold text-slate-700 mb-1">규격 *</label>
+          <input id="cmSpec" type="text" required placeholder="예: A-CUT 2617, 엔드밀 10파이" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-black" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">단위</label>
+            <input id="cmUnit" list="unitPresetList" type="text" value="EA" required class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold" />
+          </div>
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">단가 (원, 부가세 별도)</label>
+            <input id="cmPrice" type="number" min="0" required class="w-full border border-slate-300 rounded-xl px-3 py-2 font-black text-right tabular" />
+          </div>
+        </div>
+        <div>
+          <label class="block font-bold text-slate-600 mb-1">비고</label>
+          <input id="cmMemo" type="text" placeholder="선택 입력" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeCatalogModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold">취소</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-black">저장</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <datalist id="vendorDataList"></datalist>
+  <datalist id="itemGroupList">
+    <option value="절삭유 & 윤활유"></option>
+    <option value="절삭공구"></option>
+    <option value="포장재"></option>
+    <option value="소모품 / 부자재"></option>
+    <option value="설비 부품"></option>
+  </datalist>
+  <datalist id="unitPresetList">
+    <option value="드럼"></option>
+    <option value="말"></option>
+    <option value="BOX"></option>
+    <option value="EA"></option>
+    <option value="SET"></option>
+    <option value="KG"></option>
+    <option value="롤"></option>
+  </datalist>
+
+  <div id="toast" class="no-print fixed bottom-5 right-5 z-50 hidden bg-slate-900 text-white px-4 py-2.5 rounded-xl text-xs font-extrabold shadow-lg"></div>
+
+  <script>
+    (function () {
+      const GOOGLE_SHEET_URL = 'https://script.google.com/macros/s/AKfycbxuJ_5DnbLc4sFoU_wkjVOLKZY1jpf5_fq_CnoszyJKvMjQBHWpZQiIRxFYJlhtHm1LBw/exec';
+
+      const DEFAULT_PARTNERS = [
+        { partnerId: 'PTN-006', category: '구매처', name: '삼성유화', contact: '대표님', fax: '053-816-2126' },
+        { partnerId: 'PTN-003', category: '매입처', name: '성철엠텍', contact: '', fax: '' },
+        { partnerId: 'PTN-004', category: '매입처', name: '대산ENG', contact: '', fax: '' },
+        { partnerId: 'PTN-005', category: '매입처', name: '오성테크', contact: '', fax: '' }
+      ];
+
+      const DEFAULT_CATALOG = [
+        { itemId: 'CAT-001', vendor: '삼성유화', itemGroup: '절삭유 & 윤활유', spec: 'A-CUT 2617', unit: '드럼', unitPrice: 740000, memo: '' },
+        { itemId: 'CAT-002', vendor: '삼성유화', itemGroup: '절삭유 & 윤활유', spec: 'ZOL - 310 (범우)', unit: '드럼', unitPrice: 760000, memo: '' },
+        { itemId: 'CAT-003', vendor: '삼성유화', itemGroup: '절삭유 & 윤활유', spec: 'A-CUT 2200', unit: '드럼', unitPrice: 620000, memo: '' },
+        { itemId: 'CAT-004', vendor: '삼성유화', itemGroup: '절삭유 & 윤활유', spec: 'RUSTOP P-DBH (범우)', unit: '말', unitPrice: 72000, memo: '' },
+        { itemId: 'CAT-005', vendor: '삼성유화', itemGroup: '절삭유 & 윤활유', spec: 'AW 32', unit: '말', unitPrice: 40000, memo: '' },
+        { itemId: 'CAT-006', vendor: '삼성유화', itemGroup: '절삭유 & 윤활유', spec: 'WAY 68', unit: '말', unitPrice: 60000, memo: '' },
+        { itemId: 'CAT-007', vendor: '삼성유화', itemGroup: '절삭유 & 윤활유', spec: 'Morlina 몰리나 S2 BL 10 (쉘)', unit: '말', unitPrice: 107000, memo: '' },
+        { itemId: 'CAT-008', vendor: '삼성유화', itemGroup: '절삭유 & 윤활유', spec: 'W-610 (범우)', unit: '말', unitPrice: 59000, memo: '' },
+        { itemId: 'CAT-009', vendor: '삼성유화', itemGroup: '절삭유 & 윤활유', spec: 'VPCI-377 (CORTEC)', unit: '말', unitPrice: 465000, memo: '' },
+        { itemId: 'CAT-010', vendor: '삼성유화', itemGroup: '절삭유 & 윤활유', spec: '실리카겔', unit: 'BOX', unitPrice: 390000, memo: '' }
+      ];
+
+      let partners = [];
+      let catalog = [];
+      let poOrders = [];
+      let staffList = ['김신일 상무', '김민석 차장'];
+      let nextPoNo = '';
+      let activePoFilter = 'all';
+      let isPreviewMode = false;
+
+      let currentItems = [];
+
+      const pad2 = n => String(n).padStart(2, '0');
+      function esc(v) {
+        return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+      function parseNum(v) {
+        const n = Number(String(v == null ? '' : v).replace(/,/g, '').trim());
+        return Number.isFinite(n) ? n : 0;
+      }
+      function fmt(v) {
+        return parseNum(v).toLocaleString('ko-KR');
+      }
+      function getTodayStr() {
+        const d = new Date();
+        return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+      }
+      function getDueDateDefault() {
+        const d = new Date();
+        d.setDate(d.getDate() + 5);
+        return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+      }
+      function fmtKoreanDate(ymd) {
+        const m = String(ymd || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        if (!m) return String(ymd || '');
+        return `${m[1]}년 ${Number(m[2])}월 ${Number(m[3])}일`;
+      }
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.remove('hidden');
+        clearTimeout(el._t);
+        el._t = setTimeout(() => el.classList.add('hidden'), 3200);
+      }
+
+      // ==================== 헤더 미러 동기화 ====================
+      window.syncPoHeaderMirrors = function () {
+        document.getElementById('prPoVendor').textContent = document.getElementById('poVendor').value || '';
+        document.getElementById('prPoVendorContact').textContent = document.getElementById('poVendorContact').value || '';
+        document.getElementById('prPoOrderDate').textContent = fmtKoreanDate(document.getElementById('poOrderDate').value);
+        document.getElementById('prPoNo').textContent = document.getElementById('poNo').value || '';
+        document.getElementById('prPoDept').textContent = document.getElementById('poDept').value || '';
+        document.getElementById('prPoManager').textContent = document.getElementById('poManager').value || '';
+        document.getElementById('prFooterFax').textContent = document.getElementById('poVendorFax').value || '-';
+      };
+
+      // ==================== 품목 테이블 렌더링 (편집용 + 인쇄용) ====================
+      function renderEditTable() {
+        const tbody = document.getElementById('poEditTbody');
+        let grandTotal = 0;
+
+        tbody.innerHTML = currentItems.map((it, idx) => {
+          const qty = parseNum(it.qty);
+          const price = parseNum(it.unitPrice);
+          const amt = qty * price;
+          grandTotal += amt;
+          return `<tr>
+            <td><input list="itemGroupList" class="po-inp text-center" data-idx="${idx}" data-f="itemGroup" value="${esc(it.itemGroup)}" placeholder="품명" /></td>
+            <td><input class="po-inp" data-idx="${idx}" data-f="spec" value="${esc(it.spec)}" placeholder="규격 입력" /></td>
+            <td><input type="number" min="0" class="po-inp text-right tabular ${qty > 0 ? 'text-blue-700 font-black' : 'text-slate-400'}" data-idx="${idx}" data-f="qty" value="${qty}" /></td>
+            <td><input list="unitPresetList" class="po-inp text-center" data-idx="${idx}" data-f="unit" value="${esc(it.unit)}" /></td>
+            <td><input class="po-inp text-right tabular" data-idx="${idx}" data-f="unitPrice" value="${fmt(price)}" /></td>
+            <td class="text-right font-black tabular ${amt > 0 ? 'text-slate-900' : 'text-slate-400'}">${fmt(amt)}</td>
+            <td><input class="po-inp text-center text-[11px] tabular" data-idx="${idx}" data-f="dueDate" value="${esc(it.dueDate)}" placeholder="납기일자" /></td>
+            <td><input class="po-inp text-[11px]" data-idx="${idx}" data-f="memo" value="${esc(it.memo)}" /></td>
+            <td class="text-center"><button type="button" onclick="removePoItemRow(${idx})" class="text-slate-300 hover:text-rose-600 font-black text-base">&times;</button></td>
+          </tr>`;
+        }).join('');
+
+        document.getElementById('poEditTotalAmt').textContent = fmt(grandTotal);
+
+        tbody.querySelectorAll('input[data-idx]').forEach(inp => {
+          inp.addEventListener('change', () => {
+            const idx = Number(inp.dataset.idx);
+            const f = inp.dataset.f;
+            if (!currentItems[idx]) return;
+            if (f === 'qty' || f === 'unitPrice') {
+              currentItems[idx][f] = parseNum(inp.value);
+            } else {
+              currentItems[idx][f] = inp.value.trim();
+            }
+            renderEditTable();
+            renderPrintTable();
+          });
+        });
+
+        renderPrintTable();
+      }
+
+      window.renderPrintTable = function () {
+        const includeZero = document.getElementById('chkPrintZeroRows').checked;
+        const rows = currentItems.filter(it => (it.spec || it.itemGroup) && (includeZero || parseNum(it.qty) > 0));
+        const minRows = Math.max(15, rows.length);
+        let grandTotal = 0;
+
+        // 연속 동일 품명 / 납기일자 rowspan 계산 (첨부 PDF 양식과 완벽 일치!)
+        const groupSpans = new Array(rows.length).fill(1);
+        const dueSpans = new Array(rows.length).fill(1);
+        for (let i = 0; i < rows.length; i++) {
+          if (groupSpans[i] === 0) continue;
+          const g = (rows[i].itemGroup || '').trim();
+          if (g) {
+            let span = 1;
+            while (i + span < rows.length && (rows[i + span].itemGroup || '').trim() === g) {
+              groupSpans[i + span] = 0;
+              span++;
+            }
+            groupSpans[i] = span;
+          }
+        }
+        for (let i = 0; i < rows.length; i++) {
+          if (dueSpans[i] === 0) continue;
+          const d = (rows[i].dueDate || '').trim();
+          if (d) {
+            let span = 1;
+            while (i + span < rows.length && (rows[i + span].dueDate || '').trim() === d) {
+              dueSpans[i + span] = 0;
+              span++;
+            }
+            dueSpans[i] = span;
+          }
+        }
+
+        const htmlRows = [];
+        for (let i = 0; i < minRows; i++) {
+          if (i < rows.length) {
+            const r = rows[i];
+            const qty = parseNum(r.qty);
+            const price = parseNum(r.unitPrice);
+            const amt = qty * price;
+            grandTotal += amt;
+            const gCell = groupSpans[i] > 0
+              ? `<td rowspan="${groupSpans[i]}" class="text-center font-extrabold leading-snug" style="white-space:pre-line">${esc(r.itemGroup.replace(/\s*&\s*/g, '\n&\n'))}</td>`
+              : '';
+            const dCell = dueSpans[i] > 0
+              ? `<td rowspan="${dueSpans[i]}" class="text-center font-bold tabular">${esc(fmtKoreanDate(r.dueDate) || r.dueDate)}</td>`
+              : '';
+            htmlRows.push(`<tr>
+              ${gCell}
+              <td class="text-center font-bold">${esc(r.spec)}</td>
+              <td class="text-center font-extrabold tabular">${fmt(qty)}</td>
+              <td class="text-center font-bold">${esc(r.unit)}</td>
+              <td class="text-right font-bold tabular">${fmt(price)}</td>
+              <td class="text-right font-extrabold tabular">${fmt(amt)}</td>
+              ${dCell}
+              <td class="text-center">${esc(r.memo)}</td>
+            </tr>`);
+          } else {
+            htmlRows.push(`<tr><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>`);
+          }
+        }
+
+        htmlRows.push(`<tr class="bg-slate-50 font-black">
+          <td colspan="5" class="text-center tracking-[0.8em] text-sm">합 계</td>
+          <td class="text-right font-black tabular text-sm">${fmt(grandTotal)}</td>
+          <td colspan="2" class="text-center text-[10px] text-slate-600">(부가세 별도)</td>
+        </tr>`);
+
+        document.getElementById('poPrintTbody').innerHTML = htmlRows.join('');
+
+        // A4 가로 1페이지 자동 줌 보정
+        const totalRowsCount = minRows + 2;
+        const zoom = totalRowsCount > 18 ? Math.max(0.74, 17 / totalRowsCount) : 0.95;
+        document.getElementById('poDoc').style.setProperty('--po-print-zoom', zoom.toFixed(3));
+      };
+
+      window.addPoItemRow = function () {
+        const lastGroup = currentItems.length ? currentItems[currentItems.length - 1].itemGroup : '';
+        const commonDue = document.getElementById('poDueDate').value;
+        currentItems.push({ itemGroup: lastGroup, spec: '', qty: 0, unit: 'EA', unitPrice: 0, dueDate: commonDue, memo: '' });
+        renderEditTable();
+      };
+
+      window.removePoItemRow = function (idx) {
+        currentItems.splice(idx, 1);
+        renderEditTable();
+      };
+
+      window.applyCommonDueDate = function () {
+        const d = document.getElementById('poDueDate').value;
+        currentItems.forEach(it => { it.dueDate = d; });
+        renderEditTable();
+      };
+
+      // ==================== 거래처 선택 & 단골품목 연동 ====================
+      window.onVendorSelected = function (vendorName) {
+        if (!vendorName) return;
+        const p = partners.find(x => x.name === vendorName);
+        document.getElementById('poVendor').value = vendorName;
+        if (p) {
+          document.getElementById('poVendorContact').value = p.contact || '대표님';
+          document.getElementById('poVendorFax').value = p.fax || '';
+        }
+        syncPoHeaderMirrors();
+        const catItems = catalog.filter(c => c.vendor === vendorName);
+        if (catItems.length > 0) {
+          loadVendorCatalogItems(true);
+        }
+      };
+
+      window.loadVendorCatalogItems = function (silent) {
+        const vName = document.getElementById('poVendor').value.trim();
+        const catItems = catalog.filter(c => c.vendor === vName);
+        if (catItems.length === 0) {
+          if (!silent) showToast(`[${vName || '선택업체'}]에 등록된 단골 품목이 없습니다. '업체별 단골품목·단가' 탭에서 등록해 보세요.`);
+          return;
+        }
+        const commonDue = document.getElementById('poDueDate').value;
+        currentItems = catItems.map(c => ({
+          itemGroup: c.itemGroup,
+          spec: c.spec,
+          qty: 0,
+          unit: c.unit,
+          unitPrice: c.unitPrice,
+          dueDate: commonDue,
+          memo: c.memo || ''
+        }));
+        renderEditTable();
+        if (!silent) showToast(`${vName} 단골 품목 ${catItems.length}건을 불러왔습니다! 수량만 입력하세요.`);
+      };
+
+      window.copyLastVendorPo = function () {
+        const vName = document.getElementById('poVendor').value.trim();
+        const found = poOrders.find(o => !vName || o.vendor === vName);
+        if (!found) {
+          showToast('복사할 이전 발주 이력이 아직 없습니다.');
+          return;
+        }
+        loadOrderIntoEditor(found, true);
+        showToast(`직전 발주(${found.poNo} · ${found.vendor})를 새 발주번호(${nextPoNo})로 복사했습니다!`);
+      };
+
+      window.resetNewPo = function () {
+        document.getElementById('poNo').value = nextPoNo;
+        document.getElementById('poOrderDate').value = getTodayStr();
+        document.getElementById('poDueDate').value = getDueDateDefault();
+        document.getElementById('poStatus').value = '발주완료';
+        currentItems.forEach(it => { it.qty = 0; it.dueDate = document.getElementById('poDueDate').value; });
+        syncPoHeaderMirrors();
+        renderEditTable();
+        showToast(`새 발주번호(${nextPoNo})로 초기화했습니다.`);
+      };
+
+      function loadOrderIntoEditor(order, asCopy) {
+        document.getElementById('poNo').value = asCopy ? nextPoNo : order.poNo;
+        document.getElementById('poOrderDate').value = asCopy ? getTodayStr() : (order.orderDate || getTodayStr());
+        document.getElementById('poDueDate').value = asCopy ? getDueDateDefault() : (order.dueDate || getDueDateDefault());
+        document.getElementById('poVendor').value = order.vendor || '';
+        document.getElementById('selVendorQuick').value = order.vendor || '';
+        document.getElementById('poVendorContact').value = order.vendorContact || '';
+        document.getElementById('poVendorFax').value = order.vendorFax || '';
+        document.getElementById('poDept').value = order.dept || '생산관리';
+        document.getElementById('poManager').value = order.manager || staffList[0] || '김신일 상무';
+        document.getElementById('poStatus').value = asCopy ? '발주완료' : (order.status || '발주완료');
+
+        const newDue = document.getElementById('poDueDate').value;
+        currentItems = (order.items || []).map(it => Object.assign({}, it, asCopy ? { dueDate: newDue } : {}));
+        syncPoHeaderMirrors();
+        renderEditTable();
+        switchTab('editor');
+      }
+
+      window.printPurchaseOrder = function () {
+        syncPoHeaderMirrors();
+        renderPrintTable();
+        window.print();
+      };
+
+      // ==================== 서버 저장 / 조회 ====================
+      function postGas(payload, msg) {
+        if (isPreviewMode) {
+          showToast('미리보기 모드입니다. Code.gs 새 버전 배포 후 시트에 저장됩니다.');
+          return Promise.resolve();
+        }
+        return fetch(GOOGLE_SHEET_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        }).then(() => {
+          showToast(msg);
+          setTimeout(loadPurchaseData, 1000);
+        });
+      }
+
+      window.savePurchaseOrder = function () {
+        const poNo = document.getElementById('poNo').value.trim();
+        const vendor = document.getElementById('poVendor').value.trim();
+        if (!poNo || !vendor) {
+          showToast('발주 NO와 업체명을 입력해 주세요.');
+          return;
+        }
+        const rec = {
+          poNo,
+          status: document.getElementById('poStatus').value,
+          orderDate: document.getElementById('poOrderDate').value,
+          dueDate: document.getElementById('poDueDate').value,
+          vendor,
+          vendorContact: document.getElementById('poVendorContact').value.trim(),
+          vendorFax: document.getElementById('poVendorFax').value.trim(),
+          dept: document.getElementById('poDept').value.trim() || '생산관리',
+          manager: document.getElementById('poManager').value,
+          items: currentItems
+        };
+        if (isPreviewMode) {
+          const totalAmount = currentItems.reduce((s, it) => s + parseNum(it.qty) * parseNum(it.unitPrice), 0);
+          const itemCount = currentItems.filter(it => parseNum(it.qty) > 0).length;
+          const idx = poOrders.findIndex(o => o.poNo === poNo);
+          const saved = Object.assign({}, rec, { totalAmount, itemCount });
+          if (idx >= 0) poOrders[idx] = saved; else poOrders.unshift(saved);
+          renderHistoryTable();
+          showToast('미리보기 이력에 반영되었습니다.');
+          return;
+        }
+        postGas({ type: 'poSave', record: rec }, `발주서(${poNo} · ${vendor})를 구글시트에 저장했습니다!`);
+      };
+
+      // ==================== TAB 2: 발주 이력 ====================
+      window.setPoFilter = function (f) {
+        activePoFilter = f;
+        document.querySelectorAll('[data-po-filter]').forEach(b => b.classList.toggle('active', b.dataset.poFilter === f));
+        renderHistoryTable();
+      };
+
+      window.renderHistoryTable = function () {
+        const curYm = getTodayStr().slice(0, 7);
+        const monthAmt = poOrders.filter(o => String(o.orderDate || '').startsWith(curYm)).reduce((s, o) => s + parseNum(o.totalAmount), 0);
+        document.getElementById('kpiPoTotalCount').textContent = `${poOrders.length}건`;
+        document.getElementById('kpiPoMonthAmt').textContent = `${fmt(monthAmt)}원`;
+        document.getElementById('kpiPoPending').textContent = `${poOrders.filter(o => o.status !== '입고완료').length}건`;
+        document.getElementById('kpiPoDone').textContent = `${poOrders.filter(o => o.status === '입고완료').length}건`;
+
+        const q = (document.getElementById('poHistorySearch').value || '').trim().toLowerCase();
+        const list = poOrders.filter(o => {
+          if (activePoFilter !== 'all' && o.status !== activePoFilter) return false;
+          if (q && !`${o.poNo} ${o.vendor} ${o.manager}`.toLowerCase().includes(q)) return false;
+          return true;
+        });
+
+        const tbody = document.getElementById('poHistoryTbody');
+        if (list.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="9" class="text-center py-8 text-slate-400 font-bold">저장된 발주 이력이 없습니다.</td></tr>`;
+          return;
+        }
+        const badgeCls = {
+          '발주대기': 'bg-slate-200 text-slate-700',
+          '발주완료': 'bg-amber-100 text-amber-900',
+          '입고완료': 'bg-emerald-100 text-emerald-800'
+        };
+        tbody.innerHTML = list.map(o => `<tr class="hover:bg-slate-50">
+          <td class="py-2.5 px-3 text-center font-black tabular whitespace-nowrap">${esc(o.poNo)}</td>
+          <td class="py-2.5 px-3 text-center whitespace-nowrap">
+            <span class="px-2 py-0.5 rounded-full font-black text-[11px] ${badgeCls[o.status] || 'bg-slate-100'}">${esc(o.status)}</span>
+          </td>
+          <td class="py-2.5 px-3 text-center tabular font-bold text-slate-600 whitespace-nowrap">${esc(o.orderDate)}</td>
+          <td class="py-2.5 px-3 text-center tabular font-bold text-slate-600 whitespace-nowrap">${esc(o.dueDate)}</td>
+          <td class="py-2.5 px-3 font-black text-slate-900 whitespace-nowrap">${esc(o.vendor)}</td>
+          <td class="py-2.5 px-3 text-center font-bold text-slate-700 whitespace-nowrap">${esc(o.manager)}</td>
+          <td class="py-2.5 px-3 text-center font-bold tabular">${o.itemCount}종</td>
+          <td class="py-2.5 px-3 text-right font-black tabular text-slate-900 whitespace-nowrap">${fmt(o.totalAmount)}원</td>
+          <td class="py-2.5 px-3 text-center whitespace-nowrap">
+            <div class="inline-flex items-center gap-1">
+              <button type="button" onclick="openPoFromHistory('${esc(o.poNo)}', false)" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-[11px]">열기/인쇄</button>
+              <button type="button" onclick="openPoFromHistory('${esc(o.poNo)}', true)" class="px-2 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-800 font-bold text-[11px]">복사발주</button>
+              ${o.status !== '입고완료' ? `<button type="button" onclick="setPoStatus('${esc(o.poNo)}', '입고완료')" class="px-2 py-1 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-black text-[11px]">입고완료</button>` : ''}
+              <button type="button" onclick="deletePo('${esc(o.poNo)}')" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[11px]">삭제</button>
+            </div>
+          </td>
+        </tr>`).join('');
+      };
+
+      window.openPoFromHistory = function (poNo, asCopy) {
+        const found = poOrders.find(o => o.poNo === poNo);
+        if (found) loadOrderIntoEditor(found, asCopy);
+      };
+
+      window.setPoStatus = function (poNo, status) {
+        if (isPreviewMode) {
+          const o = poOrders.find(x => x.poNo === poNo);
+          if (o) o.status = status;
+          renderHistoryTable();
+          return;
+        }
+        postGas({ type: 'poStatus', poNo, status }, `발주(${poNo}) 상태를 '${status}'로 변경했습니다!`);
+      };
+
+      window.deletePo = function (poNo) {
+        if (!confirm(`발주서(${poNo}) 이력을 삭제할까요?`)) return;
+        if (isPreviewMode) {
+          poOrders = poOrders.filter(x => x.poNo !== poNo);
+          renderHistoryTable();
+          return;
+        }
+        postGas({ type: 'poDelete', poNo }, `발주서(${poNo})를 삭제했습니다.`);
+      };
+
+      // ==================== TAB 3: 단골 품목 마스터 ====================
+      window.renderCatalogTable = function () {
+        const vFilter = document.getElementById('catVendorFilter').value;
+        const list = catalog.filter(c => vFilter === 'all' || c.vendor === vFilter);
+        const tbody = document.getElementById('catalogTbody');
+        if (list.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="7" class="text-center py-8 text-slate-400 font-bold">등록된 단골 품목이 없습니다.</td></tr>`;
+          return;
+        }
+        tbody.innerHTML = list.map(c => `<tr class="hover:bg-slate-50">
+          <td class="py-2.5 px-3 font-black text-slate-900 whitespace-nowrap">${esc(c.vendor)}</td>
+          <td class="py-2.5 px-3 font-bold text-slate-700 whitespace-nowrap">${esc(c.itemGroup)}</td>
+          <td class="py-2.5 px-3 font-extrabold text-slate-900">${esc(c.spec)}</td>
+          <td class="py-2.5 px-3 text-center font-bold">${esc(c.unit)}</td>
+          <td class="py-2.5 px-3 text-right font-black tabular">${fmt(c.unitPrice)}원</td>
+          <td class="py-2.5 px-3 text-slate-500">${esc(c.memo || '-')}</td>
+          <td class="py-2.5 px-3 text-center whitespace-nowrap">
+            <button type="button" onclick="openCatalogModal('${esc(c.itemId)}')" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px]">수정</button>
+            <button type="button" onclick="deleteCatalogItem('${esc(c.itemId)}')" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[11px]">삭제</button>
+          </td>
+        </tr>`).join('');
+      };
+
+      window.openCatalogModal = function (itemId) {
+        const ex = itemId ? catalog.find(c => c.itemId === itemId) : null;
+        document.getElementById('catModalTitle').textContent = ex ? '단골 품목 수정' : '단골 구매 품목 등록';
+        document.getElementById('cmItemId').value = ex ? ex.itemId : '';
+        document.getElementById('cmVendor').value = ex ? ex.vendor : (document.getElementById('poVendor').value || '');
+        document.getElementById('cmGroup').value = ex ? ex.itemGroup : '절삭유 & 윤활유';
+        document.getElementById('cmSpec').value = ex ? ex.spec : '';
+        document.getElementById('cmUnit').value = ex ? ex.unit : 'EA';
+        document.getElementById('cmPrice').value = ex ? ex.unitPrice : '';
+        document.getElementById('cmMemo').value = ex ? ex.memo : '';
+        document.getElementById('catalogModal').classList.remove('hidden');
+      };
+
+      window.closeCatalogModal = function () {
+        document.getElementById('catalogModal').classList.add('hidden');
+      };
+
+      window.submitCatalogForm = function (e) {
+        e.preventDefault();
+        const itemId = document.getElementById('cmItemId').value.trim();
+        const rec = {
+          itemId,
+          vendor: document.getElementById('cmVendor').value.trim(),
+          itemGroup: document.getElementById('cmGroup').value.trim(),
+          spec: document.getElementById('cmSpec').value.trim(),
+          unit: document.getElementById('cmUnit').value.trim() || 'EA',
+          unitPrice: parseNum(document.getElementById('cmPrice').value),
+          memo: document.getElementById('cmMemo').value.trim()
+        };
+        closeCatalogModal();
+        if (isPreviewMode) {
+          if (itemId) {
+            const idx = catalog.findIndex(c => c.itemId === itemId);
+            if (idx >= 0) catalog[idx] = rec;
+          } else {
+            rec.itemId = 'CAT-L-' + Date.now();
+            catalog.push(rec);
+          }
+          renderCatalogTable();
+          return;
+        }
+        postGas({ type: itemId ? 'poCatalogUpdate' : 'poCatalogAdd', itemId, record: rec }, itemId ? '단골 품목을 수정했습니다!' : '단골 품목을 등록했습니다!');
+      };
+
+      window.deleteCatalogItem = function (itemId) {
+        if (!confirm('이 단골 품목을 삭제할까요?')) return;
+        if (isPreviewMode) {
+          catalog = catalog.filter(c => c.itemId !== itemId);
+          renderCatalogTable();
+          return;
+        }
+        postGas({ type: 'poCatalogDelete', itemId }, '단골 품목을 삭제했습니다.');
+      };
+
+      // ==================== 데이터 로드 ====================
+      function populateDropdowns() {
+        // 거래처 드롭다운 (구매처 우선 표시)
+        const sortedPartners = partners.filter(p => p.category !== '자사').sort((a, b) => {
+          const rank = c => c === '구매처' ? 0 : c === '매입처' ? 1 : 2;
+          return rank(a.category) - rank(b.category);
+        });
+        const sel = document.getElementById('selVendorQuick');
+        const curVal = sel.value || document.getElementById('poVendor').value;
+        sel.innerHTML = `<option value="">거래처 선택</option>` +
+          sortedPartners.map(p => `<option value="${esc(p.name)}">[${esc(p.category)}] ${esc(p.name)}</option>`).join('');
+        if (curVal) sel.value = curVal;
+
+        document.getElementById('vendorDataList').innerHTML = sortedPartners.map(p => `<option value="${esc(p.name)}"></option>`).join('');
+
+        // 단골품목 업체 필터
+        const vendors = [...new Set(catalog.map(c => c.vendor).filter(Boolean))];
+        const catSel = document.getElementById('catVendorFilter');
+        const prevCat = catSel.value;
+        catSel.innerHTML = `<option value="all">전체 업체 (${catalog.length}건)</option>` +
+          vendors.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
+        if (prevCat) catSel.value = prevCat;
+
+        // 발주담당 직원 목록 (김신일 상무 / 김민석 차장 + 추후 직원_마스터 자동 연동)
+        const mgrSel = document.getElementById('poManager');
+        const prevMgr = mgrSel.value;
+        mgrSel.innerHTML = staffList.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
+        if (prevMgr && staffList.includes(prevMgr)) mgrSel.value = prevMgr;
+      }
+
+      function applyPreviewFallback() {
+        isPreviewMode = true;
+        partners = DEFAULT_PARTNERS.slice();
+        catalog = DEFAULT_CATALOG.slice();
+        staffList = ['김신일 상무', '김민석 차장'];
+        const d = new Date();
+        nextPoNo = String(d.getFullYear()).slice(-2) + pad2(d.getMonth() + 1) + '01';
+        poOrders = [
+          {
+            poNo: '251201', status: '입고완료', orderDate: '2025-12-26', dueDate: '2025-12-31',
+            vendor: '삼성유화', vendorContact: '대표님', vendorFax: '053-816-2126',
+            dept: '생산관리', manager: '김신일 상무', itemCount: 6, totalAmount: 5036000,
+            items: DEFAULT_CATALOG.map((c, idx) => ({
+              itemGroup: c.itemGroup, spec: c.spec, qty: [1, 1, 3, 8, 5, 15, 0, 0, 0, 0][idx] || 0,
+              unit: c.unit, unitPrice: c.unitPrice, dueDate: '2025-12-31', memo: ''
+            }))
+          }
+        ];
+
+        populateDropdowns();
+        if (currentItems.length === 0) {
+          document.getElementById('poNo').value = nextPoNo;
+          document.getElementById('poOrderDate').value = getTodayStr();
+          document.getElementById('poDueDate').value = getDueDateDefault();
+          document.getElementById('poVendor').value = '삼성유화';
+          document.getElementById('selVendorQuick').value = '삼성유화';
+          document.getElementById('poVendorContact').value = '대표님';
+          document.getElementById('poVendorFax').value = '053-816-2126';
+          currentItems = poOrders[0].items.map(it => Object.assign({}, it, { dueDate: document.getElementById('poDueDate').value }));
+        }
+        document.getElementById('syncBadge').textContent = '미리보기 모드';
+        const banner = document.getElementById('infoBanner');
+        banner.className = 'no-print rounded-2xl border px-4 py-3 text-xs font-bold bg-amber-50 border-amber-300 text-amber-950';
+        banner.innerHTML = '⚠️ Google Apps Script에 구매 발주 API(<code>purchaseOrderData</code>)가 아직 배포되지 않아 삼성유화 예시 양식으로 표시 중입니다. <b>Code.gs 새 버전 배포</b> 후 새로고침해 주세요.';
+        banner.classList.remove('hidden');
+        syncPoHeaderMirrors();
+        renderEditTable();
+        renderHistoryTable();
+        renderCatalogTable();
+      }
+
+      window.loadPurchaseData = function () {
+        document.getElementById('syncBadge').textContent = '불러오는 중...';
+        fetch(`${GOOGLE_SHEET_URL}?action=purchaseOrderData`)
+          .then(r => r.json())
+          .then(res => {
+            if (!res || !res.ok || !Array.isArray(res.catalog)) {
+              applyPreviewFallback();
+              return;
+            }
+            isPreviewMode = false;
+            partners = res.partners || [];
+            catalog = res.catalog || [];
+            poOrders = res.orders || [];
+            staffList = Array.isArray(res.staff) && res.staff.length ? res.staff : ['김신일 상무', '김민석 차장'];
+            nextPoNo = res.nextPoNo || '261201';
+
+            populateDropdowns();
+            if (currentItems.length === 0) {
+              document.getElementById('poNo').value = nextPoNo;
+              document.getElementById('poOrderDate').value = getTodayStr();
+              document.getElementById('poDueDate').value = getDueDateDefault();
+              const defVendor = partners.find(p => p.name === '삼성유화') || partners.find(p => p.category === '구매처');
+              if (defVendor) {
+                document.getElementById('selVendorQuick').value = defVendor.name;
+                onVendorSelected(defVendor.name);
+              } else {
+                addPoItemRow();
+              }
+            }
+            document.getElementById('syncBadge').textContent = `시트 연동됨 (이력 ${poOrders.length}건)`;
+            document.getElementById('infoBanner').classList.add('hidden');
+            syncPoHeaderMirrors();
+            renderEditTable();
+            renderHistoryTable();
+            renderCatalogTable();
+          })
+          .catch(applyPreviewFallback);
+      };
+
+      window.switchTab = function (tab) {
+        document.getElementById('editorPanel').classList.toggle('hidden', tab !== 'editor');
+        document.getElementById('historyPanel').classList.toggle('hidden', tab !== 'history');
+        document.getElementById('catalogPanel').classList.toggle('hidden', tab !== 'catalog');
+        document.getElementById('tabBtnEditor').classList.toggle('active', tab === 'editor');
+        document.getElementById('tabBtnHistory').classList.toggle('active', tab === 'history');
+        document.getElementById('tabBtnCatalog').classList.toggle('active', tab === 'catalog');
+      };
+
+      loadPurchaseData();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>고객 · 거래처 관리 (세원 ERP)</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230d9488'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-size='18' font-weight='900' fill='white' font-family='sans-serif'%3ES%3C/text%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Segoe UI", Roboto, "Noto Sans KR", "Malgun Gothic", sans-serif;
+    }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .filter-pill.active {
+      background-color: #0d9488;
+      color: #ffffff;
+      border-color: #0d9488;
+    }
+    .dropzone-active {
+      border-color: #0d9488 !important;
+      background-color: #f0fdfa !important;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen">
+  <div class="max-w-[1400px] mx-auto px-3 sm:px-5 py-4 space-y-4">
+
+    <!-- 상단 헤더 -->
+    <header class="bg-slate-900 text-white rounded-2xl px-4 sm:px-6 py-4 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <h1 class="text-lg sm:text-xl font-black tracking-tight">🏢 고객 · 거래처 관리</h1>
+          <span id="syncBadge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-teal-600/90 text-white">연동 준비중</span>
+          <span id="ocrReadyBadge" class="hidden text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-200">Drive OCR 활성</span>
+        </div>
+        <p class="text-xs text-slate-300 mt-1">
+          사업자등록증 사진(Google Drive 내장 OCR + 원본 자동보관) 또는 수기 등록 · <b>출하등록/거래명세표</b> &amp; <b>구매 발주서</b> 실시간 연동
+        </p>
+      </div>
+      <div class="flex items-center gap-2 flex-wrap">
+        <button type="button" onclick="loadPartners()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-extrabold transition">
+          🔄 새로고침
+        </button>
+        <button type="button" onclick="openPartnerModal()" class="px-4 py-2 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 text-xs sm:text-sm font-black shadow-sm transition">
+          + 거래처 등록 (사진 OCR / 수기)
+        </button>
+      </div>
+    </header>
+
+    <!-- 안내 배너 -->
+    <div id="infoBanner" class="hidden rounded-2xl border px-4 py-3 text-xs font-bold flex flex-col sm:flex-row sm:items-center justify-between gap-2"></div>
+
+    <!-- KPI 카드 4칸 -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <button type="button" onclick="setCategoryFilter('all')" class="text-left bg-white hover:border-teal-400 border border-slate-200 rounded-2xl p-4 shadow-sm transition">
+        <div class="text-xs font-bold text-slate-500">전체 등록 거래처</div>
+        <div id="kpiTotal" class="text-2xl font-black text-slate-900 mt-1 tabular">0개사</div>
+      </button>
+      <button type="button" onclick="setCategoryFilter('매출처')" class="text-left bg-white hover:border-blue-400 border border-slate-200 rounded-2xl p-4 shadow-sm transition">
+        <div class="text-xs font-bold text-slate-500">매출처 (고객사)</div>
+        <div id="kpiSale" class="text-2xl font-black text-blue-700 mt-1 tabular">0개사</div>
+      </button>
+      <button type="button" onclick="setCategoryFilter('매입처')" class="text-left bg-white hover:border-purple-400 border border-slate-200 rounded-2xl p-4 shadow-sm transition">
+        <div class="text-xs font-bold text-slate-500">매입처 (외주 협력사)</div>
+        <div id="kpiBuy" class="text-2xl font-black text-purple-700 mt-1 tabular">0개사</div>
+      </button>
+      <button type="button" onclick="setCategoryFilter('구매처')" class="text-left bg-white hover:border-amber-400 border border-slate-200 rounded-2xl p-4 shadow-sm transition">
+        <div class="text-xs font-bold text-slate-500">구매처 (절삭유·공구·소모품)</div>
+        <div id="kpiPurchase" class="text-2xl font-black text-amber-700 mt-1 tabular">0개사</div>
+      </button>
+    </section>
+
+    <!-- 필터 & 거래처 테이블 -->
+    <section class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button type="button" data-cat="all" onclick="setCategoryFilter('all')" class="filter-pill active px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-extrabold">전체</button>
+          <button type="button" data-cat="매출처" onclick="setCategoryFilter('매출처')" class="filter-pill px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-extrabold bg-slate-50 text-slate-700">매출처</button>
+          <button type="button" data-cat="매입처" onclick="setCategoryFilter('매입처')" class="filter-pill px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-extrabold bg-slate-50 text-slate-700">매입처</button>
+          <button type="button" data-cat="구매처" onclick="setCategoryFilter('구매처')" class="filter-pill px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-extrabold bg-slate-50 text-slate-700">구매처</button>
+          <button type="button" data-cat="복합" onclick="setCategoryFilter('복합')" class="filter-pill px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-extrabold bg-slate-50 text-slate-700">복합</button>
+          <button type="button" data-cat="자사" onclick="setCategoryFilter('자사')" class="filter-pill px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-extrabold bg-slate-50 text-slate-700">자사</button>
+        </div>
+        <div class="flex items-center gap-2">
+          <input id="searchInput" type="text" oninput="renderTable()" placeholder="상호 · 사업자번호 · 대표자 · 담당자 검색"
+            class="border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-bold w-64 focus:outline-none focus:border-teal-500" />
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-xs border-collapse min-w-[1050px]">
+          <thead>
+            <tr class="bg-slate-800 text-white">
+              <th class="py-2.5 px-3 text-center rounded-tl-xl">구분</th>
+              <th class="py-2.5 px-3 text-left">상호 (업체명)</th>
+              <th class="py-2.5 px-3 text-center">사업자등록번호</th>
+              <th class="py-2.5 px-3 text-center">대표자</th>
+              <th class="py-2.5 px-3 text-left">업태 / 종목</th>
+              <th class="py-2.5 px-3 text-left">사업장 주소</th>
+              <th class="py-2.5 px-3 text-left">담당자 · 연락처 · FAX</th>
+              <th class="py-2.5 px-3 text-center">등록증</th>
+              <th class="py-2.5 px-3 text-center rounded-tr-xl">관리</th>
+            </tr>
+          </thead>
+          <tbody id="partnerTableBody" class="divide-y divide-slate-200 bg-white"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- ==================== 거래처 등록 / 수정 모달 (사업자등록증 OCR 지원) ==================== -->
+  <div id="partnerModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-2xl overflow-hidden my-auto">
+      <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between">
+        <h3 id="modalTitle" class="text-sm font-black">신규 거래처 등록</h3>
+        <button type="button" onclick="closePartnerModal()" class="text-slate-400 hover:text-white text-lg font-black leading-none">&times;</button>
+      </div>
+
+      <form id="partnerForm" onsubmit="submitPartnerForm(event)" class="p-5 space-y-4 text-xs max-h-[82vh] overflow-y-auto">
+        <input type="hidden" id="fmPartnerId" />
+
+        <!-- 사업자등록증 사진 업로드 & Google Drive OCR 존 -->
+        <div id="ocrDropzone" class="rounded-2xl border-2 border-dashed border-teal-300 bg-teal-50/50 p-4 transition">
+          <div class="flex flex-col sm:flex-row items-center gap-3">
+            <div id="certPreviewBox" class="w-16 h-16 rounded-xl bg-white border border-teal-200 flex items-center justify-center text-2xl shrink-0 overflow-hidden">
+              📄
+            </div>
+            <div class="flex-1 text-center sm:text-left">
+              <div class="font-black text-teal-900 text-sm">📸 사업자등록증 사진 / PDF로 자동 등록 (Google Drive OCR)</div>
+              <p class="text-[11px] font-bold text-slate-600 mt-0.5">
+                사진을 끌어다 놓거나 파일을 선택하면 <b>상호·사업자번호·대표자·주소·업태·종목</b>을 자동 추출하고 Google Drive에 원본을 보관합니다.
+              </p>
+              <div id="ocrStatusLine" class="hidden mt-1.5 text-[11px] font-extrabold"></div>
+            </div>
+            <div class="shrink-0">
+              <label class="cursor-pointer inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-black text-xs shadow-sm transition">
+                <span>파일 선택</span>
+                <input id="certFileInput" type="file" accept="image/*,.pdf" class="hidden" onchange="handleCertFile(this.files[0])" />
+              </label>
+            </div>
+          </div>
+          <details id="ocrRawDetails" class="hidden mt-2.5 bg-white rounded-xl border border-slate-200 p-2.5">
+            <summary class="cursor-pointer font-extrabold text-slate-600 text-[11px]">OCR 추출 원문 보기 (오타 확인·복사용)</summary>
+            <pre id="ocrRawText" class="mt-1.5 text-[11px] text-slate-700 whitespace-pre-wrap font-sans max-h-32 overflow-y-auto"></pre>
+          </details>
+        </div>
+
+        <!-- 기본 사업자 정보 -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">거래처 구분 *</label>
+            <select id="fmCategory" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-extrabold bg-slate-50">
+              <option value="매출처">매출처 (고객사)</option>
+              <option value="매입처">매입처 (외주 협력사)</option>
+              <option value="구매처">구매처 (절삭유·공구·소모품)</option>
+              <option value="복합">복합 (매출+매입)</option>
+              <option value="자사">자사 (당사)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">상호 (업체명) *</label>
+            <input id="fmName" type="text" required placeholder="예: (주)세원금속, 삼성유화"
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 font-black focus:outline-none focus:border-teal-500" />
+          </div>
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">사업자등록번호</label>
+            <input id="fmBizNo" type="text" placeholder="000-00-00000" oninput="formatBizNoInput(this)"
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold tabular focus:outline-none focus:border-teal-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">대표자 성명</label>
+            <input id="fmOwner" type="text" placeholder="예: 홍길동"
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold focus:outline-none focus:border-teal-500" />
+          </div>
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">업태</label>
+            <input id="fmBizType" type="text" placeholder="예: 제조업, 도소매"
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold focus:outline-none focus:border-teal-500" />
+          </div>
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">종목</label>
+            <input id="fmBizItem" type="text" placeholder="예: 자동차부품, 절삭유"
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold focus:outline-none focus:border-teal-500" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block font-extrabold text-slate-700 mb-1">사업장 주소</label>
+          <input id="fmAddr" type="text" placeholder="예: 경남 김해시 진례면 테크노밸리로 148"
+            class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold focus:outline-none focus:border-teal-500" />
+        </div>
+
+        <!-- 담당자 / 연락처 / FAX / 이메일 -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-slate-100">
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">담당자</label>
+            <input id="fmContact" type="text" placeholder="예: 대표님, 김과장"
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold focus:outline-none focus:border-teal-500" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">전화번호 (TEL)</label>
+            <input id="fmTel" type="text" placeholder="055-000-0000"
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold tabular focus:outline-none focus:border-teal-500" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">팩스번호 (FAX)</label>
+            <input id="fmFax" type="text" placeholder="053-816-2126"
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold tabular focus:outline-none focus:border-teal-500" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">이메일</label>
+            <input id="fmEmail" type="email" placeholder="name@company.co.kr"
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold focus:outline-none focus:border-teal-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">사업자등록증 Drive 링크 (자동 채움)</label>
+            <input id="fmCertUrl" type="url" placeholder="사진 업로드 시 자동 생성됩니다"
+              class="w-full border border-slate-200 rounded-xl px-3 py-2 font-bold bg-slate-50 text-slate-600 focus:outline-none focus:border-teal-500" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">비고 / 주력 품목</label>
+            <input id="fmMemo" type="text" placeholder="예: 절삭유·윤활유 정기 구매처"
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold focus:outline-none focus:border-teal-500" />
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" onclick="closePartnerModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold">취소</button>
+          <button type="submit" id="btnSubmitPartner" class="px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-black shadow-sm">구글시트 저장</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 토스트 -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden bg-slate-900 text-white px-4 py-2.5 rounded-xl text-xs font-extrabold shadow-lg"></div>
+
+  <script>
+    (function () {
+      const GOOGLE_SHEET_URL = 'https://script.google.com/macros/s/AKfycbxuJ_5DnbLc4sFoU_wkjVOLKZY1jpf5_fq_CnoszyJKvMjQBHWpZQiIRxFYJlhtHm1LBw/exec';
+
+      const FALLBACK_PARTNERS = [
+        { partnerId: 'PTN-001', category: '매출처', name: '(주)세원금속', bizNo: '615-81-13816', owner: '이정희', bizType: '제조업', bizItem: '자동차부품', addr: '경남 김해시 진례면 테크노밸리로 148', contact: '', tel: '', fax: '', email: '', certUrl: '', memo: '주력 매출 고객사' },
+        { partnerId: 'PTN-002', category: '자사', name: '(주)세원테크', bizNo: '615-81-64654', owner: '류광열', bizType: '제조업', bizItem: '자동차부품 임가공', addr: '경남 김해시 진례면 테크노밸리로 59', contact: '김신일 상무', tel: '055-324-8733', fax: '055-324-8734', email: '', certUrl: '', memo: '당사' },
+        { partnerId: 'PTN-003', category: '매입처', name: '성철엠텍', bizNo: '', owner: '', bizType: '제조업', bizItem: '임가공', addr: '', contact: '', tel: '', fax: '', email: '', certUrl: '', memo: '가공외주 협력사' },
+        { partnerId: 'PTN-004', category: '매입처', name: '대산ENG', bizNo: '', owner: '', bizType: '제조업', bizItem: '임가공', addr: '', contact: '', tel: '', fax: '', email: '', certUrl: '', memo: '가공외주 협력사' },
+        { partnerId: 'PTN-005', category: '매입처', name: '오성테크', bizNo: '', owner: '', bizType: '제조업', bizItem: '고주파 열처리', addr: '', contact: '', tel: '', fax: '', email: '', certUrl: '', memo: '고주파 외주' },
+        { partnerId: 'PTN-006', category: '구매처', name: '삼성유화', bizNo: '', owner: '', bizType: '도소매', bizItem: '절삭유·윤활유', addr: '', contact: '대표님', tel: '', fax: '053-816-2126', email: '', certUrl: '', memo: '절삭유·윤활유 정기 구매처' }
+      ];
+
+      let partners = [];
+      let activeCat = 'all';
+      let isPreviewMode = false;
+
+      function esc(v) {
+        return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.remove('hidden');
+        clearTimeout(el._t);
+        el._t = setTimeout(() => el.classList.add('hidden'), 3500);
+      }
+
+      window.formatBizNoInput = function (el) {
+        const digits = el.value.replace(/\D/g, '').slice(0, 10);
+        if (digits.length > 5) el.value = `${digits.slice(0, 3)}-${digits.slice(3, 5)}-${digits.slice(5)}`;
+        else if (digits.length > 3) el.value = `${digits.slice(0, 3)}-${digits.slice(3)}`;
+        else el.value = digits;
+      };
+
+      function showBanner(type, html) {
+        const box = document.getElementById('infoBanner');
+        box.className = 'rounded-2xl border px-4 py-3 text-xs font-bold flex flex-col sm:flex-row sm:items-center justify-between gap-2 ' +
+          (type === 'warn' ? 'bg-amber-50 border-amber-300 text-amber-950' : 'bg-teal-50 border-teal-200 text-teal-950');
+        box.innerHTML = html;
+        box.classList.remove('hidden');
+      }
+
+      function renderKpis() {
+        document.getElementById('kpiTotal').textContent = `${partners.length}개사`;
+        document.getElementById('kpiSale').textContent = `${partners.filter(p => p.category === '매출처' || p.category === '복합').length}개사`;
+        document.getElementById('kpiBuy').textContent = `${partners.filter(p => p.category === '매입처' || p.category === '복합').length}개사`;
+        document.getElementById('kpiPurchase').textContent = `${partners.filter(p => p.category === '구매처').length}개사`;
+      }
+
+      window.setCategoryFilter = function (cat) {
+        activeCat = cat;
+        document.querySelectorAll('.filter-pill').forEach(b => {
+          b.classList.toggle('active', b.dataset.cat === cat);
+        });
+        renderTable();
+      };
+
+      window.renderTable = function () {
+        const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+        const list = partners.filter(p => {
+          if (activeCat !== 'all' && p.category !== activeCat) return false;
+          if (q) {
+            const hay = `${p.name} ${p.bizNo} ${p.owner} ${p.bizType} ${p.bizItem} ${p.addr} ${p.contact} ${p.tel} ${p.fax} ${p.memo}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        const tbody = document.getElementById('partnerTableBody');
+        if (list.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="9" class="text-center py-8 text-slate-400 font-bold">조건에 맞는 거래처가 없습니다.</td></tr>`;
+          return;
+        }
+
+        const catColors = {
+          '매출처': 'bg-blue-100 text-blue-800',
+          '매입처': 'bg-purple-100 text-purple-800',
+          '구매처': 'bg-amber-100 text-amber-900',
+          '복합': 'bg-teal-100 text-teal-800',
+          '자사': 'bg-slate-200 text-slate-700'
+        };
+
+        tbody.innerHTML = list.map(p => {
+          const badgeCls = catColors[p.category] || 'bg-slate-100 text-slate-700';
+          const contactParts = [];
+          if (p.contact) contactParts.push(`<b>${esc(p.contact)}</b>`);
+          if (p.tel) contactParts.push(`T. ${esc(p.tel)}`);
+          if (p.fax) contactParts.push(`F. ${esc(p.fax)}`);
+          const certBtn = p.certUrl
+            ? `<a href="${esc(p.certUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 border border-teal-200 text-teal-800 font-extrabold text-[11px] whitespace-nowrap">📄 보기</a>`
+            : `<span class="text-slate-300">-</span>`;
+
+          return `<tr class="hover:bg-slate-50">
+            <td class="py-2.5 px-3 text-center whitespace-nowrap">
+              <span class="px-2 py-0.5 rounded-full font-black text-[11px] ${badgeCls}">${esc(p.category)}</span>
+            </td>
+            <td class="py-2.5 px-3 whitespace-nowrap">
+              <div class="font-black text-slate-900">${esc(p.name)}</div>
+              ${p.memo ? `<div class="text-[11px] text-slate-400 font-bold">${esc(p.memo)}</div>` : ''}
+            </td>
+            <td class="py-2.5 px-3 text-center font-extrabold text-slate-700 tabular whitespace-nowrap">${esc(p.bizNo || '-')}</td>
+            <td class="py-2.5 px-3 text-center font-bold text-slate-800 whitespace-nowrap">${esc(p.owner || '-')}</td>
+            <td class="py-2.5 px-3 whitespace-nowrap">
+              <div class="font-bold text-slate-700">${esc(p.bizType || '-')}</div>
+              ${p.bizItem ? `<div class="text-[11px] text-slate-400">${esc(p.bizItem)}</div>` : ''}
+            </td>
+            <td class="py-2.5 px-3 text-slate-600 font-medium max-w-[260px] truncate" title="${esc(p.addr || '')}">${esc(p.addr || '-')}</td>
+            <td class="py-2.5 px-3 text-[11px] text-slate-700 whitespace-nowrap">
+              <div>${contactParts.join(' · ') || '<span class="text-slate-300">-</span>'}</div>
+              ${p.email ? `<div class="text-slate-400">${esc(p.email)}</div>` : ''}
+            </td>
+            <td class="py-2.5 px-3 text-center whitespace-nowrap">${certBtn}</td>
+            <td class="py-2.5 px-3 text-center whitespace-nowrap">
+              <div class="inline-flex items-center gap-1">
+                <button type="button" onclick="openPartnerModal('${esc(p.partnerId)}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px]">수정</button>
+                <button type="button" onclick="deletePartner('${esc(p.partnerId)}')" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[11px]">삭제</button>
+              </div>
+            </td>
+          </tr>`;
+        }).join('');
+      };
+
+      window.loadPartners = function () {
+        document.getElementById('syncBadge').textContent = '조회 중...';
+        fetch(`${GOOGLE_SHEET_URL}?action=partners`)
+          .then(r => r.json())
+          .then(res => {
+            if (!res || !res.ok || !Array.isArray(res.partners)) {
+              isPreviewMode = true;
+              partners = FALLBACK_PARTNERS.slice();
+              document.getElementById('syncBadge').textContent = '미리보기 모드';
+              showBanner('warn', '<span>⚠️ Google Apps Script에 거래처 API(<code>partners</code>)가 아직 배포되지 않아 기본 예시로 표시 중입니다. <b>Code.gs 새 버전 배포</b> 후 새로고침해 주세요.</span>');
+              renderKpis();
+              renderTable();
+              return;
+            }
+            isPreviewMode = false;
+            partners = res.partners;
+            document.getElementById('syncBadge').textContent = `시트 연동됨 (${partners.length}개사)`;
+            if (res.ocrReady) {
+              document.getElementById('ocrReadyBadge').classList.remove('hidden');
+              document.getElementById('infoBanner').classList.add('hidden');
+            } else {
+              document.getElementById('ocrReadyBadge').classList.add('hidden');
+              showBanner('info', '<span>💡 사업자등록증 사진 자동 글자 인식(Google Drive OCR)을 켜려면 Apps Script 왼쪽 <b>[서비스 +] → Google Drive API 추가</b>를 한 번만 설정해 주세요. (수기 등록 및 원본 Drive 보관은 지금도 바로 가능합니다!)</span>');
+            }
+            renderKpis();
+            renderTable();
+          })
+          .catch(() => {
+            isPreviewMode = true;
+            partners = FALLBACK_PARTNERS.slice();
+            document.getElementById('syncBadge').textContent = '미리보기 모드';
+            renderKpis();
+            renderTable();
+          });
+      };
+
+      // ==================== 사업자등록증 파일 업로드 + Google Drive OCR ====================
+      function compressImageToBase64(file) {
+        return new Promise((resolve, reject) => {
+          if (file.type === 'application/pdf') {
+            const reader = new FileReader();
+            reader.onload = () => {
+              const b64 = String(reader.result || '').split(',')[1] || '';
+              resolve({ base64: b64, mimeType: 'application/pdf', previewUrl: '' });
+            };
+            reader.onerror = reject;
+            reader.readAsDataURL(file);
+            return;
+          }
+          const reader = new FileReader();
+          reader.onload = () => {
+            const img = new Image();
+            img.onload = () => {
+              const maxW = 1600;
+              let w = img.width, h = img.height;
+              if (w > maxW) {
+                h = Math.round(h * (maxW / w));
+                w = maxW;
+              }
+              const canvas = document.createElement('canvas');
+              canvas.width = w;
+              canvas.height = h;
+              const ctx = canvas.getContext('2d');
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(0, 0, w, h);
+              ctx.drawImage(img, 0, 0, w, h);
+              const dataUrl = canvas.toDataURL('image/jpeg', 0.86);
+              resolve({ base64: dataUrl.split(',')[1] || '', mimeType: 'image/jpeg', previewUrl: dataUrl });
+            };
+            img.onerror = reject;
+            img.src = reader.result;
+          };
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+      }
+
+      window.handleCertFile = async function (file) {
+        if (!file) return;
+        const statusEl = document.getElementById('ocrStatusLine');
+        const previewBox = document.getElementById('certPreviewBox');
+        statusEl.className = 'mt-1.5 text-[11px] font-extrabold text-teal-800';
+        statusEl.textContent = '⏳ Google Drive에 원본 업로드 및 한국어 OCR 글자 인식 중... (약 3~6초 소요)';
+        statusEl.classList.remove('hidden');
+
+        try {
+          const { base64, mimeType, previewUrl } = await compressImageToBase64(file);
+          if (previewUrl) {
+            previewBox.innerHTML = `<img src="${previewUrl}" alt="등록증" class="w-full h-full object-cover" />`;
+          } else {
+            previewBox.textContent = '📑';
+          }
+
+          if (isPreviewMode) {
+            statusEl.className = 'mt-1.5 text-[11px] font-extrabold text-amber-800';
+            statusEl.textContent = '⚠️ 미리보기 모드입니다. Code.gs 새 버전 배포 + Drive API 추가 후 실제 OCR이 동작합니다.';
+            return;
+          }
+
+          // CORS simple request (text/plain) → Apps Script JSON 응답 직접 수신
+          const resp = await fetch(GOOGLE_SHEET_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            redirect: 'follow',
+            body: JSON.stringify({
+              type: 'ocrBizCert',
+              fileName: file.name,
+              mimeType,
+              base64Data: base64,
+              partnerName: document.getElementById('fmName').value.trim()
+            })
+          });
+          const res = await resp.json();
+          if (!res || !res.ok) {
+            throw new Error((res && res.error) || 'OCR 응답 오류');
+          }
+
+          if (res.fileUrl) document.getElementById('fmCertUrl').value = res.fileUrl;
+          const p = res.parsed || {};
+          if (p.name && !document.getElementById('fmName').value.trim()) document.getElementById('fmName').value = p.name;
+          if (p.bizNo) document.getElementById('fmBizNo').value = p.bizNo;
+          if (p.owner) document.getElementById('fmOwner').value = p.owner;
+          if (p.addr) document.getElementById('fmAddr').value = p.addr;
+          if (p.bizType) document.getElementById('fmBizType').value = p.bizType;
+          if (p.bizItem) document.getElementById('fmBizItem').value = p.bizItem;
+
+          if (res.rawText) {
+            document.getElementById('ocrRawText').textContent = res.rawText;
+            document.getElementById('ocrRawDetails').classList.remove('hidden');
+          }
+
+          statusEl.className = 'mt-1.5 text-[11px] font-extrabold ' + (res.ocrEnabled ? 'text-emerald-700' : 'text-amber-800');
+          statusEl.textContent = (res.ocrEnabled ? '✅ ' : 'ℹ️ ') + (res.message || '완료되었습니다.');
+          showToast(res.ocrEnabled ? '사업자등록증 OCR 인식 완료! 내용을 확인 후 저장하세요.' : '원본이 Google Drive에 보관되었습니다.');
+        } catch (err) {
+          statusEl.className = 'mt-1.5 text-[11px] font-extrabold text-rose-700';
+          statusEl.textContent = '❌ OCR 처리 실패: ' + String(err.message || err) + ' (수기로 입력 후 저장하실 수 있습니다)';
+        }
+      };
+
+      // 드래그 앤 드롭 바인딩
+      const dz = document.getElementById('ocrDropzone');
+      ['dragenter', 'dragover'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.add('dropzone-active'); }));
+      ['dragleave', 'drop'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove('dropzone-active'); }));
+      dz.addEventListener('drop', e => {
+        const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (f) handleCertFile(f);
+      });
+
+      // ==================== 모달 CRUD ====================
+      window.openPartnerModal = function (partnerId) {
+        const existing = partnerId ? partners.find(p => p.partnerId === partnerId) : null;
+        document.getElementById('modalTitle').textContent = existing ? '거래처 정보 수정' : '신규 거래처 등록';
+        document.getElementById('fmPartnerId').value = existing ? existing.partnerId : '';
+        document.getElementById('fmCategory').value = existing ? existing.category : '매출처';
+        document.getElementById('fmName').value = existing ? existing.name : '';
+        document.getElementById('fmBizNo').value = existing ? existing.bizNo : '';
+        document.getElementById('fmOwner').value = existing ? existing.owner : '';
+        document.getElementById('fmBizType').value = existing ? existing.bizType : '';
+        document.getElementById('fmBizItem').value = existing ? existing.bizItem : '';
+        document.getElementById('fmAddr').value = existing ? existing.addr : '';
+        document.getElementById('fmContact').value = existing ? existing.contact : '';
+        document.getElementById('fmTel').value = existing ? existing.tel : '';
+        document.getElementById('fmFax').value = existing ? existing.fax : '';
+        document.getElementById('fmEmail').value = existing ? existing.email : '';
+        document.getElementById('fmCertUrl').value = existing ? existing.certUrl : '';
+        document.getElementById('fmMemo').value = existing ? existing.memo : '';
+
+        document.getElementById('certFileInput').value = '';
+        document.getElementById('certPreviewBox').textContent = existing && existing.certUrl ? '✅' : '📄';
+        document.getElementById('ocrStatusLine').classList.add('hidden');
+        document.getElementById('ocrRawDetails').classList.add('hidden');
+        document.getElementById('partnerModal').classList.remove('hidden');
+      };
+
+      window.closePartnerModal = function () {
+        document.getElementById('partnerModal').classList.add('hidden');
+      };
+
+      window.submitPartnerForm = function (e) {
+        e.preventDefault();
+        const partnerId = document.getElementById('fmPartnerId').value.trim();
+        const rec = {
+          partnerId,
+          category: document.getElementById('fmCategory').value,
+          name: document.getElementById('fmName').value.trim(),
+          bizNo: document.getElementById('fmBizNo').value.trim(),
+          owner: document.getElementById('fmOwner').value.trim(),
+          bizType: document.getElementById('fmBizType').value.trim(),
+          bizItem: document.getElementById('fmBizItem').value.trim(),
+          addr: document.getElementById('fmAddr').value.trim(),
+          contact: document.getElementById('fmContact').value.trim(),
+          tel: document.getElementById('fmTel').value.trim(),
+          fax: document.getElementById('fmFax').value.trim(),
+          email: document.getElementById('fmEmail').value.trim(),
+          certUrl: document.getElementById('fmCertUrl').value.trim(),
+          memo: document.getElementById('fmMemo').value.trim()
+        };
+        if (!rec.name) return;
+        closePartnerModal();
+
+        if (isPreviewMode) {
+          if (partnerId) {
+            const idx = partners.findIndex(p => p.partnerId === partnerId);
+            if (idx >= 0) partners[idx] = rec;
+          } else {
+            rec.partnerId = 'LOCAL-' + Date.now();
+            partners.push(rec);
+          }
+          renderKpis();
+          renderTable();
+          showToast('미리보기 목록에 반영되었습니다.');
+          return;
+        }
+
+        fetch(GOOGLE_SHEET_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ type: partnerId ? 'partnerUpdate' : 'partnerAdd', partnerId, record: rec })
+        }).then(() => {
+          showToast(partnerId ? `${rec.name} 정보를 수정했습니다!` : `${rec.name} 거래처를 등록했습니다!`);
+          setTimeout(loadPartners, 1000);
+        });
+      };
+
+      window.deletePartner = function (partnerId) {
+        const p = partners.find(x => x.partnerId === partnerId);
+        if (!p || !confirm(`[${p.name}] 거래처를 삭제할까요?`)) return;
+        if (isPreviewMode) {
+          partners = partners.filter(x => x.partnerId !== partnerId);
+          renderKpis();
+          renderTable();
+          return;
+        }
+        fetch(GOOGLE_SHEET_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ type: 'partnerDelete', partnerId })
+        }).then(() => {
+          showToast(`${p.name} 거래처를 삭제했습니다.`);
+          setTimeout(loadPartners, 1000);
+        });
+      };
+
+      loadPartners();
+    })();
+  </script>
+</body>
+</html>

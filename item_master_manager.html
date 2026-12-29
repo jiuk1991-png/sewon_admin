@@ -125,6 +125,7 @@
               <th class="py-2.5 px-3 text-left">품명</th>
               <th class="py-2.5 px-3 text-left">공정별 기준 UPH (시간당 목표)</th>
               <th class="py-2.5 px-3 text-right">매출 단가(원)</th>
+              <th class="py-2.5 px-3 text-right">사급소재단가(원)</th>
               <th class="py-2.5 px-3 text-right">외주매입단가(원)</th>
               <th class="py-2.5 px-3 text-center">외주업체</th>
               <th class="py-2.5 px-3 text-center rounded-tr-xl">관리 (PIN)</th>
@@ -136,7 +137,7 @@
 
       <!-- 시트 원본 행 테이블 -->
       <div id="rawTableWrap" class="hidden overflow-x-auto">
-        <table class="w-full text-xs border-collapse min-w-[920px]">
+        <table class="w-full text-xs border-collapse min-w-[980px]">
           <thead>
             <tr class="bg-slate-700 text-white">
               <th class="py-2.5 px-2.5 text-center rounded-tl-xl">시트 행</th>
@@ -148,6 +149,7 @@
               <th class="py-2.5 px-2.5 text-center">제품군</th>
               <th class="py-2.5 px-2.5 text-right">외주매입단가</th>
               <th class="py-2.5 px-2.5 text-center">외주업체</th>
+              <th class="py-2.5 px-2.5 text-right">사급소재단가</th>
               <th class="py-2.5 px-2.5 text-center rounded-tr-xl">행 삭제</th>
             </tr>
           </thead>
@@ -214,11 +216,16 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <div>
             <label class="block font-extrabold text-slate-700 mb-1">매출 단가 (원)</label>
-            <input id="fmUnitPrice" type="number" min="0" step="any" placeholder="예: 909"
+            <input id="fmUnitPrice" type="number" min="0" step="any" placeholder="예: 3752"
               class="w-full border border-slate-300 rounded-xl px-3 py-2 font-black text-right tabular focus:outline-none focus:border-teal-500" />
+          </div>
+          <div>
+            <label class="block font-extrabold text-indigo-800 mb-1">사급소재단가 (원)</label>
+            <input id="fmConsignmentPrice" type="number" min="0" step="any" placeholder="윙부싱 등 (예: 1842)"
+              class="w-full border border-indigo-300 rounded-xl px-3 py-2 font-black text-right tabular bg-indigo-50/50 text-indigo-900 focus:outline-none focus:border-indigo-500" />
           </div>
           <div>
             <label class="block font-extrabold text-slate-700 mb-1">외주매입단가 (원)</label>
@@ -304,10 +311,10 @@
         { rowNumber: 8, partNo: 'P5834E144', partName: 'Daimler 12.8L', uph: 70, equipType: '핀홀', unitPrice: 760, group: 'SKIRT', outsourcePrice: '', vendor: '' },
         { rowNumber: 9, partNo: 'P5834E144', partName: 'Daimler 12.8L', uph: 175, equipType: '면삭', unitPrice: 760, group: 'SKIRT', outsourcePrice: '', vendor: '' },
         { rowNumber: 10, partNo: 'P6148T11', partName: 'QSK TOP', uph: 19, equipType: '선삭', unitPrice: 5013, group: 'TOP', outsourcePrice: '', vendor: '' },
-        { rowNumber: 11, partNo: '20W4-8', partName: 'BUSHING', uph: 61, equipType: 'KEY.DR.SPOTFACE', unitPrice: 3752, group: 'WING BUSH', outsourcePrice: '', vendor: '' },
-        { rowNumber: 12, partNo: '20W4-8', partName: 'BUSHING', uph: 92, equipType: '내경연마', unitPrice: 3752, group: 'WING BUSH', outsourcePrice: '', vendor: '' },
-        { rowNumber: 13, partNo: '20W4-8', partName: 'BUSHING', uph: 692, equipType: '단면면삭', unitPrice: 3752, group: 'WING BUSH', outsourcePrice: '', vendor: '' },
-        { rowNumber: 14, partNo: '9382B270', partName: '4.5INNER', uph: '', equipType: '가공외주', unitPrice: 385, group: 'PLATE', outsourcePrice: 350, vendor: '성철엠텍' }
+        { rowNumber: 11, partNo: '20W4-8', partName: 'BUSHING', uph: 61, equipType: 'KEY.DR.SPOTFACE', unitPrice: 3752, group: 'WING BUSH', outsourcePrice: '', vendor: '', consignmentPrice: 1842 },
+        { rowNumber: 12, partNo: '20W4-8', partName: 'BUSHING', uph: 92, equipType: '내경연마', unitPrice: 3752, group: 'WING BUSH', outsourcePrice: '', vendor: '', consignmentPrice: 1842 },
+        { rowNumber: 13, partNo: '20W4-8', partName: 'BUSHING', uph: 692, equipType: '단면면삭', unitPrice: 3752, group: 'WING BUSH', outsourcePrice: '', vendor: '', consignmentPrice: 1842 },
+        { rowNumber: 14, partNo: '9382B270', partName: '4.5INNER', uph: '', equipType: '가공외주', unitPrice: 385, group: 'PLATE', outsourcePrice: 350, vendor: '성철엠텍', consignmentPrice: '' }
       ];
 
       let rawRows = [];
@@ -437,6 +444,7 @@
               unitPrice: r.unitPrice,
               outsourcePrice: r.outsourcePrice,
               vendor: r.vendor,
+              consignmentPrice: r.consignmentPrice != null ? r.consignmentPrice : '',
               processes: []
             });
           }
@@ -446,6 +454,7 @@
           if (r.unitPrice !== '' && (g.unitPrice === '' || g.unitPrice === 0)) g.unitPrice = r.unitPrice;
           if (r.outsourcePrice !== '' && (g.outsourcePrice === '' || g.outsourcePrice === 0)) g.outsourcePrice = r.outsourcePrice;
           if (r.vendor && !g.vendor) g.vendor = r.vendor;
+          if (r.consignmentPrice !== '' && r.consignmentPrice != null && (g.consignmentPrice === '' || g.consignmentPrice === 0)) g.consignmentPrice = r.consignmentPrice;
           g.processes.push({ rowNumber: r.rowNumber, equipType: r.equipType, uph: r.uph });
         });
         groupedItems = Array.from(map.values());
@@ -509,7 +518,7 @@
 
           const tbody = document.getElementById('groupedTbody');
           if (list.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="8" class="text-center py-8 text-slate-400 font-bold">조건에 맞는 품목이 없습니다.</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="9" class="text-center py-8 text-slate-400 font-bold">조건에 맞는 품목이 없습니다.</td></tr>`;
             return;
           }
 
@@ -539,6 +548,12 @@
               ? `<span class="font-black text-slate-900 tabular">${fmt(it.unitPrice)}원</span>`
               : `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-bold text-[10px]">미입력</span>`;
 
+            const consHtml = it.consignmentPrice !== '' && Number(it.consignmentPrice) > 0
+              ? `<span class="font-black text-indigo-700 tabular">${fmt(it.consignmentPrice)}원</span>`
+              : (it.partNo.toUpperCase() === '20W4-8'
+                  ? `<span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 font-bold text-[10px] tabular">기본 1,842원</span>`
+                  : `<span class="text-slate-300">-</span>`);
+
             const osPriceHtml = isOs
               ? (it.outsourcePrice !== '' && Number(it.outsourcePrice) > 0
                   ? `<span class="font-black text-purple-800 tabular">${fmt(it.outsourcePrice)}원</span>`
@@ -553,6 +568,7 @@
               <td class="py-2.5 px-3 font-bold text-slate-700 whitespace-nowrap">${esc(it.partName || '-')}</td>
               <td class="py-2.5 px-3"><div class="flex flex-wrap gap-1">${procBadges}</div></td>
               <td class="py-2.5 px-3 text-right whitespace-nowrap">${priceHtml}</td>
+              <td class="py-2.5 px-3 text-right whitespace-nowrap">${consHtml}</td>
               <td class="py-2.5 px-3 text-right whitespace-nowrap">${osPriceHtml}</td>
               <td class="py-2.5 px-3 text-center font-bold text-purple-800 whitespace-nowrap">${esc(it.vendor || '-')}</td>
               <td class="py-2.5 px-3 text-center whitespace-nowrap">
@@ -575,7 +591,7 @@
 
           const tbody = document.getElementById('rawTbody');
           tbody.innerHTML = list.length === 0
-            ? `<tr><td colspan="10" class="text-center py-8 text-slate-400 font-bold">조건에 맞는 시트 행이 없습니다.</td></tr>`
+            ? `<tr><td colspan="11" class="text-center py-8 text-slate-400 font-bold">조건에 맞는 시트 행이 없습니다.</td></tr>`
             : list.map(r => `<tr class="hover:bg-slate-50">
                 <td class="py-2 px-2.5 text-center font-bold text-slate-400 tabular">${r.rowNumber}</td>
                 <td class="py-2 px-2.5 font-black text-slate-900 whitespace-nowrap">${esc(r.partNo)}</td>
@@ -586,6 +602,7 @@
                 <td class="py-2 px-2.5 text-center font-bold whitespace-nowrap">${esc(r.group || '-')}</td>
                 <td class="py-2 px-2.5 text-right font-bold text-purple-800 tabular">${r.outsourcePrice !== '' ? fmt(r.outsourcePrice) : '-'}</td>
                 <td class="py-2 px-2.5 text-center font-bold whitespace-nowrap">${esc(r.vendor || '-')}</td>
+                <td class="py-2 px-2.5 text-right font-bold text-indigo-700 tabular">${r.consignmentPrice !== '' && r.consignmentPrice != null ? fmt(r.consignmentPrice) : '-'}</td>
                 <td class="py-2 px-2.5 text-center whitespace-nowrap">
                   <button type="button" onclick="requestProtectedAction(() => deleteRawRow(${r.rowNumber}, '${esc(r.partNo)}'))" class="px-2 py-0.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[11px]">행 삭제</button>
                 </td>
@@ -636,6 +653,9 @@
         document.getElementById('fmPartNo').value = existing ? existing.partNo : '';
         document.getElementById('fmPartName').value = existing ? existing.partName : '';
         document.getElementById('fmUnitPrice').value = existing ? existing.unitPrice : '';
+        document.getElementById('fmConsignmentPrice').value = existing
+          ? (existing.consignmentPrice !== '' && existing.consignmentPrice != null ? existing.consignmentPrice : (existing.partNo.toUpperCase() === '20W4-8' ? 1842 : ''))
+          : '';
         document.getElementById('fmOutsourcePrice').value = existing ? existing.outsourcePrice : '';
         document.getElementById('fmVendor').value = existing ? existing.vendor : '';
 
@@ -680,6 +700,7 @@
           partName: document.getElementById('fmPartName').value.trim(),
           group: document.getElementById('fmGroup').value,
           unitPrice: document.getElementById('fmUnitPrice').value.trim(),
+          consignmentPrice: document.getElementById('fmConsignmentPrice').value.trim(),
           outsourcePrice: document.getElementById('fmOutsourcePrice').value.trim(),
           vendor: document.getElementById('fmVendor').value.trim(),
           processes: modalProcesses.filter(p => p.equipType || p.uph !== '')
@@ -694,7 +715,8 @@
               rowNumber: rawRows.length + 2 + i,
               partNo: rec.partNo, partName: rec.partName, uph: p.uph === '' ? '' : Number(p.uph),
               equipType: p.equipType, unitPrice: rec.unitPrice === '' ? '' : Number(rec.unitPrice),
-              group: rec.group, outsourcePrice: rec.outsourcePrice === '' ? '' : Number(rec.outsourcePrice), vendor: rec.vendor
+              group: rec.group, outsourcePrice: rec.outsourcePrice === '' ? '' : Number(rec.outsourcePrice), vendor: rec.vendor,
+              consignmentPrice: rec.consignmentPrice === '' ? '' : Number(rec.consignmentPrice)
             });
           });
           buildGroupedItems();

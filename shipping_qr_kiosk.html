@@ -196,22 +196,34 @@
       </div>
 
       <!-- 탭 2: WING BUSH (소재LOT 수기) -->
-      <div id="shipWbPanel" class="hidden grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs">
-        <label class="block">
-          <span class="font-bold text-slate-600">품번</span>
-          <input id="wbPartNo" type="text" value="20W4-8" class="w-full mt-1 h-10 px-3 rounded-lg border border-slate-300 font-black text-indigo-700" />
-        </label>
-        <label class="block">
-          <span class="font-bold text-slate-600">소재LOT</span>
-          <input id="wbHeatLot" type="text" placeholder="예: 3A" class="w-full mt-1 h-10 px-3 rounded-lg border border-slate-300 font-bold" />
-        </label>
-        <label class="block">
-          <span class="font-bold text-slate-600">출하수량 (EA)</span>
-          <input id="wbShipQty" type="number" min="1" placeholder="예: 1000" class="w-full mt-1 h-10 px-3 rounded-lg border border-slate-300 font-black tabular" />
-        </label>
-        <div class="flex items-end gap-1.5">
-          <button id="btnAddWb" type="button" class="flex-1 h-10 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-black transition">추가</button>
-          <button id="btnSampleWb" type="button" class="h-10 px-3 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-700 font-bold transition">샘플</button>
+      <div id="shipWbPanel" class="hidden space-y-2 text-xs">
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
+          <label class="block">
+            <span class="font-bold text-slate-600">품번</span>
+            <input id="wbPartNo" type="text" value="20W4-8" class="w-full mt-1 h-10 px-3 rounded-lg border border-slate-300 font-black text-indigo-700" />
+          </label>
+          <label class="block">
+            <span class="font-bold text-slate-600">소재LOT</span>
+            <input id="wbHeatLot" type="text" placeholder="예: 3A" class="w-full mt-1 h-10 px-3 rounded-lg border border-slate-300 font-bold" />
+          </label>
+          <label class="block">
+            <span class="font-bold text-slate-600">출하수량 (EA)</span>
+            <input id="wbShipQty" type="number" min="1" placeholder="예: 1000" class="w-full mt-1 h-10 px-3 rounded-lg border border-slate-300 font-black tabular" />
+          </label>
+          <div class="flex items-end gap-1.5">
+            <button id="btnAddWb" type="button" class="flex-1 h-10 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-black transition">추가</button>
+            <button id="btnSampleWb" type="button" class="h-10 px-3 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-700 font-bold transition">샘플</button>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2 bg-indigo-50/90 border border-indigo-200 rounded-xl px-3 py-2">
+          <label class="inline-flex items-center gap-2 cursor-pointer font-extrabold text-indigo-950">
+            <input id="chkWbAutoConsignment" type="checkbox" checked class="w-4 h-4 accent-indigo-600" />
+            <span>🔄 출하 저장 시 <b>소재 사급매입((주)세원금속)</b> 동일 수량 자동 동시 기록</span>
+          </label>
+          <div class="flex items-center gap-2">
+            <span class="font-bold text-indigo-800">사급소재단가(원/EA)</span>
+            <input id="wbConsignmentPriceInput" type="number" min="0" value="1842" class="w-24 h-8 px-2 rounded-lg border border-indigo-300 bg-white text-right font-black text-indigo-900 tabular" />
+          </div>
         </div>
       </div>
 
@@ -309,6 +321,34 @@
         </label>
         <div class="flex items-end">
           <button id="btnAddOsung" type="button" class="w-full h-10 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white font-black transition">고주파 매입 추가</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2-B. WING BUSH 유상사급 실시간 정산 요약 (화면 전용 · 거래명세표 인쇄 제외) -->
+    <section id="wbConsignmentSummaryBar" class="no-print hidden bg-gradient-to-r from-indigo-50 via-white to-emerald-50 rounded-2xl border-2 border-indigo-200 p-3.5 shadow-sm space-y-2 text-xs">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="px-2.5 py-0.5 rounded-full bg-indigo-600 text-white font-black text-[11px]">WING BUSH 유상사급 정산</span>
+          <span id="wbConsAutoStatus" class="font-extrabold text-indigo-900">시트 저장 시 소재 사급매입((주)세원금속) 자동 동시 기록됨</span>
+        </div>
+        <span id="wbConsQtyBadge" class="font-black text-slate-600 tabular">윙부싱 출하 0 EA</span>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+        <div class="bg-white rounded-xl border border-blue-200 p-2.5">
+          <div class="text-[11px] font-bold text-blue-700">① 외형 출하매출 (VAT 별도)</div>
+          <div id="wbConsGrossAmt" class="text-lg font-black text-blue-800 tabular mt-0.5">0원</div>
+          <div id="wbConsGrossVat" class="text-[10px] font-bold text-slate-400 tabular">VAT 포함 0원</div>
+        </div>
+        <div class="bg-white rounded-xl border border-indigo-300 p-2.5">
+          <div class="text-[11px] font-bold text-indigo-700">② 소재 사급매입 · (주)세원금속 (VAT 별도)</div>
+          <div id="wbConsBuyAmt" class="text-lg font-black text-indigo-800 tabular mt-0.5">0원</div>
+          <div id="wbConsBuyVat" class="text-[10px] font-bold text-slate-400 tabular">단가 1,842원 · VAT 포함 0원</div>
+        </div>
+        <div class="bg-white rounded-xl border border-emerald-300 p-2.5">
+          <div class="text-[11px] font-bold text-emerald-700">③ 실질 임가공 차액 (매출 − 사급매입)</div>
+          <div id="wbConsNetAmt" class="text-lg font-black text-emerald-700 tabular mt-0.5">0원</div>
+          <div id="wbConsNetUnit" class="text-[10px] font-bold text-slate-400 tabular">개당 실질 임가공비 1,910원</div>
         </div>
       </div>
     </section>
@@ -493,18 +533,28 @@
   <!-- 일일 마감 업체별 거래명세표 인쇄 전용 컨테이너 -->
   <div id="dailyPrintArea" class="hidden"></div>
 
-  <!-- 일일 마감 합산 모달 (PDF / 인쇄 전용 지원) -->
-  <div id="dailySummaryModal" class="hidden fixed inset-0 bg-slate-900/60 items-center justify-center p-4 z-50">
-    <div id="dailySummaryCard" class="bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] flex flex-col p-5 shadow-2xl space-y-4">
+  <!-- 일일 · 월간 마감 합산 모달 -->
+  <div id="dailySummaryModal" class="hidden fixed inset-0 bg-slate-900/60 items-center justify-center p-3 sm:p-4 z-50">
+    <div id="dailySummaryCard" class="bg-white rounded-2xl max-w-5xl w-full max-h-[92vh] flex flex-col p-4 sm:p-5 shadow-2xl space-y-3.5">
       <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
         <div>
-          <h2 class="text-lg sm:text-xl font-black text-slate-900">📊 일일 납품 · 매입 마감 합산표</h2>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h2 class="text-lg sm:text-xl font-black text-slate-900">📊 납품 · 사급매입 · 외주 마감 합산표</h2>
+            <div class="no-print inline-flex bg-slate-100 p-0.5 rounded-lg border border-slate-200 text-xs">
+              <button id="dsTabDaily" type="button" class="px-2.5 py-1 rounded-md font-black bg-slate-900 text-white transition">일일 마감</button>
+              <button id="dsTabMonthly" type="button" class="px-2.5 py-1 rounded-md font-extrabold text-slate-600 hover:text-slate-900 transition">월간 마감 (시트)</button>
+            </div>
+          </div>
           <p id="dsDateSubtitle" class="text-xs text-slate-500 font-bold mt-0.5">선택 날짜 기준 누적 내역</p>
         </div>
-        <div class="no-print flex flex-wrap items-center gap-2">
+        <div class="no-print flex flex-wrap items-center gap-1.5">
           <input id="dsDatePicker" type="date" class="h-9 px-2.5 rounded-lg border border-slate-300 text-xs font-black" />
-          <button id="btnPrintDailySummary" type="button" class="h-9 px-3.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-black transition">
-            🖨️ 인쇄 / PDF 저장
+          <input id="dsMonthPicker" type="month" class="hidden h-9 px-2.5 rounded-lg border border-indigo-300 bg-indigo-50/40 text-xs font-black" />
+          <button id="btnRefreshMonthlyDs" type="button" class="hidden h-9 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black transition">
+            🔄 시트 조회
+          </button>
+          <button id="btnPrintDailySummary" type="button" class="h-9 px-3 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-black transition">
+            🖨️ 명세표 인쇄
           </button>
           <button id="btnClearDailyDate" type="button" class="h-9 px-3 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-extrabold transition">
             당일 내역 삭제
@@ -515,33 +565,54 @@
         </div>
       </div>
 
-      <!-- 요약 KPI -->
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
-        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
-          <div class="font-bold text-slate-500">총 납품/매입 건수</div>
-          <div id="dsTotalCount" class="text-xl font-black text-slate-900 mt-0.5 tabular">0건</div>
-        </div>
+      <!-- 요약 KPI 4칸 (공급가액 VAT 별도 + VAT 포함 병기) -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
         <div class="bg-blue-50 border border-blue-200 rounded-xl p-3">
-          <div class="font-bold text-blue-700">출하(매출) 합계 (VAT포함)</div>
-          <div id="dsSaleTotal" class="text-xl font-black text-blue-800 mt-0.5 tabular">0원</div>
+          <div class="font-bold text-blue-700">① 외형 출하매출 (VAT별도)</div>
+          <div id="dsSaleTotal" class="text-lg sm:text-xl font-black text-blue-900 mt-0.5 tabular">0원</div>
+          <div id="dsSaleSub" class="text-[10px] font-bold text-blue-600/80 mt-0.5 tabular">VAT포함 0원 · 0 EA</div>
         </div>
-        <div class="bg-purple-50 border border-purple-200 rounded-xl p-3">
-          <div class="font-bold text-purple-700">매입(외주·고주파) 합계</div>
-          <div id="dsBuyTotal" class="text-xl font-black text-purple-800 mt-0.5 tabular">0원</div>
+        <div class="bg-indigo-50 border border-indigo-200 rounded-xl p-3">
+          <div class="font-bold text-indigo-700">② 윙부싱 사급매입 · 세원금속</div>
+          <div id="dsConsignmentTotal" class="text-lg sm:text-xl font-black text-indigo-900 mt-0.5 tabular">0원</div>
+          <div id="dsConsignmentSub" class="text-[10px] font-bold text-indigo-600/80 mt-0.5 tabular">VAT포함 0원 · 0 EA</div>
         </div>
         <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3">
-          <div class="font-bold text-emerald-700">총 수량 (출하+매입)</div>
-          <div id="dsTotalQty" class="text-xl font-black text-emerald-800 mt-0.5 tabular">0 EA</div>
+          <div class="font-bold text-emerald-700">③ 실질 임가공 순매출</div>
+          <div id="dsNetTotal" class="text-lg sm:text-xl font-black text-emerald-800 mt-0.5 tabular">0원</div>
+          <div id="dsNetSub" class="text-[10px] font-bold text-emerald-700/80 mt-0.5 tabular">외형매출 − 사급소재매입</div>
         </div>
+        <div class="bg-purple-50 border border-purple-200 rounded-xl p-3">
+          <div class="font-bold text-purple-700">④ 외주·고주파 매입 (VAT별도)</div>
+          <div id="dsBuyTotal" class="text-lg sm:text-xl font-black text-purple-900 mt-0.5 tabular">0원</div>
+          <div id="dsTotalCount" class="text-[10px] font-bold text-purple-600/80 mt-0.5 tabular">총 0건 · 수량 0 EA</div>
+        </div>
+      </div>
+
+      <!-- 월간 일자별 요약 테이블 (월간 탭 전용) -->
+      <div id="dsMonthlyDailyWrap" class="hidden border border-indigo-200 rounded-xl overflow-x-auto bg-indigo-50/20 max-h-44 overflow-y-auto">
+        <table class="w-full text-xs border-collapse min-w-[680px]">
+          <thead class="bg-indigo-100/80 text-indigo-950 sticky top-0">
+            <tr>
+              <th class="py-1.5 px-2.5 text-center">일자</th>
+              <th class="py-1.5 px-2.5 text-right">출하수량</th>
+              <th class="py-1.5 px-2.5 text-right">외형 출하매출</th>
+              <th class="py-1.5 px-2.5 text-right">윙부싱 사급매입</th>
+              <th class="py-1.5 px-2.5 text-right">실질 임가공매출</th>
+              <th class="py-1.5 px-2.5 text-right">외주·고주파 매입</th>
+            </tr>
+          </thead>
+          <tbody id="dsMonthlyDailyBody" class="divide-y divide-indigo-100 bg-white tabular"></tbody>
+        </table>
       </div>
 
       <!-- 상세 누적 테이블 -->
       <div class="overflow-y-auto flex-1 border border-slate-200 rounded-xl">
-        <table class="w-full text-xs border-collapse min-w-[700px]">
+        <table class="w-full text-xs border-collapse min-w-[740px]">
           <thead class="bg-slate-100 text-slate-700 sticky top-0">
             <tr>
-              <th class="py-2 px-2 border-b border-slate-200 text-center w-16">구분</th>
-              <th class="py-2 px-2 border-b border-slate-200 text-center w-24">명세서번호</th>
+              <th class="py-2 px-2 border-b border-slate-200 text-center w-20">구분</th>
+              <th class="py-2 px-2 border-b border-slate-200 text-center w-28">일자 / 명세서</th>
               <th class="py-2 px-2 border-b border-slate-200 text-left">업체 / 품명</th>
               <th class="py-2 px-2 border-b border-slate-200 text-left">품번</th>
               <th class="py-2 px-2 border-b border-slate-200 text-center">LOT</th>
@@ -567,10 +638,11 @@
 
       let priceMap = {
         '09543201': { partName: 'M9R', unitPrice: 2800 },
-        '20W4-8': { partName: 'WING BUSH', unitPrice: 3752 }
+        '20W4-8': { partName: 'WING BUSH', unitPrice: 3752, consignmentPrice: 1842 }
       };
       let currentMode = 'sale'; // 'sale' (출하·매출) | 'buy' (매입·외주)
       let currentBuyVendor = '성철엠텍';
+      let currentSummaryTab = 'daily'; // 'daily' | 'monthly'
       let saleItems = [];
       let buyItemsByVendor = {
         '성철엠텍': [],
@@ -582,6 +654,52 @@
         const key = vendorName || currentBuyVendor || '성철엠텍';
         if (!Array.isArray(buyItemsByVendor[key])) buyItemsByVendor[key] = [];
         return buyItemsByVendor[key];
+      }
+      function isWingBushSaleItem(it) {
+        if (!it || String(it.memo || '').includes('매입')) return false;
+        const pNo = String(it.partNo || '').toUpperCase();
+        const pNm = String(it.partName || '').toUpperCase();
+        return pNo.startsWith('20W') || (pNm.includes('BUSH') && !pNm.includes('STEEL'));
+      }
+      function getWbConsignmentUnitPrice() {
+        const inp = document.getElementById('wbConsignmentPriceInput');
+        const fromInp = inp ? Number(inp.value) : 0;
+        if (fromInp > 0) return fromInp;
+        return (priceMap['20W4-8'] && Number(priceMap['20W4-8'].consignmentPrice)) || 1842;
+      }
+      function renderWbConsignmentPreview() {
+        const bar = document.getElementById('wbConsignmentSummaryBar');
+        if (!bar) return;
+        const wbItems = currentMode === 'sale' ? saleItems.filter(isWingBushSaleItem) : [];
+        if (wbItems.length === 0) {
+          bar.classList.add('hidden');
+          return;
+        }
+        bar.classList.remove('hidden');
+        const autoOn = document.getElementById('chkWbAutoConsignment') ? document.getElementById('chkWbAutoConsignment').checked : true;
+        const consPrice = getWbConsignmentUnitPrice();
+        let wbQty = 0, wbGross = 0;
+        wbItems.forEach(it => {
+          const q = Number(it.qty) || 0;
+          wbQty += q;
+          wbGross += q * (Number(it.unitPrice) || 0);
+        });
+        const wbGrossVat = Math.round(wbGross * 0.1);
+        const wbBuy = wbQty * consPrice;
+        const wbBuyVat = Math.round(wbBuy * 0.1);
+        const wbNet = wbGross - wbBuy;
+        const avgUnitNet = wbQty > 0 ? Math.round(wbNet / wbQty) : 0;
+
+        document.getElementById('wbConsAutoStatus').textContent = autoOn
+          ? '시트 저장 시 소재 사급매입((주)세원금속) 자동 동시 기록됨'
+          : '⚠️ 사급매입 자동 기록 꺼짐 (출하 매출만 저장됨)';
+        document.getElementById('wbConsQtyBadge').textContent = `윙부싱 출하 ${fmt(wbQty)} EA`;
+        document.getElementById('wbConsGrossAmt').textContent = `${fmt(wbGross)}원`;
+        document.getElementById('wbConsGrossVat').textContent = `VAT 포함 ${fmt(wbGross + wbGrossVat)}원`;
+        document.getElementById('wbConsBuyAmt').textContent = `${fmt(wbBuy)}원`;
+        document.getElementById('wbConsBuyVat').textContent = `사급단가 ${fmt(consPrice)}원 · VAT 포함 ${fmt(wbBuy + wbBuyVat)}원`;
+        document.getElementById('wbConsNetAmt').textContent = `${fmt(wbNet)}원`;
+        document.getElementById('wbConsNetUnit').textContent = `개당 실질 임가공비 ${fmt(avgUnitNet)}원 (매출−사급)`;
       }
       const DEFAULT_PARTY = {
         custName: '(주)세원금속', custBizNo: '615-81-13816', custOwner: '이정희', custAddr: '경남 김해시 진례면 테크노밸리로 148',
@@ -642,60 +760,161 @@
         saveDailyLog(log);
       }
 
+      function renderSummaryTableRows(rows, isMonthly) {
+        const tbody = document.getElementById('dsTableBody');
+        const tfoot = document.getElementById('dsTableFoot');
+        if (!rows || rows.length === 0) {
+          tbody.innerHTML = isMonthly
+            ? '<tr><td colspan="9" class="py-10 text-center text-slate-400 font-bold">해당 월에 구글 시트에 저장된 출하·매입 내역이 없습니다.</td></tr>'
+            : '<tr><td colspan="9" class="py-10 text-center text-slate-400 font-bold">해당 날짜에 저장된 마감 누적 내역이 없습니다.<br/><span class="text-[11px] font-normal">[시트 저장]을 누를 때마다 자동 누적됩니다.</span></td></tr>';
+          tfoot.innerHTML = '';
+          return;
+        }
+        let sumSaleQty = 0, sumSaleSupply = 0, sumConsSupply = 0, sumOutSupply = 0, sumAllVat = 0;
+        tbody.innerHTML = rows.map(r => {
+          const qty = Number(r.qty) || 0;
+          const price = Number(r.unitPrice) || 0;
+          const supply = Number(r.amount) || (qty * price);
+          const vat = Number(r.vat) || Math.round(supply * 0.1);
+          const memoStr = String(r.memo || '');
+          const isCons = r.rowType === 'consignment' || memoStr.includes('[사급소재-매입]');
+          const isOut = !isCons && (r.rowType === 'outsource' || memoStr.includes('매입'));
+          sumAllVat += vat;
+          if (isCons) sumConsSupply += supply;
+          else if (isOut) sumOutSupply += supply;
+          else { sumSaleQty += qty; sumSaleSupply += supply; }
+
+          const badgeHtml = isCons
+            ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-black bg-indigo-100 text-indigo-800">사급매입</span>'
+            : (isOut
+                ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-black bg-purple-100 text-purple-800">외주매입</span>'
+                : '<span class="px-1.5 py-0.5 rounded text-[10px] font-black bg-blue-100 text-blue-800">출하</span>');
+          const dateDoc = isMonthly ? `${r.shipDate || '-'}<div class="text-[10px] text-slate-400">${r.docNo || ''}</div>` : (r.docNo || '-');
+          return `<tr class="hover:bg-slate-50 ${isCons ? 'bg-indigo-50/30' : ''}">
+            <td class="py-2 px-2 text-center">${badgeHtml}</td>
+            <td class="py-2 px-2 text-center text-slate-500 font-semibold leading-tight">${dateDoc}</td>
+            <td class="py-2 px-2 font-bold text-slate-800">${r.partName || '-'}${memoStr ? ` <span class="text-[10px] text-slate-400">${memoStr}</span>` : ''}</td>
+            <td class="py-2 px-2 font-bold text-slate-700">${r.partNo || '-'}</td>
+            <td class="py-2 px-2 text-center">${r.lot || '-'}</td>
+            <td class="py-2 px-2 text-right font-black">${fmt(qty)}</td>
+            <td class="py-2 px-2 text-right">${fmt(price)}</td>
+            <td class="py-2 px-2 text-right font-bold ${isCons ? 'text-indigo-800' : (isOut ? 'text-purple-800' : 'text-blue-900')}">${fmt(supply)}</td>
+            <td class="py-2 px-2 text-right text-slate-600">${fmt(vat)}</td>
+          </tr>`;
+        }).join('');
+
+        const netSupply = sumSaleSupply - sumConsSupply;
+        tfoot.innerHTML = `<tr>
+          <td colspan="5" class="py-2.5 px-2 text-center">외형매출 ${fmt(sumSaleSupply)}원 − 사급매입 ${fmt(sumConsSupply)}원 = 실질임가공 ${fmt(netSupply)}원 (외주매입 ${fmt(sumOutSupply)}원)</td>
+          <td class="py-2.5 px-2 text-right">출하 ${fmt(sumSaleQty)}</td>
+          <td></td>
+          <td class="py-2.5 px-2 text-right">${fmt(sumSaleSupply)}</td>
+          <td class="py-2.5 px-2 text-right">${fmt(sumAllVat)}</td>
+        </tr>`;
+      }
+
       function renderDailySummary(targetDate) {
         const log = loadDailyLog();
         const rows = Array.isArray(log[targetDate]) ? log[targetDate] : [];
-        document.getElementById('dsDateSubtitle').textContent = `기준일: ${targetDate} · 총 ${rows.length}건 누적`;
+        document.getElementById('dsDateSubtitle').textContent = `일일 마감 기준일: ${targetDate} · 총 ${rows.length}건 누적`;
+        document.getElementById('dsMonthlyDailyWrap').classList.add('hidden');
 
-        let sumQty = 0, sumSupply = 0, sumVat = 0;
-        let saleGrand = 0, buyGrand = 0;
-        const tbody = document.getElementById('dsTableBody');
-        const tfoot = document.getElementById('dsTableFoot');
+        let saleSupply = 0, saleQty = 0;
+        let consSupply = 0, consQty = 0;
+        let outSupply = 0, outQty = 0;
+        rows.forEach(r => {
+          const qty = Number(r.qty) || 0;
+          const supply = qty * (Number(r.unitPrice) || 0);
+          const memoStr = String(r.memo || '');
+          if (memoStr.includes('[사급소재-매입]')) {
+            consSupply += supply; consQty += qty;
+          } else if (memoStr.includes('매입')) {
+            outSupply += supply; outQty += qty;
+          } else {
+            saleSupply += supply; saleQty += qty;
+          }
+        });
+        const netSupply = saleSupply - consSupply;
 
-        if (rows.length === 0) {
-          tbody.innerHTML = '<tr><td colspan="9" class="py-10 text-center text-slate-400 font-bold">해당 날짜에 저장된 마감 누적 내역이 없습니다.<br/><span class="text-[11px] font-normal">[시트 저장]을 누를 때마다 자동 누적됩니다.</span></td></tr>';
-          tfoot.innerHTML = '';
+        document.getElementById('dsSaleTotal').textContent = `${fmt(saleSupply)}원`;
+        document.getElementById('dsSaleSub').textContent = `VAT포함 ${fmt(Math.round(saleSupply * 1.1))}원 · 출하 ${fmt(saleQty)} EA`;
+        document.getElementById('dsConsignmentTotal').textContent = `${fmt(consSupply)}원`;
+        document.getElementById('dsConsignmentSub').textContent = `VAT포함 ${fmt(Math.round(consSupply * 1.1))}원 · 사급 ${fmt(consQty)} EA`;
+        document.getElementById('dsNetTotal').textContent = `${fmt(netSupply)}원`;
+        document.getElementById('dsNetSub').textContent = `외형매출 − 사급소재매입 (VAT 별도)`;
+        document.getElementById('dsBuyTotal').textContent = `${fmt(outSupply)}원`;
+        document.getElementById('dsTotalCount').textContent = `총 ${rows.length}건 · 외주수량 ${fmt(outQty)} EA`;
+
+        renderSummaryTableRows(rows, false);
+      }
+
+      function fetchMonthlyClosingSummary(monthStr) {
+        const m = monthStr || todayIso().slice(0, 7);
+        document.getElementById('dsDateSubtitle').textContent = `${m} 월간 마감 시트 조회 중...`;
+        document.getElementById('dsMonthlyDailyWrap').classList.remove('hidden');
+        document.getElementById('dsMonthlyDailyBody').innerHTML = '<tr><td colspan="6" class="py-4 text-center text-slate-400 font-bold">구글 시트에서 월간 출하·사급매입 데이터를 불러오는 중...</td></tr>';
+        fetch(`${GOOGLE_SHEET_URL}?action=shippingMonthlySummary&month=${encodeURIComponent(m)}`)
+          .then(r => r.json())
+          .then(res => {
+            if (!res || !res.ok || !res.summary) {
+              document.getElementById('dsDateSubtitle').textContent = `${m} 월간 시트 조회 실패 (Code.gs 새 버전 배포 확인)`;
+              document.getElementById('dsMonthlyDailyBody').innerHTML = '<tr><td colspan="6" class="py-4 text-center text-amber-700 font-bold">Google Apps Script에 shippingMonthlySummary API 배포 후 월간 시트 조회가 가능합니다.</td></tr>';
+              renderSummaryTableRows([], true);
+              return;
+            }
+            const s = res.summary;
+            const srcLabel = s.consignmentSource === 'auto' ? ' (윙부싱 출하 자동산출)' : '';
+            document.getElementById('dsDateSubtitle').textContent = `${res.month} 월간 마감 합산표 (구글시트 실데이터 · ${res.updatedAt || ''})`;
+            document.getElementById('dsSaleTotal').textContent = `${fmt(s.grossSales)}원`;
+            document.getElementById('dsSaleSub').textContent = `VAT포함 ${fmt(Math.round(s.grossSales * 1.1))}원 · 출하 ${fmt(s.saleQty)} EA`;
+            document.getElementById('dsConsignmentTotal').textContent = `${fmt(s.consignmentBuy)}원`;
+            document.getElementById('dsConsignmentSub').textContent = `VAT포함 ${fmt(Math.round(s.consignmentBuy * 1.1))}원 · ${fmt(s.consignmentQty)} EA${srcLabel}`;
+            document.getElementById('dsNetTotal').textContent = `${fmt(s.netSales)}원`;
+            document.getElementById('dsNetSub').textContent = `외형매출 − 사급매입 (단가 ${fmt(res.wbConsignmentUnitPrice || 1842)}원)`;
+            document.getElementById('dsBuyTotal').textContent = `${fmt(s.outsourceBuy)}원`;
+            document.getElementById('dsTotalCount').textContent = `총 ${s.rowCount}건 · 외주수량 ${fmt(s.outsourceQty)} EA`;
+
+            const dBody = document.getElementById('dsMonthlyDailyBody');
+            if (!Array.isArray(res.daily) || res.daily.length === 0) {
+              dBody.innerHTML = '<tr><td colspan="6" class="py-4 text-center text-slate-400 font-bold">해당 월의 일자별 출하 내역이 없습니다.</td></tr>';
+            } else {
+              dBody.innerHTML = res.daily.map(d => `<tr class="hover:bg-indigo-50/40">
+                <td class="py-1.5 px-2.5 text-center font-black text-slate-800">${d.date}</td>
+                <td class="py-1.5 px-2.5 text-right font-bold">${fmt(d.saleQty)} EA</td>
+                <td class="py-1.5 px-2.5 text-right font-black text-blue-800">${fmt(d.grossSales)}원</td>
+                <td class="py-1.5 px-2.5 text-right font-black text-indigo-700">${fmt(d.consignmentBuy)}원${d.consignmentSource === 'auto' ? '<span class="text-[9px] text-slate-400 ml-0.5">(자동)</span>' : ''}</td>
+                <td class="py-1.5 px-2.5 text-right font-black text-emerald-700">${fmt(d.netSales)}원</td>
+                <td class="py-1.5 px-2.5 text-right font-bold text-purple-700">${fmt(d.outsourceBuy)}원</td>
+              </tr>`).join('');
+            }
+            renderSummaryTableRows(res.rows || [], true);
+          })
+          .catch(() => {
+            document.getElementById('dsDateSubtitle').textContent = `${m} 월간 시트 조회 중 네트워크 오류`;
+          });
+      }
+
+      function setSummaryModalTab(tab) {
+        currentSummaryTab = tab;
+        const isMon = tab === 'monthly';
+        document.getElementById('dsTabDaily').className = isMon
+          ? 'px-2.5 py-1 rounded-md font-extrabold text-slate-600 hover:text-slate-900 transition'
+          : 'px-2.5 py-1 rounded-md font-black bg-slate-900 text-white transition';
+        document.getElementById('dsTabMonthly').className = isMon
+          ? 'px-2.5 py-1 rounded-md font-black bg-indigo-600 text-white transition'
+          : 'px-2.5 py-1 rounded-md font-extrabold text-slate-600 hover:text-slate-900 transition';
+        document.getElementById('dsDatePicker').classList.toggle('hidden', isMon);
+        document.getElementById('dsMonthPicker').classList.toggle('hidden', !isMon);
+        document.getElementById('btnRefreshMonthlyDs').classList.toggle('hidden', !isMon);
+        document.getElementById('btnPrintDailySummary').classList.toggle('hidden', isMon);
+        document.getElementById('btnClearDailyDate').classList.toggle('hidden', isMon);
+        if (isMon) {
+          const m = document.getElementById('dsMonthPicker').value || (document.getElementById('dsDatePicker').value || todayIso()).slice(0, 7);
+          document.getElementById('dsMonthPicker').value = m;
+          fetchMonthlyClosingSummary(m);
         } else {
-          tbody.innerHTML = rows.map(r => {
-            const qty = Number(r.qty) || 0;
-            const price = Number(r.unitPrice) || 0;
-            const supply = qty * price;
-            const vat = Math.round(supply * 0.1);
-            const grand = supply + vat;
-            const isBuy = String(r.memo || '').includes('매입');
-            sumQty += qty;
-            sumSupply += supply;
-            sumVat += vat;
-            if (isBuy) buyGrand += grand;
-            else saleGrand += grand;
-            return `<tr class="hover:bg-slate-50">
-              <td class="py-2 px-2 text-center">
-                <span class="px-1.5 py-0.5 rounded text-[10px] font-black ${isBuy ? 'bg-purple-100 text-purple-800' : 'bg-blue-100 text-blue-800'}">${isBuy ? '매입' : '출하'}</span>
-              </td>
-              <td class="py-2 px-2 text-center text-slate-500 font-semibold">${r.docNo || '-'}</td>
-              <td class="py-2 px-2 font-bold text-slate-800">${r.partName || '-'}${r.memo ? ` <span class="text-[10px] text-slate-400">${r.memo}</span>` : ''}</td>
-              <td class="py-2 px-2 font-bold text-slate-700">${r.partNo || '-'}</td>
-              <td class="py-2 px-2 text-center">${r.lot || '-'}</td>
-              <td class="py-2 px-2 text-right font-black">${fmt(qty)}</td>
-              <td class="py-2 px-2 text-right">${fmt(price)}</td>
-              <td class="py-2 px-2 text-right font-bold">${fmt(supply)}</td>
-              <td class="py-2 px-2 text-right text-slate-600">${fmt(vat)}</td>
-            </tr>`;
-          }).join('');
-
-          tfoot.innerHTML = `<tr>
-            <td colspan="5" class="py-2.5 px-2 text-center">일일 합계 (VAT포함: ${fmt(sumSupply + sumVat)}원)</td>
-            <td class="py-2.5 px-2 text-right">${fmt(sumQty)}</td>
-            <td></td>
-            <td class="py-2.5 px-2 text-right">${fmt(sumSupply)}</td>
-            <td class="py-2.5 px-2 text-right">${fmt(sumVat)}</td>
-          </tr>`;
+          renderDailySummary(document.getElementById('dsDatePicker').value || todayIso());
         }
-
-        document.getElementById('dsTotalCount').textContent = `${rows.length}건`;
-        document.getElementById('dsSaleTotal').textContent = `${fmt(saleGrand)}원`;
-        document.getElementById('dsBuyTotal').textContent = `${fmt(buyGrand)}원`;
-        document.getElementById('dsTotalQty').textContent = `${fmt(sumQty)} EA`;
       }
 
       function applyVendorToSupplier(vendorName) {
@@ -851,6 +1070,7 @@
         document.querySelectorAll('.st-sum-supply').forEach(el => { el.textContent = fmt(sumSupply); });
         document.querySelectorAll('.st-sum-vat').forEach(el => { el.textContent = fmt(sumVat); });
         document.querySelectorAll('.st-grand-total').forEach(el => { el.textContent = fmt(sumSupply + sumVat); });
+        renderWbConsignmentPreview();
 
         const recalcTotals = (changedIdx) => {
           let tQty = 0, tSupply = 0, tVat = 0;
@@ -869,6 +1089,7 @@
           document.querySelectorAll('.st-sum-supply').forEach(el => { el.textContent = fmt(tSupply); });
           document.querySelectorAll('.st-sum-vat').forEach(el => { el.textContent = fmt(tVat); });
           document.querySelectorAll('.st-grand-total').forEach(el => { el.textContent = fmt(tSupply + tVat); });
+          renderWbConsignmentPreview();
         };
 
         document.querySelectorAll('input[data-qty-idx]').forEach(inp => {
@@ -1205,12 +1426,18 @@
         showToast(`[고주파 매입] 오성테크 · ${partNo} ${qty}EA · 단가 195원 ${merged ? '합산' : '추가'}`);
       });
 
+      document.getElementById('chkWbAutoConsignment').addEventListener('change', renderWbConsignmentPreview);
+      document.getElementById('wbConsignmentPriceInput').addEventListener('input', renderWbConsignmentPreview);
+
       document.getElementById('btnSyncPrices').addEventListener('click', () => {
         fetch(`${GOOGLE_SHEET_URL}?action=prices`)
           .then(r => r.json())
           .then(res => {
             if (res && res.ok && res.prices) {
               priceMap = Object.assign(priceMap, res.prices);
+              if (priceMap['20W4-8'] && Number(priceMap['20W4-8'].consignmentPrice) > 0) {
+                document.getElementById('wbConsignmentPriceInput').value = Number(priceMap['20W4-8'].consignmentPrice);
+              }
               shipItems.forEach(it => {
                 const info = priceMap[it.partNo];
                 if (!info) return;
@@ -1224,7 +1451,7 @@
                 }
               });
               renderTable();
-              showToast('구글 시트 품목마스터 단가 동기화 완료!');
+              showToast('구글 시트 품목마스터 단가(사급단가 포함) 동기화 완료!');
             } else {
               showToast('단가 데이터를 불러오지 못했습니다.', 'error');
             }
@@ -1246,6 +1473,34 @@
           partName: it.partName, partNo: it.partNo, lot: it.lot, boxNo: it.boxNo,
           weighedQty: it.weighedQty, qty: it.qty, unitPrice: it.unitPrice, memo: it.memo || '', rawQR: it.rawQR
         }));
+
+        // WING BUSH 출하 시 동일 수량 소재 사급매입((주)세원금속) 자동 동시 생성
+        let autoConsCount = 0;
+        const autoConsOn = currentMode === 'sale' && document.getElementById('chkWbAutoConsignment') && document.getElementById('chkWbAutoConsignment').checked;
+        if (autoConsOn) {
+          const consPrice = getWbConsignmentUnitPrice();
+          shipItems.filter(isWingBushSaleItem).forEach(it => {
+            const q = Number(it.qty) || 0;
+            if (q <= 0) return;
+            rows.push({
+              shippedAt,
+              shipDate,
+              docNo: `${docNo}-사급`,
+              customer: '(주)세원금속',
+              partName: `${it.partName || 'WING BUSH'} (소재사급)`,
+              partNo: it.partNo,
+              lot: it.lot,
+              boxNo: '금속주촌창고',
+              weighedQty: 0,
+              qty: q,
+              unitPrice: consPrice,
+              memo: '[사급소재-매입] (주)세원금속',
+              rawQR: `WB_BUY|${it.partNo}|${it.lot}|${q}`
+            });
+            autoConsCount++;
+          });
+        }
+
         appendToDailyLog(shipDate, rows);
         fetch(GOOGLE_SHEET_URL, {
           method: 'POST',
@@ -1253,18 +1508,32 @@
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({ type: 'shipping', dayKey: shipDate.replace(/-/g, ''), rows })
         })
-          .then(() => showToast('구글 시트 저장 + 일일 마감 누적 완료!'))
+          .then(() => {
+            showToast(autoConsCount > 0
+              ? `구글 시트 저장 완료! (출하 ${shipItems.length}건 + 윙부싱 사급매입 ${autoConsCount}건 자동 기록)`
+              : '구글 시트 저장 + 일일 마감 누적 완료!');
+          })
           .catch(() => showToast('저장 중 오류 발생', 'error'));
       });
 
-      // 일일 마감 합산 모달 열기/닫기/인쇄/삭제 이벤트
+      // 일일 · 월간 마감 합산 모달 열기/닫기/탭전환/인쇄/삭제 이벤트
       document.getElementById('btnOpenDailySummary').addEventListener('click', () => {
         const d = document.getElementById('shipDate').value || todayIso();
         document.getElementById('dsDatePicker').value = d;
-        renderDailySummary(d);
+        document.getElementById('dsMonthPicker').value = d.slice(0, 7);
+        setSummaryModalTab('daily');
         const modal = document.getElementById('dailySummaryModal');
         modal.classList.remove('hidden');
         modal.classList.add('flex');
+      });
+
+      document.getElementById('dsTabDaily').addEventListener('click', () => setSummaryModalTab('daily'));
+      document.getElementById('dsTabMonthly').addEventListener('click', () => setSummaryModalTab('monthly'));
+      document.getElementById('dsMonthPicker').addEventListener('change', (e) => {
+        fetchMonthlyClosingSummary(e.target.value || todayIso().slice(0, 7));
+      });
+      document.getElementById('btnRefreshMonthlyDs').addEventListener('click', () => {
+        fetchMonthlyClosingSummary(document.getElementById('dsMonthPicker').value || todayIso().slice(0, 7));
       });
 
       document.getElementById('btnCloseDailySummary').addEventListener('click', () => {
@@ -1280,13 +1549,13 @@
       document.getElementById('btnPrintDailySummary').addEventListener('click', () => {
         const d = document.getElementById('dsDatePicker').value || todayIso();
         const log = loadDailyLog();
-        const rows = Array.isArray(log[d]) ? log[d] : [];
+        const rows = (Array.isArray(log[d]) ? log[d] : []).filter(r => !String(r.memo || '').includes('[사급소재-매입]'));
         if (rows.length === 0) {
-          showToast('인쇄할 일일 누적 내역이 없습니다.', 'error');
+          showToast('인쇄할 일일 누적 명세표 내역이 없습니다.', 'error');
           return;
         }
 
-        // 업체별(출하: customer / 매입: memo 내 업체명) 자동 그룹핑
+        // 업체별(출하: customer / 외주·고주파 매입: memo 내 업체명) 자동 그룹핑 (사급매입은 별도 명세표 인쇄 제외)
         const groups = {};
         rows.forEach(r => {
           const memoStr = String(r.memo || '');

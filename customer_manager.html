@@ -441,6 +441,77 @@
         });
       }
 
+      // 국세청 사업자등록증 Drive OCR 정밀 파서 (세로분리 '호 :'/'명 :' · 대괄호 · 이메일 공백 · FAX/TEL 완벽 대응)
+      function parseKoreanBizCertTextClient(rawText) {
+        const text = String(rawText || '').replace(/\r/g, '');
+        const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
+        const res = { name: '', bizNo: '', owner: '', addr: '', bizType: '', bizItem: '', email: '', fax: '', tel: '' };
+        if (!text.trim()) return res;
+
+        const cleanVal = v => String(v || '').replace(/^[\s:：·\-\[\]\(\)]+/, '').replace(/[\s,]+$/, '').trim();
+
+        const bizMatch = text.match(/\b(\d{3})\s*[-–—]\s*(\d{2})\s*[-–—]\s*(\d{5})\b/);
+        if (bizMatch) res.bizNo = `${bizMatch[1]}-${bizMatch[2]}-${bizMatch[3]}`;
+
+        function extractAfter(labelRegex) {
+          for (let i = 0; i < lines.length; i++) {
+            const m = lines[i].match(labelRegex);
+            if (m) {
+              let val = lines[i].slice(m.index + m[0].length).replace(/^[\s:：·\-\]]+/, '').trim();
+              if (!val && i + 1 < lines.length) val = lines[i + 1].trim();
+              if (val) return val;
+            }
+          }
+          return '';
+        }
+
+        // 상호 / 법인명
+        let name = extractAfter(/(?:법\s*인\s*명\s*\(?\s*단\s*체\s*명\s*\)?|상\s*호\s*\(?\s*법\s*인\s*명\s*\)?|상\s*호|법\s*인\s*명)\s*[:：]/);
+        if (!name || /^(성\s*명|대표자)/.test(name)) {
+          const mHo = text.match(/(?:^|[\s\n])호\s*[:：]\s*([^\n]+)/);
+          if (mHo) name = mHo[1];
+        }
+        name = name.replace(/\s*(?:성\s*)?명\s*[:：].*$/, '').replace(/\s*대\s*표\s*자\s*[:：].*$/, '');
+        res.name = cleanVal(name);
+
+        // 대표자 / 성명
+        let owner = extractAfter(/(?:대\s*표\s*자|성\s*명)\s*[:：]/);
+        if (!owner || /^(생년월일|개업|주민)/.test(owner)) {
+          const mMyung = text.match(/(?:^|[\s\n])명\s*[:：]\s*([^\n]+)/);
+          if (mMyung) owner = mMyung[1];
+        }
+        owner = owner.replace(/\s*(생년월일|개업|주민|년\s*월).*$/i, '');
+        res.owner = cleanVal(owner);
+
+        // 사업장 소재지
+        res.addr = cleanVal(extractAfter(/(?:사\s*업\s*장\s*소\s*재\s*지|본\s*점\s*소\s*재\s*지|소\s*재\s*지)\s*[:：]?/));
+
+        // 업태 / 종목
+        const typeLine = extractAfter(/(?:\[?\s*업\s*태\s*\]?)\s*[:：]?/);
+        if (typeLine) {
+          const splitItem = typeLine.split(/\[?\s*종\s*목\s*\]?\s*[:：]?/);
+          res.bizType = cleanVal(splitItem[0]);
+          if (splitItem[1]) res.bizItem = cleanVal(splitItem[1]);
+        }
+        if (!res.bizItem) {
+          res.bizItem = cleanVal(extractAfter(/(?:\[?\s*종\s*목\s*\]?)\s*[:：]?/));
+        }
+
+        // 이메일 (OCR 공백 제거)
+        const emailMatch = text.match(/([a-zA-Z0-9._%+-]+)\s*@\s*([a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/);
+        if (emailMatch) res.email = `${emailMatch[1]}@${emailMatch[2]}`.toLowerCase();
+
+        // FAX 번호
+        const faxMatch = text.match(/(?:FAX|팩스)\s*[:：)\-\s\n]*(\d{2,4}\s*[-–—]\s*\d{3,4}\s*[-–—]\s*\d{4})/i);
+        if (faxMatch) res.fax = faxMatch[1].replace(/\s+/g, '');
+
+        // 전화번호 / 휴대폰
+        const telMatch = text.match(/(?:TEL|전화|H\.?P|Hip|휴대폰|연락처|담당자)\s*[:：)\-\s\n]*(\d{2,4}\s*[-–—]\s*\d{3,4}\s*[-–—]\s*\d{4})/i);
+        if (telMatch) res.tel = telMatch[1].replace(/\s+/g, '');
+
+        return res;
+      }
+
       window.handleCertFile = async function (file) {
         if (!file) return;
         const statusEl = document.getElementById('ocrStatusLine');
@@ -482,13 +553,29 @@
           }
 
           if (res.fileUrl) document.getElementById('fmCertUrl').value = res.fileUrl;
-          const p = res.parsed || {};
-          if (p.name && !document.getElementById('fmName').value.trim()) document.getElementById('fmName').value = p.name;
+          const srvP = res.parsed || {};
+          const cliP = parseKoreanBizCertTextClient(res.rawText || '');
+          const p = {
+            name: cliP.name || srvP.name || '',
+            bizNo: cliP.bizNo || srvP.bizNo || '',
+            owner: cliP.owner || srvP.owner || '',
+            addr: cliP.addr || srvP.addr || '',
+            bizType: cliP.bizType || srvP.bizType || '',
+            bizItem: cliP.bizItem || srvP.bizItem || '',
+            email: cliP.email || srvP.email || '',
+            fax: cliP.fax || srvP.fax || '',
+            tel: cliP.tel || srvP.tel || ''
+          };
+          const isNewMode = !document.getElementById('fmPartnerId').value.trim();
+          if (p.name && (isNewMode || !document.getElementById('fmName').value.trim())) document.getElementById('fmName').value = p.name;
           if (p.bizNo) document.getElementById('fmBizNo').value = p.bizNo;
           if (p.owner) document.getElementById('fmOwner').value = p.owner;
           if (p.addr) document.getElementById('fmAddr').value = p.addr;
           if (p.bizType) document.getElementById('fmBizType').value = p.bizType;
           if (p.bizItem) document.getElementById('fmBizItem').value = p.bizItem;
+          if (p.email) document.getElementById('fmEmail').value = p.email;
+          if (p.fax) document.getElementById('fmFax').value = p.fax;
+          if (p.tel) document.getElementById('fmTel').value = p.tel;
 
           if (res.rawText) {
             document.getElementById('ocrRawText').textContent = res.rawText;

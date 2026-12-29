@@ -41,6 +41,9 @@
       border: 0;
       background-color: #f1f5f9;
     }
+    #frameStack iframe.hidden {
+      display: none !important;
+    }
     .tabular { font-variant-numeric: tabular-nums; }
 
     /* 사이드바 스크롤바 최소화 */
@@ -600,6 +603,10 @@
             <button type="button" data-tab-close="${id}" title="탭 닫기" class="w-4 h-4 rounded hover:bg-slate-200/80 flex items-center justify-center text-slate-400 hover:text-slate-700">×</button>
           </div>`;
         }).join('');
+        const activeChip = bar.querySelector('.open-tab-chip.active');
+        if (activeChip && typeof activeChip.scrollIntoView === 'function') {
+          activeChip.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });
+        }
       }
 
       // ==================== 화면 전환 (Keep-Alive iframe) ====================
@@ -638,7 +645,10 @@
           document.title = `${item.title} — 세원테크 ERP`;
 
           // 모든 iframe 숨기기
-          Object.values(loadedFrames).forEach(fr => fr.classList.add('hidden'));
+          Object.values(loadedFrames).forEach(fr => {
+            fr.classList.add('hidden');
+            fr.style.display = 'none';
+          });
 
           if (!loadedFrames[id]) {
             loadingBar.classList.remove('hidden');
@@ -646,6 +656,7 @@
             iframe.src = item.file;
             iframe.title = item.title;
             iframe.className = 'w-full h-full border-0 bg-slate-100';
+            iframe.style.display = 'block';
             iframe.addEventListener('load', () => {
               if (activeId === id) loadingBar.classList.add('hidden');
               // 모바일에서 자식 페이지 맨 아래 내용이 브라우저 하단바에 가리지 않도록 여유 여백 자동 보정
@@ -660,6 +671,7 @@
           } else {
             loadingBar.classList.add('hidden');
             loadedFrames[id].classList.remove('hidden');
+            loadedFrames[id].style.display = 'block';
           }
 
           if (!openOrder.includes(id)) openOrder.push(id);

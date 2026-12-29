@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>일일 설비 마감·효율·가동률 대시보드</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%230f172a'/><text x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='56'>📊</text></svg>" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <style>
@@ -118,25 +119,69 @@
   </div>
 
   <!-- 비가동 / 총경과 수정 모달 -->
-  <div id="editModal" class="hidden fixed inset-0 bg-slate-900/50 items-center justify-center p-4 z-50">
-    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-3 text-xs">
-      <div class="flex items-center justify-between">
-        <h2 id="editTitle" class="text-base font-black text-slate-900">설비 마감 수정</h2>
-        <button id="btnCloseEdit" type="button" class="px-2.5 py-1 rounded-lg bg-slate-100 font-bold text-slate-600">닫기</button>
+  <div id="editModal" class="hidden fixed inset-0 bg-slate-900/50 items-center justify-center p-2.5 sm:p-4 z-50">
+    <div class="bg-white rounded-2xl max-w-lg w-full max-h-[94vh] overflow-y-auto p-4 shadow-2xl space-y-2.5 text-xs">
+      <div class="flex items-start justify-between gap-2">
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <h2 id="editTitle" class="text-base font-black text-slate-900">설비 마감 수정</h2>
+            <span id="editSampleBadge" class="hidden px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-black">🧪 샘플 시뮬레이션</span>
+          </div>
+          <p class="text-[11px] text-slate-500 font-semibold mt-0.5">시간·비가동·수량을 바꾸면 저장 전 예상 효율과 가동률이 실시간 계산됩니다.</p>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="btnResetEdit" type="button" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold text-slate-700 transition">되돌리기</button>
+          <button id="btnCloseEdit" type="button" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold text-slate-600 transition">닫기</button>
+        </div>
       </div>
-      <div class="grid grid-cols-2 gap-2.5">
-        <label class="block col-span-2"><span class="font-bold text-slate-600">총경과 시간 (h)</span><input id="edElapsed" type="number" step="0.1" class="w-full mt-1 h-9 px-2.5 rounded-lg border border-slate-300 font-black tabular" /></label>
-        <label class="block"><span class="font-bold text-slate-600">공구교체/세팅(분)</span><input id="edDt1" type="number" class="w-full mt-1 h-9 px-2.5 rounded-lg border border-slate-300 font-bold tabular" /></label>
-        <label class="block"><span class="font-bold text-slate-600">치수수정(분)</span><input id="edDt2" type="number" class="w-full mt-1 h-9 px-2.5 rounded-lg border border-slate-300 font-bold tabular" /></label>
-        <label class="block"><span class="font-bold text-slate-600">설비점검/고장(분)</span><input id="edDt3" type="number" class="w-full mt-1 h-9 px-2.5 rounded-lg border border-slate-300 font-bold tabular" /></label>
-        <label class="block"><span class="font-bold text-slate-600">청소/정리(분)</span><input id="edDt4" type="number" class="w-full mt-1 h-9 px-2.5 rounded-lg border border-slate-300 font-bold tabular" /></label>
-        <label class="block col-span-2"><span class="font-bold text-slate-600">기타(분)</span><input id="edDt5" type="number" class="w-full mt-1 h-9 px-2.5 rounded-lg border border-slate-300 font-bold tabular" /></label>
+
+      <!-- 실시간 시뮬레이션 미리보기 (저장 전 확인) -->
+      <div id="simPreviewBox" class="rounded-xl border-2 border-slate-200 bg-slate-50 p-2.5 space-y-2 transition-colors">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <span class="text-[11px] font-black text-slate-700">⚡ 저장 전 실시간 미리보기</span>
+          <span id="simStatusBadge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-black bg-emerald-100 text-emerald-800">✅ 정상</span>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <div class="bg-white rounded-lg border border-slate-200 p-2">
+            <div class="text-[10px] font-bold text-slate-500">총비가동</div>
+            <div id="simDtHr" class="text-sm font-black text-slate-900 tabular mt-0.5">0.00h</div>
+            <div id="simDtMin" class="text-[10px] font-semibold text-slate-400 tabular">(0분)</div>
+          </div>
+          <div class="bg-white rounded-lg border border-slate-200 p-2">
+            <div class="text-[10px] font-bold text-slate-500">실가동시간</div>
+            <div id="simNetHr" class="text-sm font-black text-slate-900 tabular mt-0.5">0.00h</div>
+            <div id="simElapsedRef" class="text-[10px] font-semibold text-slate-400 tabular">경과 0.00h</div>
+          </div>
+          <div id="simEffCard" class="bg-white rounded-lg border border-blue-200 p-2">
+            <div class="text-[10px] font-bold text-blue-700">예상 생산효율</div>
+            <div id="simEffVal" class="text-sm font-black text-blue-700 tabular mt-0.5">0.0%</div>
+            <div id="simEffDiff" class="text-[10px] font-bold text-slate-400 tabular leading-tight">기존 0.0%</div>
+          </div>
+          <div id="simUtilCard" class="bg-white rounded-lg border border-emerald-200 p-2">
+            <div class="text-[10px] font-bold text-emerald-700">예상 설비가동률</div>
+            <div id="simUtilVal" class="text-sm font-black text-emerald-700 tabular mt-0.5">0.0%</div>
+            <div id="simUtilDiff" class="text-[10px] font-bold text-slate-400 tabular leading-tight">기존 0.0%</div>
+          </div>
+        </div>
+        <div id="simHint" class="text-[11px] font-bold text-slate-600 bg-white/90 rounded-lg px-2.5 py-1.5 border border-slate-200/80"></div>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+        <label class="block"><span class="font-bold text-slate-700">총경과 시간 (h)</span><input id="edElapsed" type="number" step="0.01" min="0" class="w-full mt-1 h-8 px-2.5 rounded-lg border border-blue-300 bg-blue-50/30 font-black tabular focus:outline-none focus:ring-2 focus:ring-blue-500" /></label>
+        <label class="block"><span class="font-bold text-slate-600">공구교체/세팅(분)</span><input id="edDt1" type="number" min="0" class="w-full mt-1 h-8 px-2.5 rounded-lg border border-slate-300 font-bold tabular focus:outline-none focus:ring-2 focus:ring-blue-500" /></label>
+        <label class="block"><span class="font-bold text-slate-600">치수수정(분)</span><input id="edDt2" type="number" min="0" class="w-full mt-1 h-8 px-2.5 rounded-lg border border-slate-300 font-bold tabular focus:outline-none focus:ring-2 focus:ring-blue-500" /></label>
+        <label class="block"><span class="font-bold text-slate-600">설비점검/고장(분)</span><input id="edDt3" type="number" min="0" class="w-full mt-1 h-8 px-2.5 rounded-lg border border-slate-300 font-bold tabular focus:outline-none focus:ring-2 focus:ring-blue-500" /></label>
+        <label class="block"><span class="font-bold text-slate-600">청소/정리(분)</span><input id="edDt4" type="number" min="0" class="w-full mt-1 h-8 px-2.5 rounded-lg border border-slate-300 font-bold tabular focus:outline-none focus:ring-2 focus:ring-blue-500" /></label>
+        <label class="block"><span class="font-bold text-slate-600">기타(분)</span><input id="edDt5" type="number" min="0" class="w-full mt-1 h-8 px-2.5 rounded-lg border border-slate-300 font-bold tabular focus:outline-none focus:ring-2 focus:ring-blue-500" /></label>
       </div>
       <div class="pt-2 border-t border-slate-200 space-y-1.5">
-        <div class="font-black text-slate-700">제품별 생산수량 수정 (양품 / 불량)</div>
-        <div id="editProdLogsWrap" class="max-h-40 overflow-y-auto space-y-1.5 pr-1"></div>
+        <div class="flex items-center justify-between">
+          <span class="font-black text-slate-700">제품별 생산수량 수정 (양품 / 불량)</span>
+          <span id="simQtySummary" class="text-[11px] font-bold text-slate-500 tabular"></span>
+        </div>
+        <div id="editProdLogsWrap" class="max-h-32 overflow-y-auto space-y-1.5 pr-1"></div>
       </div>
-      <button id="btnSaveEdit" type="button" class="w-full h-11 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black text-sm transition">시트에 수정 저장</button>
+      <button id="btnSaveEdit" type="button" class="w-full h-10 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black text-sm shadow transition">💾 시트에 수정 저장</button>
     </div>
   </div>
 
@@ -172,6 +217,217 @@
       let currentYearlyTrend = [];
       let trendCharts = { qty: null, eff: null, util: null };
       let editingRow = null;
+      let isSampleMode = false;
+      let editBaseline = null;
+
+      function computeSimulation() {
+        if (!editingRow || !editBaseline) return null;
+        const elapsedHr = Math.max(0, Number(document.getElementById('edElapsed').value) || 0);
+        const dtR1 = Math.max(0, Number(document.getElementById('edDt1').value) || 0);
+        const dtR2 = Math.max(0, Number(document.getElementById('edDt2').value) || 0);
+        const dtR3 = Math.max(0, Number(document.getElementById('edDt3').value) || 0);
+        const dtR4 = Math.max(0, Number(document.getElementById('edDt4').value) || 0);
+        const dtR5 = Math.max(0, Number(document.getElementById('edDt5').value) || 0);
+
+        const dtMinSum = dtR1 + dtR2 + dtR3 + dtR4 + dtR5;
+        const dtTotalHr = Math.round((dtMinSum / 60) * 100) / 100;
+        const netRunHr = Math.round(Math.max(0, elapsedHr - dtTotalHr) * 100) / 100;
+
+        const goodInputs = Array.from(document.querySelectorAll('#editProdLogsWrap input[data-prod-field="good"]'));
+        let newGood = Number(editingRow.goodQty) || 0;
+        let newDefect = Number(editingRow.defectQty) || 0;
+        let prodUpdates = [];
+        if (goodInputs.length > 0) {
+          newGood = 0;
+          newDefect = 0;
+          goodInputs.forEach(gInp => {
+            const rNum = Number(gInp.dataset.prodRow);
+            const dInp = document.querySelector(`#editProdLogsWrap input[data-prod-row="${rNum}"][data-prod-field="defect"]`);
+            const gVal = Math.max(0, Number(gInp.value) || 0);
+            const dVal = Math.max(0, Number(dInp ? dInp.value : 0) || 0);
+            newGood += gVal;
+            newDefect += dVal;
+            prodUpdates.push({ rowNumber: rNum, goodQty: gVal, defectQty: dVal });
+          });
+        }
+        const newTotalQty = newGood + newDefect;
+        const qtyChanged = newTotalQty !== editBaseline.origTotalQty;
+        const isMultiProd = goodInputs.length > 1;
+
+        const simTargetHours = (editBaseline.origTotalQty > 0 && editBaseline.baseTargetHours > 0)
+          ? editBaseline.baseTargetHours * (newTotalQty / editBaseline.origTotalQty)
+          : editBaseline.baseTargetHours;
+
+        const simEff = (netRunHr > 0 && simTargetHours > 0)
+          ? Number(((simTargetHours / netRunHr) * 100).toFixed(1))
+          : 0;
+
+        const activeUnits = Number(editingRow.activeUnits) || 1;
+        const totalUnits = INTEGRATED_TOTAL_UNITS[editingRow.machine] || activeUnits;
+        const simActiveUtil = elapsedHr > 0 ? Number(((netRunHr / elapsedHr) * 100).toFixed(1)) : 0;
+        const fullElapsedHr = activeUnits > 0 ? elapsedHr * (totalUnits / activeUnits) : elapsedHr;
+        const simUtil = fullElapsedHr > 0 ? Number(((netRunHr / fullElapsedHr) * 100).toFixed(1)) : 0;
+
+        let simStatus = '정상';
+        if (newTotalQty === 0) simStatus = '확인필요(실적없음)';
+        else if (netRunHr <= 0) simStatus = '확인필요(시간누락)';
+        else if (simEff < 70) simStatus = '확인필요(효율저조)';
+        else if (simEff > 105) simStatus = '확인필요(과다효율)';
+
+        return {
+          elapsedHr, dtR1, dtR2, dtR3, dtR4, dtR5,
+          dtMinSum, dtTotalHr, netRunHr,
+          newGood, newDefect, newTotalQty, qtyChanged, isMultiProd, prodUpdates,
+          simTargetHours, simEff, simUtil, simActiveUtil,
+          activeUnits, totalUnits, simStatus
+        };
+      }
+
+      function updateEditPreview() {
+        const sim = computeSimulation();
+        if (!sim || !editBaseline) return;
+
+        const box = document.getElementById('simPreviewBox');
+        const badge = document.getElementById('simStatusBadge');
+        const effCard = document.getElementById('simEffCard');
+        const effVal = document.getElementById('simEffVal');
+        const effDiff = document.getElementById('simEffDiff');
+        const utilCard = document.getElementById('simUtilCard');
+        const utilVal = document.getElementById('simUtilVal');
+        const utilDiff = document.getElementById('simUtilDiff');
+        const hintEl = document.getElementById('simHint');
+
+        document.getElementById('simDtHr').textContent = `${sim.dtTotalHr.toFixed(2)}h`;
+        document.getElementById('simDtMin').textContent = `(${Math.round(sim.dtMinSum)}분)`;
+        document.getElementById('simNetHr').textContent = `${sim.netRunHr.toFixed(2)}h`;
+        document.getElementById('simElapsedRef').textContent = `경과 ${sim.elapsedHr.toFixed(2)}h`;
+        document.getElementById('simQtySummary').textContent = `합계 양품 ${sim.newGood.toLocaleString()} / 불량 ${sim.newDefect.toLocaleString()} (총 ${sim.newTotalQty.toLocaleString()})`;
+
+        const fmtDelta = (d) => (d > 0.05 ? `+${d.toFixed(1)}%p` : (d < -0.05 ? `${d.toFixed(1)}%p` : '변동없음'));
+        const effDelta = sim.simEff - editBaseline.origEff;
+        const utilDelta = sim.simUtil - editBaseline.origUtil;
+
+        effVal.textContent = `${sim.simEff.toFixed(1)}%`;
+        effDiff.textContent = `기존 ${editBaseline.origEff.toFixed(1)}% (${fmtDelta(effDelta)})`;
+        utilVal.textContent = `${sim.simUtil.toFixed(1)}%`;
+        utilDiff.textContent = sim.totalUnits > sim.activeUnits
+          ? `가동호기 ${sim.simActiveUtil.toFixed(1)}% · 기존 ${editBaseline.origUtil.toFixed(1)}%`
+          : `기존 ${editBaseline.origUtil.toFixed(1)}% (${fmtDelta(utilDelta)})`;
+
+        if (sim.simStatus === '정상') {
+          box.className = 'rounded-xl border-2 border-emerald-300 bg-emerald-50/50 p-3 space-y-2 transition-colors';
+          badge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-black bg-emerald-100 text-emerald-800';
+          badge.textContent = '✅ 정상';
+        } else if (sim.simStatus === '확인필요(과다효율)') {
+          box.className = 'rounded-xl border-2 border-amber-300 bg-amber-50/60 p-3 space-y-2 transition-colors';
+          badge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-black bg-amber-100 text-amber-800';
+          badge.textContent = `⚠ ${sim.simStatus}`;
+        } else {
+          box.className = 'rounded-xl border-2 border-rose-300 bg-rose-50/60 p-3 space-y-2 transition-colors';
+          badge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-black bg-rose-100 text-rose-800';
+          badge.textContent = `⚠ ${sim.simStatus}`;
+        }
+
+        const effTextCls = sim.simEff > 105
+          ? 'text-amber-700'
+          : (sim.simEff >= 90 ? 'text-emerald-700' : (sim.simEff >= 70 ? 'text-blue-700' : 'text-rose-600'));
+        const effBorderCls = sim.simEff > 105
+          ? 'border-amber-300'
+          : (sim.simEff >= 70 ? 'border-blue-200' : 'border-rose-300');
+        effCard.className = `bg-white rounded-lg border ${effBorderCls} p-2`;
+        effVal.className = `text-sm font-black tabular mt-0.5 ${effTextCls}`;
+
+        const utilTextCls = sim.simUtil >= 85 ? 'text-emerald-700' : (sim.simUtil >= 70 ? 'text-amber-700' : 'text-rose-600');
+        const utilBorderCls = sim.simUtil >= 70 ? 'border-emerald-200' : 'border-rose-200';
+        utilCard.className = `bg-white rounded-lg border ${utilBorderCls} p-2`;
+        utilVal.className = `text-sm font-black tabular mt-0.5 ${utilTextCls}`;
+
+        let hintMsg = '';
+        if (sim.simStatus === '확인필요(실적없음)') {
+          hintMsg = '⚠ 생산수량이 0개입니다. 양품/불량 수량을 확인해 주세요.';
+        } else if (sim.simStatus === '확인필요(시간누락)') {
+          hintMsg = '⚠ 실가동시간이 0h 이하입니다. 총경과 시간이 총비가동보다 커야 합니다.';
+        } else if (sim.simStatus === '확인필요(효율저조)') {
+          if (sim.simTargetHours > 0) {
+            const maxNetFor70 = sim.simTargetHours / 0.70;
+            const needAddMin = Math.max(1, Math.ceil((sim.netRunHr - maxNetFor70) * 60));
+            const needSubHr = Math.max(0.01, sim.netRunHr - maxNetFor70).toFixed(2);
+            hintMsg = `💡 정상(70%↑) 기준까지 비가동 약 +${needAddMin}분 추가 또는 총경과 -${needSubHr}h 조정 시 도달`;
+          } else {
+            hintMsg = '⚠ 생산효율이 70% 미만입니다. 비가동 시간 또는 생산수량을 확인해 주세요.';
+          }
+        } else if (sim.simStatus === '확인필요(과다효율)') {
+          if (sim.simTargetHours > 0) {
+            const minNetFor105 = sim.simTargetHours / 1.05;
+            const needSubMin = Math.max(1, Math.ceil((minNetFor105 - sim.netRunHr) * 60));
+            hintMsg = `💡 정상(105%↓) 기준까지 비가동 약 -${needSubMin}분 축소 또는 총경과 확대 필요`;
+          } else {
+            hintMsg = '⚠ 생산효율이 105%를 초과했습니다. 비가동 과다 입력 또는 수량 오기를 확인해 주세요.';
+          }
+        } else {
+          hintMsg = '✅ 정상 범위 (생산효율 70% ~ 105%) — 이 수치로 저장하실 수 있습니다.';
+        }
+        if (sim.isMultiProd && sim.qtyChanged) {
+          hintMsg += ' (다품목 수량 변경은 평균 UPH 근사치이며, 저장 시 시트 수식으로 최종 확정됩니다)';
+        }
+        hintEl.textContent = hintMsg;
+      }
+
+      function openEditModal(target) {
+        editingRow = target;
+        const origDtTotalHr = Math.round((((Number(target.dtR1) || 0) + (Number(target.dtR2) || 0) + (Number(target.dtR3) || 0) + (Number(target.dtR4) || 0) + (Number(target.dtR5) || 0)) / 60) * 100) / 100;
+        const origNetRunHr = (target.netRunHr != null && Number(target.netRunHr) > 0)
+          ? Number(target.netRunHr)
+          : Math.round(Math.max(0, (Number(target.elapsedHr) || 0) - origDtTotalHr) * 100) / 100;
+        const origEff = Number(target.efficiency) || 0;
+        const origUtil = Number(target.utilization) || 0;
+        const origTotalQty = (Number(target.goodQty) || 0) + (Number(target.defectQty) || 0);
+        const baseTargetHours = (target._baseTargetHours != null)
+          ? target._baseTargetHours
+          : ((origNetRunHr > 0 && origEff > 0) ? (origEff / 100) * origNetRunHr : 0);
+
+        editBaseline = { origDtTotalHr, origNetRunHr, origEff, origUtil, origTotalQty, baseTargetHours };
+
+        document.getElementById('editTitle').textContent = `${target.machine} (${target.shift}/${target.team}) 수정`;
+        document.getElementById('editSampleBadge').classList.toggle('hidden', !isSampleMode);
+        document.getElementById('btnSaveEdit').textContent = isSampleMode
+          ? '🧪 샘플 화면에 시뮬레이션 반영'
+          : '💾 시트에 수정 저장';
+
+        document.getElementById('edElapsed').value = target.elapsedHr;
+        document.getElementById('edDt1').value = target.dtR1;
+        document.getElementById('edDt2').value = target.dtR2;
+        document.getElementById('edDt3').value = target.dtR3;
+        document.getElementById('edDt4').value = target.dtR4;
+        document.getElementById('edDt5').value = target.dtR5;
+
+        const prodWrap = document.getElementById('editProdLogsWrap');
+        const logs = Array.isArray(target.prodLogs) ? target.prodLogs : [];
+        if (logs.length === 0) {
+          prodWrap.innerHTML = '<div class="text-[11px] text-slate-400 font-bold py-2 text-center bg-slate-50 rounded-lg">수정 가능한 생산기록이 없습니다.</div>';
+        } else {
+          prodWrap.innerHTML = logs.map(lg => `
+            <div class="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5">
+              <div class="min-w-0 flex-1">
+                <div class="font-black text-slate-800 truncate">${lg.partNo} (${lg.partName})</div>
+                <div class="text-[10px] text-slate-400 font-bold">쇼트/LOT: ${lg.boxNo || '-'}</div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <label class="text-[10px] font-bold text-emerald-700">양품<input type="number" min="0" data-prod-row="${lg.rowNumber}" data-prod-field="good" value="${lg.good}" class="w-16 ml-1 h-8 px-1.5 rounded border border-emerald-300 bg-white text-right font-black tabular text-emerald-800" /></label>
+                <label class="text-[10px] font-bold text-rose-700">불량<input type="number" min="0" data-prod-row="${lg.rowNumber}" data-prod-field="defect" value="${lg.defect}" class="w-14 ml-1 h-8 px-1.5 rounded border border-rose-300 bg-white text-right font-black tabular text-rose-800" /></label>
+              </div>
+            </div>
+          `).join('');
+          prodWrap.querySelectorAll('input').forEach(inp => {
+            inp.addEventListener('input', updateEditPreview);
+          });
+        }
+
+        updateEditPreview();
+        const modal = document.getElementById('editModal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
 
       const pad = (n) => String(n).padStart(2, '0');
       const todayIso = () => {
@@ -296,40 +552,13 @@
             const rowNum = Number(btn.dataset.rowNum);
             const target = currentData.find(x => x.rowNumber === rowNum);
             if (!target) return;
-            editingRow = target;
-            document.getElementById('editTitle').textContent = `${target.machine} (${target.shift}/${target.team}) 수정`;
-            document.getElementById('edElapsed').value = target.elapsedHr;
-            document.getElementById('edDt1').value = target.dtR1;
-            document.getElementById('edDt2').value = target.dtR2;
-            document.getElementById('edDt3').value = target.dtR3;
-            document.getElementById('edDt4').value = target.dtR4;
-            document.getElementById('edDt5').value = target.dtR5;
-            const prodWrap = document.getElementById('editProdLogsWrap');
-            const logs = Array.isArray(target.prodLogs) ? target.prodLogs : [];
-            if (logs.length === 0) {
-              prodWrap.innerHTML = '<div class="text-[11px] text-slate-400 font-bold py-2 text-center bg-slate-50 rounded-lg">수정 가능한 생산기록이 없습니다.</div>';
-            } else {
-              prodWrap.innerHTML = logs.map(lg => `
-                <div class="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5">
-                  <div class="min-w-0 flex-1">
-                    <div class="font-black text-slate-800 truncate">${lg.partNo} (${lg.partName})</div>
-                    <div class="text-[10px] text-slate-400 font-bold">쇼트/LOT: ${lg.boxNo || '-'}</div>
-                  </div>
-                  <div class="flex items-center gap-1.5 shrink-0">
-                    <label class="text-[10px] font-bold text-emerald-700">양품<input type="number" min="0" data-prod-row="${lg.rowNumber}" data-prod-field="good" value="${lg.good}" class="w-16 ml-1 h-8 px-1.5 rounded border border-emerald-300 bg-white text-right font-black tabular text-emerald-800" /></label>
-                    <label class="text-[10px] font-bold text-rose-700">불량<input type="number" min="0" data-prod-row="${lg.rowNumber}" data-prod-field="defect" value="${lg.defect}" class="w-14 ml-1 h-8 px-1.5 rounded border border-rose-300 bg-white text-right font-black tabular text-rose-800" /></label>
-                  </div>
-                </div>
-              `).join('');
-            }
-            const modal = document.getElementById('editModal');
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
+            openEditModal(target);
           });
         });
       }
 
       function fetchReview() {
+        isSampleMode = false;
         const iso = document.getElementById('dateInput').value || todayIso();
         const dayKey = iso.replace(/-/g, '');
         showToast(`${iso} 데이터 조회 중...`);
@@ -511,6 +740,7 @@
       }
 
       function loadSampleData() {
+        isSampleMode = true;
         const dayKey = (document.getElementById('dateInput').value || todayIso()).replace(/-/g, '');
         currentProductsMap = {};
         currentYearlyTrend = Array.from({ length: 12 }, (_, idx) => {
@@ -531,15 +761,15 @@
           { group: 'TOP', goodQty: 9200, defectQty: 21, avgEfficiency: 89.2, avgUtilization: 92.4, parts: [{ partNo: 'P6148T11', partName: 'TOP', good: 4200, defect: 9 }, { partNo: 'P6249T00', partName: 'TOP', good: 3100, defect: 7 }, { partNo: 'P6153T01', partName: 'TOP', good: 1900, defect: 5 }] }
         ];
         currentData = [
-          { rowNumber: 2, dayKey, shift: '주간', machine: '핀홀1호기', team: 'A조', elapsedHr: 9.83, dtR1: 20, dtR2: 10, dtR3: 0, dtR4: 15, dtR5: 0, utilization: 92.4, goodQty: 1120, defectQty: 4, efficiency: 94.2, status: '정상', products: [{ partNo: 'P5875E00', partName: 'SKIRT', good: 1120, defect: 4 }] },
-          { rowNumber: 3, dayKey, shift: '주간', machine: '면삭1호기', team: 'A조', elapsedHr: 9.83, dtR1: 30, dtR2: 15, dtR3: 0, dtR4: 15, dtR5: 0, utilization: 89.8, goodQty: 980, defectQty: 2, efficiency: 88.5, status: '정상', products: [{ partNo: '09543632A', partName: 'Navistar 13L', good: 980, defect: 2 }] },
-          { rowNumber: 4, dayKey, shift: '주간', machine: 'MCT9호기', team: 'B조', elapsedHr: 9.83, dtR1: 45, dtR2: 20, dtR3: 60, dtR4: 15, dtR5: 0, utilization: 76.3, goodQty: 410, defectQty: 5, efficiency: 68.4, status: '확인필요(효율저조)', products: [{ partNo: 'P5982E00', partName: 'SKIRT', good: 410, defect: 5 }] },
-          { rowNumber: 5, dayKey, shift: '주간', machine: '자동1호기', team: 'A조', elapsedHr: 10.17, dtR1: 15, dtR2: 0, dtR3: 0, dtR4: 15, dtR5: 0, utilization: 95.1, goodQty: 1250, defectQty: 3, efficiency: 96.0, status: '정상', products: [{ partNo: '09543201', partName: 'M9R', good: 1250, defect: 3 }] },
-          { rowNumber: 6, dayKey, shift: '주간', machine: 'MCT23호기', team: 'A조', elapsedHr: 9.83, dtR1: 30, dtR2: 15, dtR3: 0, dtR4: 15, dtR5: 0, utilization: 89.8, goodQty: 640, defectQty: 2, efficiency: 92.3, status: '정상', products: [{ partNo: '09543201', partName: 'M9R', good: 640, defect: 2 }] },
-          { rowNumber: 7, dayKey, shift: '주간', machine: 'MCT24호기', team: 'A조', elapsedHr: 9.83, dtR1: 20, dtR2: 10, dtR3: 0, dtR4: 15, dtR5: 0, utilization: 92.4, goodQty: 580, defectQty: 1, efficiency: 90.4, status: '정상', products: [{ partNo: '09543201', partName: 'M9R', good: 580, defect: 1 }] },
-          { rowNumber: 8, dayKey, shift: '주간', machine: 'WB_MCT통합', team: 'A조', elapsedHr: 39.32, dtR1: 60, dtR2: 30, dtR3: 30, dtR4: 40, dtR5: 0, utilization: 46.6, activeUtil: 93.2, activeUnits: 4, totalUnits: 8, goodQty: 3200, defectQty: 5, efficiency: 93.8, status: '정상', products: [{ partNo: '20W4-8', partName: 'WING BUSH', good: 3200, defect: 5 }] },
-          { rowNumber: 9, dayKey, shift: '주간', machine: 'WB_연마통합', team: 'A조', elapsedHr: 30.51, dtR1: 30, dtR2: 15, dtR3: 15, dtR4: 30, dtR5: 0, utilization: 57.1, activeUtil: 95.1, activeUnits: 3, totalUnits: 5, goodQty: 3100, defectQty: 3, efficiency: 95.5, status: '정상', products: [{ partNo: '20W4-8', partName: 'WING BUSH', good: 3100, defect: 3 }] },
-          { rowNumber: 10, dayKey, shift: '주간', machine: '선삭_CNC', team: 'A조', elapsedHr: 9.83, dtR1: 20, dtR2: 10, dtR3: 0, dtR4: 15, dtR5: 0, utilization: 92.4, goodQty: 450, defectQty: 1, efficiency: 89.2, status: '정상', products: [{ partNo: 'P6148T11', partName: 'TOP', good: 450, defect: 1 }] }
+          { rowNumber: 2, dayKey, shift: '주간', machine: '핀홀1호기', team: 'A조', elapsedHr: 9.83, dtR1: 20, dtR2: 10, dtR3: 0, dtR4: 15, dtR5: 0, utilization: 92.4, goodQty: 1120, defectQty: 4, efficiency: 94.2, status: '정상', products: [{ partNo: 'P5875E00', partName: 'SKIRT', good: 1120, defect: 4 }], prodLogs: [{ rowNumber: 101, partNo: 'P5875E00', partName: 'SKIRT', boxNo: '호성단조', good: 1120, defect: 4 }] },
+          { rowNumber: 3, dayKey, shift: '주간', machine: '면삭1호기', team: 'A조', elapsedHr: 9.83, dtR1: 30, dtR2: 15, dtR3: 0, dtR4: 15, dtR5: 0, utilization: 89.8, goodQty: 980, defectQty: 2, efficiency: 88.5, status: '정상', products: [{ partNo: '09543632A', partName: 'Navistar 13L', good: 980, defect: 2 }], prodLogs: [{ rowNumber: 102, partNo: '09543632A', partName: 'Navistar 13L', boxNo: 'S2612-014', good: 980, defect: 2 }] },
+          { rowNumber: 4, dayKey, shift: '주간', machine: 'MCT9호기', team: 'B조', elapsedHr: 9.83, dtR1: 45, dtR2: 20, dtR3: 60, dtR4: 15, dtR5: 0, utilization: 76.3, goodQty: 410, defectQty: 5, efficiency: 68.4, status: '확인필요(효율저조)', products: [{ partNo: 'P5982E00', partName: 'SKIRT', good: 410, defect: 5 }], prodLogs: [{ rowNumber: 103, partNo: 'P5982E00', partName: 'SKIRT', boxNo: 'S2612-019', good: 410, defect: 5 }] },
+          { rowNumber: 5, dayKey, shift: '주간', machine: '자동1호기', team: 'A조', elapsedHr: 10.17, dtR1: 15, dtR2: 0, dtR3: 0, dtR4: 15, dtR5: 0, utilization: 95.1, goodQty: 1250, defectQty: 3, efficiency: 96.0, status: '정상', products: [{ partNo: '09543201', partName: 'M9R', good: 1250, defect: 3 }], prodLogs: [{ rowNumber: 104, partNo: '09543201', partName: 'M9R', boxNo: 'S2612-021', good: 1250, defect: 3 }] },
+          { rowNumber: 6, dayKey, shift: '주간', machine: 'MCT23호기', team: 'A조', elapsedHr: 9.83, dtR1: 30, dtR2: 15, dtR3: 0, dtR4: 15, dtR5: 0, utilization: 89.8, goodQty: 640, defectQty: 2, efficiency: 92.3, status: '정상', products: [{ partNo: '09543201', partName: 'M9R', good: 640, defect: 2 }], prodLogs: [{ rowNumber: 105, partNo: '09543201', partName: 'M9R', boxNo: 'S2612-022', good: 640, defect: 2 }] },
+          { rowNumber: 7, dayKey, shift: '주간', machine: 'MCT24호기', team: 'A조', elapsedHr: 9.83, dtR1: 20, dtR2: 10, dtR3: 0, dtR4: 15, dtR5: 0, utilization: 92.4, goodQty: 580, defectQty: 1, efficiency: 90.4, status: '정상', products: [{ partNo: '09543201', partName: 'M9R', good: 580, defect: 1 }], prodLogs: [{ rowNumber: 106, partNo: '09543201', partName: 'M9R', boxNo: 'S2612-023', good: 580, defect: 1 }] },
+          { rowNumber: 8, dayKey, shift: '주간', machine: 'WB_MCT통합', team: 'A조', elapsedHr: 39.32, dtR1: 60, dtR2: 30, dtR3: 30, dtR4: 40, dtR5: 0, utilization: 46.6, activeUtil: 93.2, activeUnits: 4, totalUnits: 8, goodQty: 3200, defectQty: 5, efficiency: 93.8, status: '정상', products: [{ partNo: '20W4-8', partName: 'WING BUSH', good: 3200, defect: 5 }], prodLogs: [{ rowNumber: 107, partNo: '20W4-8', partName: 'WING BUSH', boxNo: 'D362-1', good: 3200, defect: 5 }] },
+          { rowNumber: 9, dayKey, shift: '주간', machine: 'WB_연마통합', team: 'A조', elapsedHr: 30.51, dtR1: 30, dtR2: 15, dtR3: 15, dtR4: 30, dtR5: 0, utilization: 57.1, activeUtil: 95.1, activeUnits: 3, totalUnits: 5, goodQty: 3100, defectQty: 3, efficiency: 95.5, status: '정상', products: [{ partNo: '20W4-8', partName: 'WING BUSH', good: 3100, defect: 3 }], prodLogs: [{ rowNumber: 108, partNo: '20W4-8', partName: 'WING BUSH', boxNo: 'D362-1', good: 3100, defect: 3 }] },
+          { rowNumber: 10, dayKey, shift: '주간', machine: '선삭_CNC', team: 'A조', elapsedHr: 9.83, dtR1: 20, dtR2: 10, dtR3: 0, dtR4: 15, dtR5: 0, utilization: 92.4, goodQty: 450, defectQty: 1, efficiency: 89.2, status: '정상', products: [{ partNo: 'P6148T11', partName: 'TOP', good: 450, defect: 1 }], prodLogs: [{ rowNumber: 109, partNo: 'P6148T11', partName: 'TOP', boxNo: '선삭', good: 450, defect: 1 }] }
         ];
         if (currentView === 'monthly') { renderMonthly(); renderTrendCharts(); } else { render(); }
         showToast('샘플 데이터(일별 + 월별 요약 + 추이 막대그래프)를 불러왔습니다.');
@@ -570,28 +800,68 @@
       document.getElementById('btnFetch').addEventListener('click', fetchReview);
       document.getElementById('btnSample').addEventListener('click', loadSampleData);
       document.getElementById('dateInput').addEventListener('change', fetchReview);
+      ['edElapsed', 'edDt1', 'edDt2', 'edDt3', 'edDt4', 'edDt5'].forEach(id => {
+        document.getElementById(id).addEventListener('input', updateEditPreview);
+      });
+      document.getElementById('btnResetEdit').addEventListener('click', () => {
+        if (editingRow) openEditModal(editingRow);
+      });
       document.getElementById('btnCloseEdit').addEventListener('click', () => {
         document.getElementById('editModal').classList.add('hidden');
         document.getElementById('editModal').classList.remove('flex');
       });
       document.getElementById('btnSaveEdit').addEventListener('click', () => {
         if (!editingRow) return;
+        const sim = computeSimulation();
+        if (!sim) return;
+
+        if (isSampleMode) {
+          editingRow.elapsedHr = sim.elapsedHr;
+          editingRow.dtR1 = sim.dtR1;
+          editingRow.dtR2 = sim.dtR2;
+          editingRow.dtR3 = sim.dtR3;
+          editingRow.dtR4 = sim.dtR4;
+          editingRow.dtR5 = sim.dtR5;
+          editingRow.dtTotalHr = sim.dtTotalHr;
+          editingRow.netRunHr = sim.netRunHr;
+          editingRow.goodQty = sim.newGood;
+          editingRow.defectQty = sim.newDefect;
+          editingRow.efficiency = sim.simEff;
+          editingRow.utilization = sim.simUtil;
+          if (sim.totalUnits > sim.activeUnits) editingRow.activeUtil = sim.simActiveUtil;
+          editingRow.status = sim.simStatus;
+          editingRow._baseTargetHours = sim.simTargetHours;
+
+          if (Array.isArray(editingRow.prodLogs) && sim.prodUpdates.length > 0) {
+            sim.prodUpdates.forEach(u => {
+              const lg = editingRow.prodLogs.find(x => x.rowNumber === u.rowNumber);
+              if (lg) { lg.good = u.goodQty; lg.defect = u.defectQty; }
+            });
+            const pMap = {};
+            editingRow.prodLogs.forEach(lg => {
+              const k = lg.partNo || lg.partName;
+              if (!pMap[k]) pMap[k] = { partNo: lg.partNo, partName: lg.partName, good: 0, defect: 0 };
+              pMap[k].good += lg.good;
+              pMap[k].defect += lg.defect;
+            });
+            editingRow.products = Object.values(pMap);
+          }
+
+          document.getElementById('editModal').classList.add('hidden');
+          document.getElementById('editModal').classList.remove('flex');
+          render();
+          showToast('샘플 화면에 시뮬레이션 반영 완료! (실제 시트 저장은 날짜 조회 후 가능)');
+          return;
+        }
+
         const payload = {
           type: 'updateClosing', dayKey: editingRow.dayKey, rowNumber: editingRow.rowNumber,
-          elapsedHr: Number(document.getElementById('edElapsed').value) || 0,
-          dtR1: Number(document.getElementById('edDt1').value) || 0, dtR2: Number(document.getElementById('edDt2').value) || 0,
-          dtR3: Number(document.getElementById('edDt3').value) || 0, dtR4: Number(document.getElementById('edDt4').value) || 0,
-          dtR5: Number(document.getElementById('edDt5').value) || 0
+          elapsedHr: sim.elapsedHr,
+          dtR1: sim.dtR1, dtR2: sim.dtR2, dtR3: sim.dtR3, dtR4: sim.dtR4, dtR5: sim.dtR5
         };
-        const prodUpdates = [];
-        document.querySelectorAll('#editProdLogsWrap input[data-prod-field="good"]').forEach(gInp => {
-          const rNum = Number(gInp.dataset.prodRow);
-          const dInp = document.querySelector(`#editProdLogsWrap input[data-prod-row="${rNum}"][data-prod-field="defect"]`);
-          prodUpdates.push({ rowNumber: rNum, goodQty: Math.max(0, Number(gInp.value) || 0), defectQty: Math.max(0, Number(dInp ? dInp.value : 0) || 0) });
-        });
         const requests = [fetch(GOOGLE_SHEET_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) })];
-        if (prodUpdates.length > 0) {
-          requests.push(fetch(GOOGLE_SHEET_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ type: 'updateProdQty', dayKey: editingRow.dayKey, updates: prodUpdates }) }));
+        if (sim.prodUpdates.length > 0) {
+          requests.push(fetch(GOOGLE_SHEET_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ type: 'updateProdQty', dayKey: editingRow.dayKey, updates: sim.prodUpdates }) }));
         }
         Promise.all(requests)
           .then(() => {

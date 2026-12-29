@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>세원테크 ERP 워크스페이스</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230d9488'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-size='18' font-weight='900' fill='white' font-family='sans-serif'%3ES%3C/text%3E%3C/svg%3E" />
+  <script src="erp_auth.js"></script>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     :root {
@@ -105,6 +106,67 @@
 </head>
 <body class="app-shell flex overflow-hidden">
 
+  <!-- ==================== 사무실 워크스페이스 로그인 화면 ==================== -->
+  <div id="loginOverlay" class="fixed inset-0 z-50 bg-slate-900/95 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="bg-slate-900 px-6 py-6 text-white text-center space-y-2">
+        <div class="w-12 h-12 mx-auto rounded-2xl bg-teal-600 flex items-center justify-center font-black text-xl shadow-lg">S</div>
+        <h1 class="text-xl font-black tracking-tight">세원테크 ERP 워크스페이스</h1>
+        <p class="text-xs text-slate-300 font-semibold">사무실 관리자 · 담당자 사번 로그인</p>
+      </div>
+      <form id="loginForm" class="p-6 space-y-4 text-xs">
+        <div id="loginSystemNotice" class="hidden rounded-xl border border-amber-300 bg-amber-50 text-amber-950 px-3 py-2.5 font-bold leading-relaxed"></div>
+        <div>
+          <label class="block font-extrabold text-slate-700 mb-1">사번 (ID)</label>
+          <input id="loginEmpNo" type="text" required autocomplete="username" placeholder="사번 입력 (예: SW001 또는 admin)"
+            class="w-full h-11 px-3.5 rounded-xl border border-slate-300 text-sm font-black text-slate-900 focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20" />
+        </div>
+        <div>
+          <label class="block font-extrabold text-slate-700 mb-1">비밀번호</label>
+          <input id="loginPassword" type="password" required autocomplete="current-password" placeholder="비밀번호 입력"
+            class="w-full h-11 px-3.5 rounded-xl border border-slate-300 text-sm font-black text-slate-900 focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20" />
+        </div>
+        <div id="loginErrorMsg" class="hidden rounded-xl bg-rose-50 border border-rose-200 text-rose-700 px-3 py-2 font-extrabold text-center"></div>
+        <button id="btnLoginSubmit" type="submit" class="w-full h-11 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-black shadow-sm transition">
+          로그인
+        </button>
+        <div class="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500 font-bold">
+          <span>브라우저 종료 시 자동 로그아웃</span>
+          <a href="production_qr_kiosk.html" target="_blank" rel="noopener noreferrer" class="text-teal-700 hover:underline font-extrabold">📱 현장 작업일보 ↗</a>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== 내 비밀번호 변경 모달 ==================== -->
+  <div id="changePwModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-xs overflow-hidden">
+      <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between">
+        <h3 class="text-sm font-black">🔑 내 비밀번호 변경</h3>
+        <button type="button" id="btnCloseChangePw" class="text-slate-400 hover:text-white text-lg font-black leading-none">&times;</button>
+      </div>
+      <form id="changePwForm" class="p-5 space-y-3 text-xs">
+        <div>
+          <label class="block font-extrabold text-slate-700 mb-1">현재 비밀번호</label>
+          <input id="cpCurrentPw" type="password" required autocomplete="current-password" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold focus:outline-none focus:border-teal-500" />
+        </div>
+        <div>
+          <label class="block font-extrabold text-slate-700 mb-1">새 비밀번호 (4자 이상)</label>
+          <input id="cpNewPw" type="password" required minlength="4" autocomplete="new-password" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold focus:outline-none focus:border-teal-500" />
+        </div>
+        <div>
+          <label class="block font-extrabold text-slate-700 mb-1">새 비밀번호 확인</label>
+          <input id="cpConfirmPw" type="password" required minlength="4" autocomplete="new-password" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold focus:outline-none focus:border-teal-500" />
+        </div>
+        <div id="cpMsg" class="hidden text-center font-extrabold text-[11px] rounded-lg px-2.5 py-1.5"></div>
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="button" id="btnCancelChangePw" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold">취소</button>
+          <button id="btnSubmitChangePw" type="submit" class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-black">변경 저장</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- 모바일 사이드바 백드롭 -->
   <div id="mobileBackdrop" class="fixed inset-0 bg-slate-900/40 backdrop-blur-[1px] z-30 hidden lg:hidden"></div>
 
@@ -140,43 +202,43 @@
       </div>
 
       <!-- 생산관리 -->
-      <div class="space-y-1">
+      <div id="navSection-prod" class="space-y-1">
         <div class="sb-section-title px-3 pb-1 text-[11px] font-extrabold text-slate-400 tracking-wide flex items-center justify-between">
           <span>생산관리</span>
-          <span class="text-[10px] font-bold text-slate-300">4</span>
+          <span id="navCount-prod" class="text-[10px] font-bold text-slate-300">4</span>
         </div>
         <div id="navGroup-prod" class="space-y-0.5"></div>
       </div>
 
       <!-- 영업관리 -->
-      <div class="space-y-1">
+      <div id="navSection-sales" class="space-y-1">
         <div class="sb-section-title px-3 pb-1 text-[11px] font-extrabold text-slate-400 tracking-wide flex items-center justify-between">
           <span>영업관리</span>
-          <span class="text-[10px] font-bold text-slate-300">6</span>
+          <span id="navCount-sales" class="text-[10px] font-bold text-slate-300">6</span>
         </div>
         <div id="navGroup-sales" class="space-y-0.5"></div>
       </div>
 
       <!-- 품질관리 -->
-      <div class="space-y-1">
+      <div id="navSection-quality" class="space-y-1">
         <div class="sb-section-title px-3 pb-1 text-[11px] font-extrabold text-slate-400 tracking-wide flex items-center justify-between">
           <span>품질관리</span>
-          <span class="text-[10px] font-bold text-slate-300">1</span>
+          <span id="navCount-quality" class="text-[10px] font-bold text-slate-300">1</span>
         </div>
         <div id="navGroup-quality" class="space-y-0.5"></div>
       </div>
 
       <!-- 기준정보 (마스터) -->
-      <div class="space-y-1">
+      <div id="navSection-master" class="space-y-1">
         <div class="sb-section-title px-3 pb-1 text-[11px] font-extrabold text-slate-400 tracking-wide flex items-center justify-between">
           <span>기준정보 (마스터)</span>
-          <span class="text-[10px] font-bold text-slate-300">2</span>
+          <span id="navCount-master" class="text-[10px] font-bold text-slate-300">3</span>
         </div>
         <div id="navGroup-master" class="space-y-0.5"></div>
       </div>
     </div>
 
-    <!-- 하단 외부 바로가기 & 프로필 -->
+    <!-- 하단 외부 바로가기 & 로그인 사용자 프로필 -->
     <div class="border-t border-slate-100 p-2.5 space-y-1.5">
       <a href="https://docs.google.com/spreadsheets/d/1D6sdGNRsrEpeNspOs_cDxmxAYz6V00DoSD9dYSONBdc/edit" target="_blank" rel="noopener noreferrer" title="구글시트 원본 DB 열기" class="sb-nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold">
         <svg class="w-4 h-4 shrink-0 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M3 14h18M9 4v16M5 4h14a2 2 0 012 2v12a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2z"/></svg>
@@ -189,11 +251,17 @@
         <svg class="sb-text w-3.5 h-3.5 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
       </a>
 
-      <div class="pt-1.5 mt-1 border-t border-slate-100 flex items-center gap-2.5 px-2 py-1">
-        <div class="w-8 h-8 rounded-full bg-slate-800 text-white flex items-center justify-center text-xs font-black shrink-0">세</div>
-        <div class="sb-profile-text min-w-0">
-          <div class="text-xs font-black text-slate-900 truncate">세원테크(주)</div>
-          <div class="text-[10px] font-bold text-slate-400 truncate">사무실 관리자</div>
+      <div class="pt-1.5 mt-1 border-t border-slate-100 space-y-1.5 px-1.5 py-1">
+        <div class="flex items-center gap-2.5">
+          <div id="sbProfileInitial" class="w-8 h-8 rounded-full bg-slate-800 text-white flex items-center justify-center text-xs font-black shrink-0">세</div>
+          <div class="sb-profile-text min-w-0 flex-1">
+            <div id="sbProfileName" class="text-xs font-black text-slate-900 truncate">로그인 필요</div>
+            <div id="sbProfileMeta" class="text-[10px] font-bold text-slate-400 truncate">세원테크 ERP</div>
+          </div>
+        </div>
+        <div class="sb-profile-text grid grid-cols-2 gap-1.5">
+          <button id="btnOpenChangePw" type="button" class="py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-extrabold transition">비번변경</button>
+          <button id="btnLogout" type="button" class="py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-extrabold transition">로그아웃</button>
         </div>
       </div>
     </div>
@@ -229,7 +297,7 @@
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
           <span class="hidden sm:inline">새로고침</span>
         </button>
-        <a id="btnOpenNewTab" href="index.html" target="_blank" rel="noopener noreferrer" title="현재 화면 새 탭으로 열기 (인쇄용)" class="hidden h-8 px-2.5 sm:px-3 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-extrabold items-center gap-1.5 shadow-sm transition">
+        <a id="btnOpenNewTab" href="index.html" target="_blank" title="현재 화면 새 탭으로 열기 (인쇄용)" class="hidden h-8 px-2.5 sm:px-3 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-extrabold items-center gap-1.5 shadow-sm transition">
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
           <span class="hidden sm:inline">새 탭</span>
         </a>
@@ -319,53 +387,53 @@
             </div>
           </section>
 
-          <!-- 3개 부서별 빠른 실행 카드 -->
+          <!-- 부서별 빠른 실행 카드 (허용된 메뉴만 자동 표시) -->
           <section class="grid grid-cols-1 lg:grid-cols-3 gap-4">
             <!-- 생산관리 -->
-            <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3">
+            <div id="homeSection-prod" class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3">
               <div class="flex items-center justify-between pb-2 border-b border-slate-100">
                 <div class="flex items-center gap-2">
                   <span class="w-2.5 h-2.5 rounded-full bg-teal-500"></span>
                   <h3 class="text-sm font-black text-slate-900">생산관리</h3>
                 </div>
-                <span class="text-[11px] font-bold text-slate-400">4개 화면</span>
+                <span id="homeCount-prod" class="text-[11px] font-bold text-slate-400">4개 화면</span>
               </div>
               <div id="homeCards-prod" class="space-y-1.5"></div>
             </div>
 
             <!-- 영업관리 -->
-            <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3">
+            <div id="homeSection-sales" class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3">
               <div class="flex items-center justify-between pb-2 border-b border-slate-100">
                 <div class="flex items-center gap-2">
                   <span class="w-2.5 h-2.5 rounded-full bg-sky-500"></span>
                   <h3 class="text-sm font-black text-slate-900">영업관리</h3>
                 </div>
-                <span class="text-[11px] font-bold text-slate-400">6개 화면</span>
+                <span id="homeCount-sales" class="text-[11px] font-bold text-slate-400">6개 화면</span>
               </div>
               <div id="homeCards-sales" class="space-y-1.5"></div>
             </div>
 
             <!-- 품질관리 + 기준정보(마스터) + 바로가기 -->
             <div class="space-y-4">
-              <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3">
+              <div id="homeSection-quality" class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3">
                 <div class="flex items-center justify-between pb-2 border-b border-slate-100">
                   <div class="flex items-center gap-2">
                     <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
                     <h3 class="text-sm font-black text-slate-900">품질관리</h3>
                   </div>
-                  <span class="text-[11px] font-bold text-slate-400">1개 화면</span>
+                  <span id="homeCount-quality" class="text-[11px] font-bold text-slate-400">1개 화면</span>
                 </div>
                 <div id="homeCards-quality" class="space-y-1.5"></div>
               </div>
 
               <!-- 기준정보 (마스터) -->
-              <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3">
+              <div id="homeSection-master" class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3">
                 <div class="flex items-center justify-between pb-2 border-b border-slate-100">
                   <div class="flex items-center gap-2">
                     <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
                     <h3 class="text-sm font-black text-slate-900">기준정보 (마스터)</h3>
                   </div>
-                  <span class="text-[11px] font-bold text-slate-400">2개 화면</span>
+                  <span id="homeCount-master" class="text-[11px] font-bold text-slate-400">3개 화면</span>
                 </div>
                 <div id="homeCards-master" class="space-y-1.5"></div>
               </div>
@@ -402,7 +470,7 @@
     (function () {
       const GOOGLE_SHEET_URL = 'https://script.google.com/macros/s/AKfycbxuJ_5DnbLc4sFoU_wkjVOLKZY1jpf5_fq_CnoszyJKvMjQBHWpZQiIRxFYJlhtHm1LBw/exec';
 
-      // ==================== 메뉴 정의 (생산관리 4 · 영업관리 6 · 품질관리 1 · 기준정보 2) ====================
+      // ==================== 메뉴 정의 (생산관리 4 · 영업관리 6 · 품질관리 1 · 기준정보 3) ====================
       const MENU_ITEMS = [
         // 생산관리
         {
@@ -450,7 +518,6 @@
           title: '통합 입출고관리',
           desc: '가공외주 · 윙부싱 · 단조/TOP · 세원 입고',
           file: 'inventory_io_manager.html',
-          badge: 'PIN',
           icon: '<path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>'
         },
         {
@@ -476,7 +543,7 @@
           group: 'sales',
           groupLabel: '영업관리',
           title: '출하 등록 & 거래명세표',
-          desc: '출하 매출 · 외주 매입 명세표 출력',
+          desc: '출하 매출 · 외주/사급 매입 명세표 출력',
           file: 'shipping_qr_kiosk.html',
           icon: '<path stroke-linecap="round" stroke-linejoin="round" d="M9 17a2 2 0 11-4 0 2 2 0 014 0zM19 17a2 2 0 11-4 0 2 2 0 014 0zM13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1m-6-1a1 1 0 001 1h1"/>'
         },
@@ -494,7 +561,7 @@
           group: 'sales',
           groupLabel: '영업관리',
           title: '매출실적 대시보드',
-          desc: '연간 · 주간회의용 매출 집계',
+          desc: '연간 · 주간회의용 매출·사급 비교 집계',
           file: 'sales_dashboard.html',
           icon: '<path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>'
         },
@@ -516,9 +583,8 @@
           group: 'master',
           groupLabel: '기준정보 (마스터)',
           title: '품목마스터 관리',
-          desc: '품번 · 기준UPH · 매출/외주단가 통합 현황판',
+          desc: '품번 · 기준UPH · 매출/외주/사급단가 통합 관리',
           file: 'item_master_manager.html',
-          badge: 'PIN',
           icon: '<path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 10h16M4 14h16M4 18h16"/>'
         },
         {
@@ -529,6 +595,15 @@
           desc: '사업자등록증 Drive OCR · 거래명세표/발주 연동',
           file: 'customer_manager.html',
           icon: '<path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>'
+        },
+        {
+          id: 'employees',
+          group: 'master',
+          groupLabel: '기준정보 (마스터)',
+          title: '직원 · 권한 관리',
+          desc: '사번 로그인 · 부서/직급 · 메뉴별 접근권한',
+          file: 'employee_manager.html',
+          icon: '<path stroke-linecap="round" stroke-linejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/>'
         }
       ];
 
@@ -536,6 +611,16 @@
       MENU_ITEMS.forEach(m => { menuById[m.id] = m; });
 
       const fmt = (n) => (Number(n) || 0).toLocaleString('ko-KR');
+
+      async function authPost(payload) {
+        const res = await fetch(GOOGLE_SHEET_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          redirect: 'follow',
+          body: JSON.stringify(payload)
+        });
+        return await res.json();
+      }
 
       // 윙부싱 사내LOT 계산 (2026=D, 2027=E... + 연간일수 001~366 + -1 주간 / -2 야간)
       function computeWbInternalLot(shift) {
@@ -552,38 +637,81 @@
       const loadedFrames = {}; // id -> HTMLIFrameElement
       const openOrder = [];    // 열어둔 화면 ID 목록
 
-      // ==================== 사이드바 & 홈 카드 초기 렌더링 ====================
+      function canAccessMenu(menuId) {
+        if (!window.SEWON_AUTH) return false;
+        return window.SEWON_AUTH.canAccess(menuId);
+      }
+
+      function updateProfileUI(user) {
+        const initEl = document.getElementById('sbProfileInitial');
+        const nameEl = document.getElementById('sbProfileName');
+        const metaEl = document.getElementById('sbProfileMeta');
+        if (!user) {
+          initEl.textContent = '세';
+          nameEl.textContent = '로그인 필요';
+          metaEl.textContent = '세원테크 ERP';
+          return;
+        }
+        initEl.textContent = String(user.name || user.empNo || '세').trim().charAt(0);
+        nameEl.textContent = `${user.name || user.empNo} (${user.empNo})`;
+        metaEl.textContent = [user.dept, user.position, user.role].filter(Boolean).join(' · ') || '세원테크 ERP';
+      }
+
+      // ==================== 사이드바 & 홈 카드 권한 기반 렌더링 ====================
       function renderMenus() {
+        const user = window.SEWON_AUTH ? window.SEWON_AUTH.getUser() : null;
+
         ['prod', 'sales', 'quality', 'master'].forEach(grp => {
-          const items = MENU_ITEMS.filter(m => m.group === grp);
+          const items = user
+            ? MENU_ITEMS.filter(m => m.group === grp && window.SEWON_AUTH.canAccess(m.id, user))
+            : [];
 
-          // 좌측 사이드바
+          const navSec = document.getElementById('navSection-' + grp);
+          const navCnt = document.getElementById('navCount-' + grp);
           const sbWrap = document.getElementById('navGroup-' + grp);
-          sbWrap.innerHTML = items.map(it => `
-            <button type="button" data-nav-id="${it.id}" title="${it.title}" class="sb-nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-bold">
-              <svg class="w-[17px] h-[17px] shrink-0 text-slate-400" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">${it.icon}</svg>
-              <span class="sb-text truncate flex-1 text-left">${it.title}</span>
-              ${it.badge ? `<span class="sb-badge px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-500 text-[9px] font-black">${it.badge}</span>` : ''}
-            </button>
-          `).join('');
 
-          // 홈 빠른 실행 카드
+          if (navSec) navSec.classList.toggle('hidden', items.length === 0);
+          if (navCnt) navCnt.textContent = String(items.length);
+          if (sbWrap) {
+            sbWrap.innerHTML = items.map(it => `
+              <button type="button" data-nav-id="${it.id}" title="${it.title}" class="sb-nav-item ${activeId === it.id ? 'active' : ''} w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-bold">
+                <svg class="w-[17px] h-[17px] shrink-0 text-slate-400" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">${it.icon}</svg>
+                <span class="sb-text truncate flex-1 text-left">${it.title}</span>
+              </button>
+            `).join('');
+          }
+
+          const homeSec = document.getElementById('homeSection-' + grp);
+          const homeCnt = document.getElementById('homeCount-' + grp);
           const homeWrap = document.getElementById('homeCards-' + grp);
-          homeWrap.innerHTML = items.map(it => `
-            <button type="button" data-quick-open="${it.id}" class="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-teal-50/70 border border-transparent hover:border-teal-200 text-left transition group">
-              <div class="w-9 h-9 rounded-xl bg-slate-100 group-hover:bg-teal-600 text-slate-600 group-hover:text-white flex items-center justify-center shrink-0 transition">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">${it.icon}</svg>
-              </div>
-              <div class="min-w-0 flex-1">
-                <div class="flex items-center gap-1.5">
-                  <span class="text-[13px] font-black text-slate-800 group-hover:text-teal-800 truncate">${it.title}</span>
-                  ${it.badge ? `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 text-[9px] font-black">${it.badge}</span>` : ''}
+
+          if (homeSec) homeSec.classList.toggle('hidden', items.length === 0);
+          if (homeCnt) homeCnt.textContent = `${items.length}개 화면`;
+          if (homeWrap) {
+            homeWrap.innerHTML = items.map(it => `
+              <button type="button" data-quick-open="${it.id}" class="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-teal-50/70 border border-transparent hover:border-teal-200 text-left transition group">
+                <div class="w-9 h-9 rounded-xl bg-slate-100 group-hover:bg-teal-600 text-slate-600 group-hover:text-white flex items-center justify-center shrink-0 transition">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">${it.icon}</svg>
                 </div>
-                <div class="text-[11px] font-medium text-slate-400 truncate">${it.desc}</div>
-              </div>
-              <span class="text-slate-300 group-hover:text-teal-600 text-sm font-black">›</span>
-            </button>
-          `).join('');
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-[13px] font-black text-slate-800 group-hover:text-teal-800 truncate">${it.title}</span>
+                  </div>
+                  <div class="text-[11px] font-medium text-slate-400 truncate">${it.desc}</div>
+                </div>
+                <span class="text-slate-300 group-hover:text-teal-600 text-sm font-black">›</span>
+              </button>
+            `).join('');
+          }
+        });
+
+        // 홈 상단 KPI 빠른이동 버튼 권한 상태 반영
+        document.querySelectorAll('#homeView > div > section button[data-quick-open]').forEach(btn => {
+          const targetId = btn.dataset.quickOpen;
+          const allowed = !!(user && window.SEWON_AUTH.canAccess(targetId, user));
+          btn.disabled = !allowed;
+          btn.classList.toggle('opacity-60', !allowed);
+          btn.classList.toggle('cursor-not-allowed', !allowed);
         });
       }
 
@@ -609,9 +737,30 @@
         }
       }
 
+      function clearAllFrames() {
+        Object.keys(loadedFrames).forEach(k => {
+          try { loadedFrames[k].remove(); } catch (e) {}
+          delete loadedFrames[k];
+        });
+        openOrder.length = 0;
+        activeId = 'home';
+        renderOpenTabs();
+        document.getElementById('homeView').classList.remove('hidden');
+        document.getElementById('frameStack').classList.add('hidden');
+        const btnNewTab = document.getElementById('btnOpenNewTab');
+        btnNewTab.classList.add('hidden');
+        btnNewTab.classList.remove('inline-flex');
+        document.getElementById('frameLoadingBar').classList.add('hidden');
+        document.getElementById('crumbGroup').textContent = '홈';
+        document.getElementById('crumbTitle').textContent = '워크스페이스';
+        document.title = '세원테크 ERP 워크스페이스';
+      }
+
       // ==================== 화면 전환 (Keep-Alive iframe) ====================
       function activatePage(id, pushHash) {
-        if (id !== 'home' && !menuById[id]) id = 'home';
+        if (id !== 'home' && (!menuById[id] || !canAccessMenu(id))) {
+          id = 'home';
+        }
         activeId = id;
 
         // 사이드바 active 상태 갱신
@@ -659,7 +808,6 @@
             iframe.style.display = 'block';
             iframe.addEventListener('load', () => {
               if (activeId === id) loadingBar.classList.add('hidden');
-              // 모바일에서 자식 페이지 맨 아래 내용이 브라우저 하단바에 가리지 않도록 여유 여백 자동 보정
               try {
                 if (window.innerWidth < 1024 && iframe.contentDocument && iframe.contentDocument.body) {
                   iframe.contentDocument.body.style.paddingBottom = '56px';
@@ -712,7 +860,6 @@
         if (!fr) return;
         const item = menuById[activeId];
         document.getElementById('frameLoadingBar').classList.remove('hidden');
-        // 캐시 우회하여 최신 화면 로드
         const sep = item.file.includes('?') ? '&' : '?';
         fr.src = `${item.file}${sep}_r=${Date.now()}`;
       }
@@ -733,7 +880,6 @@
           if (invRes.status === 'fulfilled' && invRes.value && invRes.value.ok) {
             synced = true;
             const d = invRes.value;
-            // 1) 외주 요약
             const osItems = (d.outsource && d.outsource.summaryItems) || [];
             let waitRaw = 0, outWork = 0, waitShip = 0;
             osItems.forEach(it => {
@@ -744,12 +890,10 @@
             document.getElementById('kpiHomeOutsource').textContent = `${fmt(outWork)} EA`;
             document.getElementById('kpiHomeOutsourceSub').textContent = `소재대기 ${fmt(waitRaw)} · 납품대기 ${fmt(waitShip)}`;
 
-            // 2) 윙부싱 요약
             const wb = (d.wbSummary && d.wbSummary.data) || {};
             document.getElementById('kpiHomeWb').textContent = `${fmt((wb.invOutsource || 0) + (wb.invWipTotal || 0))} EA`;
             document.getElementById('kpiHomeWbSub').textContent = `외주 ${fmt(wb.invOutsource)} · 공정내 ${fmt(wb.invWipTotal)} · 출하 ${fmt(wb.monthShipped)}`;
 
-            // 3) 단조/TOP & 세원
             const fgActive = ((d.forging && d.forging.rows) || []).filter(r => r.status !== '완료').length;
             const topActive = ((d.top && d.top.rows) || []).filter(r => r.status !== '완료').length;
             const sewonTotal = (d.sewon && d.sewon.totalCount) || 0;
@@ -771,6 +915,214 @@
           }
         });
       }
+
+      // ==================== 로그인 / 세션 검증 / 로그아웃 / 비번변경 ====================
+      const loginOverlay = document.getElementById('loginOverlay');
+      const loginForm = document.getElementById('loginForm');
+      const loginEmpNoEl = document.getElementById('loginEmpNo');
+      const loginPasswordEl = document.getElementById('loginPassword');
+      const loginErrorEl = document.getElementById('loginErrorMsg');
+      const loginNoticeEl = document.getElementById('loginSystemNotice');
+      const btnLoginSubmit = document.getElementById('btnLoginSubmit');
+
+      function showLoginError(msg) {
+        if (!msg) {
+          loginErrorEl.classList.add('hidden');
+          loginErrorEl.textContent = '';
+          return;
+        }
+        loginErrorEl.textContent = msg;
+        loginErrorEl.classList.remove('hidden');
+      }
+
+      function showLoginOverlay(errMsg) {
+        loginOverlay.classList.remove('hidden');
+        loginPasswordEl.value = '';
+        showLoginError(errMsg || '');
+        setTimeout(() => { try { loginEmpNoEl.focus(); } catch (e) {} }, 60);
+      }
+
+      function hideLoginOverlay() {
+        loginOverlay.classList.add('hidden');
+        showLoginError('');
+      }
+
+      function checkAuthStatusNotice() {
+        fetch(`${GOOGLE_SHEET_URL}?action=authStatus`)
+          .then(r => r.json())
+          .then(res => {
+            if (res && res.ok && res.authEnabled) {
+              loginNoticeEl.classList.add('hidden');
+              loginNoticeEl.textContent = '';
+            } else {
+              loginNoticeEl.textContent = '⚠️ Google Apps Script(Code.gs)에 로그인 API가 아직 배포되지 않았습니다. 배포 가이드의 Code.gs를 새 버전으로 배포한 뒤 로그인해 주세요.';
+              loginNoticeEl.classList.remove('hidden');
+            }
+          })
+          .catch(() => {
+            // 오프라인 환경에서는 조용히 무시
+          });
+      }
+
+      function enterWorkspace(user) {
+        hideLoginOverlay();
+        updateProfileUI(user);
+        renderMenus();
+        openFromHash();
+        fetchHomeSummary();
+      }
+
+      function checkAuthAndBoot() {
+        const sess = window.SEWON_AUTH ? window.SEWON_AUTH.getSession() : null;
+        if (!sess) {
+          updateProfileUI(null);
+          renderMenus();
+          showLoginOverlay();
+          checkAuthStatusNotice();
+          return;
+        }
+
+        // 저장된 세션으로 즉시 워크스페이스 진입 후 서버에서 최신 권한·세션 재검증
+        enterWorkspace(sess.user);
+
+        authPost({ type: 'authVerify', token: sess.token })
+          .then(res => {
+            if (res && res.ok === true && res.user && res.user.empNo) {
+              window.SEWON_AUTH.saveSession(sess.token, res.user);
+              updateProfileUI(res.user);
+              renderMenus();
+              // 권한이 회수된 열린 탭 정리
+              for (let i = openOrder.length - 1; i >= 0; i--) {
+                const tid = openOrder[i];
+                if (!window.SEWON_AUTH.canAccess(tid, res.user)) {
+                  if (loadedFrames[tid]) {
+                    try { loadedFrames[tid].remove(); } catch (e) {}
+                    delete loadedFrames[tid];
+                  }
+                  openOrder.splice(i, 1);
+                }
+              }
+              if (activeId !== 'home' && !window.SEWON_AUTH.canAccess(activeId, res.user)) {
+                activatePage('home');
+              } else {
+                renderOpenTabs();
+              }
+            } else if (res && res.ok === false && res.error) {
+              window.SEWON_AUTH.clearSession();
+              clearAllFrames();
+              updateProfileUI(null);
+              renderMenus();
+              showLoginOverlay(res.error);
+            }
+          })
+          .catch(() => {
+            // 일시적 네트워크 오류 시 기존 sessionStorage 세션 유지
+          });
+      }
+
+      loginForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const empNo = loginEmpNoEl.value.trim();
+        const password = loginPasswordEl.value;
+        if (!empNo || !password) {
+          showLoginError('사번과 비밀번호를 모두 입력해 주세요.');
+          return;
+        }
+        showLoginError('');
+        btnLoginSubmit.disabled = true;
+        btnLoginSubmit.textContent = '로그인 확인 중...';
+        try {
+          const res = await authPost({ type: 'authLogin', empNo, password });
+          if (res && res.ok === true && res.token && res.user) {
+            window.SEWON_AUTH.saveSession(res.token, res.user);
+            loginPasswordEl.value = '';
+            enterWorkspace(res.user);
+          } else if (res && res.ok === true && !res.token) {
+            showLoginError('Apps Script(Code.gs) 새 버전이 아직 배포되지 않았습니다. Code.gs 배포 후 다시 시도해 주세요.');
+          } else {
+            showLoginError((res && res.error) || '사번 또는 비밀번호가 일치하지 않습니다.');
+            loginPasswordEl.select();
+          }
+        } catch (err) {
+          showLoginError('서버 통신 오류가 발생했습니다. 네트워크 연결을 확인해 주세요.');
+        } finally {
+          btnLoginSubmit.disabled = false;
+          btnLoginSubmit.textContent = '로그인';
+        }
+      });
+
+      document.getElementById('btnLogout').addEventListener('click', () => {
+        const tok = window.SEWON_AUTH ? window.SEWON_AUTH.getToken() : '';
+        if (window.SEWON_AUTH) window.SEWON_AUTH.clearSession();
+        clearAllFrames();
+        updateProfileUI(null);
+        renderMenus();
+        closeMobileSidebar();
+        showLoginOverlay();
+        if (tok) {
+          authPost({ type: 'authLogout', token: tok }).catch(() => {});
+        }
+      });
+
+      // 내 비밀번호 변경 모달
+      const cpModal = document.getElementById('changePwModal');
+      const cpForm = document.getElementById('changePwForm');
+      const cpMsg = document.getElementById('cpMsg');
+
+      function openChangePwModal() {
+        cpForm.reset();
+        cpMsg.classList.add('hidden');
+        cpMsg.textContent = '';
+        cpModal.classList.remove('hidden');
+        cpModal.classList.add('flex');
+        setTimeout(() => document.getElementById('cpCurrentPw').focus(), 50);
+      }
+      function closeChangePwModal() {
+        cpModal.classList.add('hidden');
+        cpModal.classList.remove('flex');
+      }
+      document.getElementById('btnOpenChangePw').addEventListener('click', openChangePwModal);
+      document.getElementById('btnCloseChangePw').addEventListener('click', closeChangePwModal);
+      document.getElementById('btnCancelChangePw').addEventListener('click', closeChangePwModal);
+      cpModal.addEventListener('click', (e) => { if (e.target === cpModal) closeChangePwModal(); });
+
+      cpForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const curPw = document.getElementById('cpCurrentPw').value;
+        const newPw = document.getElementById('cpNewPw').value;
+        const confirmPw = document.getElementById('cpConfirmPw').value;
+        const showCpMsg = (text, isErr) => {
+          cpMsg.textContent = text;
+          cpMsg.className = 'text-center font-extrabold text-[11px] rounded-lg px-2.5 py-1.5 ' +
+            (isErr ? 'bg-rose-50 text-rose-700 border border-rose-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200');
+          cpMsg.classList.remove('hidden');
+        };
+        if (newPw.length < 4) { showCpMsg('새 비밀번호는 4자 이상 입력해 주세요.', true); return; }
+        if (newPw !== confirmPw) { showCpMsg('새 비밀번호 확인이 일치하지 않습니다.', true); return; }
+
+        const btn = document.getElementById('btnSubmitChangePw');
+        btn.disabled = true;
+        btn.textContent = '변경 중...';
+        try {
+          const res = await authPost({
+            type: 'authChangePassword',
+            token: window.SEWON_AUTH ? window.SEWON_AUTH.getToken() : '',
+            currentPassword: curPw,
+            newPassword: newPw
+          });
+          if (res && res.ok) {
+            showCpMsg('비밀번호가 성공적으로 변경되었습니다.', false);
+            setTimeout(closeChangePwModal, 900);
+          } else {
+            showCpMsg((res && res.error) || '비밀번호 변경에 실패했습니다.', true);
+          }
+        } catch (err) {
+          showCpMsg('통신 오류가 발생했습니다.', true);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = '변경 저장';
+        }
+      });
 
       // ==================== 사이드바 접기 & 모바일 드로어 ====================
       const sidebar = document.getElementById('sidebar');
@@ -797,10 +1149,7 @@
         if (localStorage.getItem('sewon_ws_collapsed') === '1') sidebar.classList.add('collapsed');
       } catch (e) {}
 
-      // ==================== 이벤트 바인딩 ====================
-      renderMenus();
-
-      // 날짜 및 윙부싱 오늘 LOT 표시
+      // ==================== 초기 날짜 및 이벤트 바인딩 ====================
       const now = new Date();
       const days = ['일', '월', '화', '수', '목', '금', '토'];
       document.getElementById('homeDateLabel').textContent =
@@ -817,7 +1166,7 @@
           return;
         }
         const quickBtn = e.target.closest('[data-quick-open]');
-        if (quickBtn) {
+        if (quickBtn && !quickBtn.disabled) {
           activatePage(quickBtn.dataset.quickOpen);
           return;
         }
@@ -854,13 +1203,15 @@
 
       // URL 해시 기반 초기 진입
       function openFromHash() {
+        if (!window.SEWON_AUTH || !window.SEWON_AUTH.getSession()) return;
         const hashId = (window.location.hash || '').replace(/^#/, '');
-        if (hashId && menuById[hashId]) activatePage(hashId, false);
+        if (hashId && menuById[hashId] && canAccessMenu(hashId)) activatePage(hashId, false);
         else activatePage('home', false);
       }
       window.addEventListener('hashchange', openFromHash);
-      openFromHash();
-      fetchHomeSummary();
+
+      // 부팅: 로그인 상태 확인 후 워크스페이스 진입
+      checkAuthAndBoot();
     })();
   </script>
 </body>

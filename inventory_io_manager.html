@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>통합 입출고관리 대시보드 (세원 관리자)</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="erp_auth.js"></script>
+  <script>window.SEWON_AUTH && window.SEWON_AUTH.requirePage('inventory');</script>
   <style>
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", "Malgun Gothic", sans-serif;
@@ -25,55 +27,12 @@
     .step-btn.active-out { background-color: #6d28d9; color: #fff; border-color: #6d28d9; }
     .step-btn.active-done { background-color: #059669; color: #fff; border-color: #059669; }
     .step-btn.active-wh { background-color: #2563eb; color: #fff; border-color: #2563eb; }
-    @keyframes shake {
-      0%, 100% { transform: translateX(0); }
-      20%, 60% { transform: translateX(-8px); }
-      40%, 80% { transform: translateX(8px); }
-    }
-    .animate-shake { animation: shake 0.35s ease-in-out; }
   </style>
 </head>
 <body class="bg-slate-100 text-slate-900 min-h-screen">
 
-  <!-- ==================== 관리자 PIN 잠금 모달 ==================== -->
-  <div id="pinOverlay" class="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-sm flex items-center justify-center p-4">
-    <div id="pinCard" class="bg-white rounded-3xl shadow-2xl w-full max-w-sm p-6 sm:p-7 text-center space-y-5 border border-slate-200">
-      <div class="space-y-1.5">
-        <div class="w-14 h-14 mx-auto rounded-2xl bg-slate-900 text-white flex items-center justify-center text-2xl shadow-md">🔐</div>
-        <h1 class="text-xl font-black text-slate-900">입출고관리 관리자 인증</h1>
-        <p class="text-xs font-bold text-slate-500">관리자 PIN 번호 4자리를 입력하세요</p>
-      </div>
-
-      <!-- 4자리 도트 표시 -->
-      <div class="flex items-center justify-center gap-3.5 py-1" id="pinDots">
-        <span class="w-4 h-4 rounded-full border-2 border-slate-300 bg-slate-100 transition-all"></span>
-        <span class="w-4 h-4 rounded-full border-2 border-slate-300 bg-slate-100 transition-all"></span>
-        <span class="w-4 h-4 rounded-full border-2 border-slate-300 bg-slate-100 transition-all"></span>
-        <span class="w-4 h-4 rounded-full border-2 border-slate-300 bg-slate-100 transition-all"></span>
-      </div>
-      <div id="pinErrorMsg" class="text-xs font-black text-rose-600 h-4"></div>
-
-      <!-- 숫자 키패드 -->
-      <div class="grid grid-cols-3 gap-2.5 max-w-[260px] mx-auto select-none">
-        <button type="button" data-pin-key="1" class="pin-key h-13 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-lg font-black text-slate-900 transition">1</button>
-        <button type="button" data-pin-key="2" class="pin-key h-13 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-lg font-black text-slate-900 transition">2</button>
-        <button type="button" data-pin-key="3" class="pin-key h-13 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-lg font-black text-slate-900 transition">3</button>
-        <button type="button" data-pin-key="4" class="pin-key h-13 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-lg font-black text-slate-900 transition">4</button>
-        <button type="button" data-pin-key="5" class="pin-key h-13 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-lg font-black text-slate-900 transition">5</button>
-        <button type="button" data-pin-key="6" class="pin-key h-13 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-lg font-black text-slate-900 transition">6</button>
-        <button type="button" data-pin-key="7" class="pin-key h-13 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-lg font-black text-slate-900 transition">7</button>
-        <button type="button" data-pin-key="8" class="pin-key h-13 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-lg font-black text-slate-900 transition">8</button>
-        <button type="button" data-pin-key="9" class="pin-key h-13 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-lg font-black text-slate-900 transition">9</button>
-        <button type="button" data-pin-key="clear" class="pin-key h-13 py-3 rounded-2xl bg-slate-50 hover:bg-slate-200 text-xs font-black text-slate-500 transition">초기화</button>
-        <button type="button" data-pin-key="0" class="pin-key h-13 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-lg font-black text-slate-900 transition">0</button>
-        <button type="button" data-pin-key="back" class="pin-key h-13 py-3 rounded-2xl bg-slate-50 hover:bg-slate-200 text-base font-black text-slate-600 transition">⌫</button>
-      </div>
-      <p class="text-[11px] font-semibold text-slate-400">키보드 숫자키로도 바로 입력할 수 있습니다</p>
-    </div>
-  </div>
-
   <!-- ==================== 메인 대시보드 ==================== -->
-  <div id="appShell" class="max-w-7xl mx-auto p-3 sm:p-5 space-y-4 hidden">
+  <div id="appShell" class="max-w-7xl mx-auto p-3 sm:p-5 space-y-4">
     <!-- 상단 헤더 -->
     <header class="bg-slate-900 text-white rounded-2xl p-4 sm:p-5 shadow-md flex flex-col lg:flex-row lg:items-center justify-between gap-3">
       <div>
@@ -92,9 +51,6 @@
         </button>
         <button id="btnRefreshAll" type="button" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-black shadow transition">
           🔄 시트 새로고침
-        </button>
-        <button id="btnLock" type="button" class="px-3.5 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-100 text-xs font-black transition">
-          🔒 잠금
         </button>
       </div>
     </header>
@@ -676,57 +632,7 @@
   <script>
     (function () {
       const GOOGLE_SHEET_URL = 'https://script.google.com/macros/s/AKfycbxuJ_5DnbLc4sFoU_wkjVOLKZY1jpf5_fq_CnoszyJKvMjQBHWpZQiIRxFYJlhtHm1LBw/exec';
-      const PIN_HASH_TARGET = '819d15503552f3e704db6921532f9206741b66cb0c74d7024c52993030ddd767';
       const WB_UNIT_PRICE = 3752;
-
-      // Pure-JS SHA-256 (file:// · http:// · https:// 모두 동일 동작)
-      function sha256Hex(str) {
-        function rrot(n, x) { return (x >>> n) | (x << (32 - n)); }
-        const bytes = new TextEncoder().encode(str);
-        const bitLen = bytes.length * 8;
-        const paddedLen = Math.ceil((bytes.length + 9) / 64) * 64;
-        const buf = new Uint8Array(paddedLen);
-        buf.set(bytes);
-        buf[bytes.length] = 0x80;
-        const view = new DataView(buf.buffer);
-        view.setUint32(paddedLen - 4, bitLen >>> 0, false);
-        view.setUint32(paddedLen - 8, Math.floor(bitLen / 4294967296), false);
-
-        const K = [
-          0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
-          0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
-          0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
-          0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
-          0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
-          0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
-          0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
-          0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
-        ];
-        const H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
-        const W = new Uint32Array(64);
-        for (let off = 0; off < paddedLen; off += 64) {
-          for (let i = 0; i < 16; i++) W[i] = view.getUint32(off + i * 4, false);
-          for (let i = 16; i < 64; i++) {
-            const s0 = rrot(7, W[i-15]) ^ rrot(18, W[i-15]) ^ (W[i-15] >>> 3);
-            const s1 = rrot(17, W[i-2]) ^ rrot(19, W[i-2]) ^ (W[i-2] >>> 10);
-            W[i] = (W[i-16] + s0 + W[i-7] + s1) >>> 0;
-          }
-          let [a,b,c,d,e,f,g,h] = H;
-          for (let i = 0; i < 64; i++) {
-            const S1 = rrot(6, e) ^ rrot(11, e) ^ rrot(25, e);
-            const ch = (e & f) ^ (~e & g);
-            const t1 = (h + S1 + ch + K[i] + W[i]) >>> 0;
-            const S0 = rrot(2, a) ^ rrot(13, a) ^ rrot(22, a);
-            const maj = (a & b) ^ (a & c) ^ (b & c);
-            const t2 = (S0 + maj) >>> 0;
-            h = g; g = f; f = e; e = (d + t1) >>> 0;
-            d = c; c = b; b = a; a = (t1 + t2) >>> 0;
-          }
-          H[0]=(H[0]+a)>>>0; H[1]=(H[1]+b)>>>0; H[2]=(H[2]+c)>>>0; H[3]=(H[3]+d)>>>0;
-          H[4]=(H[4]+e)>>>0; H[5]=(H[5]+f)>>>0; H[6]=(H[6]+g)>>>0; H[7]=(H[7]+h)>>>0;
-        }
-        return H.map(x => x.toString(16).padStart(8, '0')).join('');
-      }
 
       const todayISO = () => {
         const d = new Date();
@@ -821,7 +727,6 @@
       }
 
       let state = buildSampleState();
-      let activePin = '';
       let activeTab = 'outsource';
 
       // 편집 상태 추적
@@ -850,81 +755,6 @@
         clearTimeout(toastTimer);
         toastTimer = setTimeout(() => { el.classList.remove('opacity-100'); el.classList.add('opacity-0'); }, 2500);
       }
-
-      // ==================== PIN 인증 로직 ====================
-      let pinBuffer = '';
-      function renderPinDots() {
-        const dots = document.querySelectorAll('#pinDots span');
-        dots.forEach((d, idx) => {
-          if (idx < pinBuffer.length) {
-            d.className = 'w-4 h-4 rounded-full border-2 border-slate-900 bg-slate-900 scale-110 transition-all';
-          } else {
-            d.className = 'w-4 h-4 rounded-full border-2 border-slate-300 bg-slate-100 transition-all';
-          }
-        });
-      }
-
-      function unlockApp(pin) {
-        activePin = pin;
-        try { sessionStorage.setItem('sewon_admin_pin_ok', pin); } catch (e) {}
-        document.getElementById('pinOverlay').classList.add('hidden');
-        document.getElementById('appShell').classList.remove('hidden');
-        initDates();
-        fetchAllData();
-      }
-
-      function lockApp() {
-        activePin = '';
-        pinBuffer = '';
-        try { sessionStorage.removeItem('sewon_admin_pin_ok'); } catch (e) {}
-        renderPinDots();
-        document.getElementById('pinErrorMsg').textContent = '';
-        document.getElementById('appShell').classList.add('hidden');
-        document.getElementById('pinOverlay').classList.remove('hidden');
-      }
-
-      function handlePinInput(key) {
-        const errEl = document.getElementById('pinErrorMsg');
-        errEl.textContent = '';
-        if (key === 'clear') {
-          pinBuffer = '';
-          renderPinDots();
-          return;
-        }
-        if (key === 'back') {
-          pinBuffer = pinBuffer.slice(0, -1);
-          renderPinDots();
-          return;
-        }
-        if (/^\d$/.test(key) && pinBuffer.length < 4) {
-          pinBuffer += key;
-          renderPinDots();
-          if (pinBuffer.length === 4) {
-            const hashed = sha256Hex('sewon_admin_pin:' + pinBuffer);
-            if (hashed === PIN_HASH_TARGET) {
-              unlockApp(pinBuffer);
-            } else {
-              errEl.textContent = 'PIN 번호가 일치하지 않습니다.';
-              const card = document.getElementById('pinCard');
-              card.classList.remove('animate-shake');
-              void card.offsetWidth;
-              card.classList.add('animate-shake');
-              setTimeout(() => { pinBuffer = ''; renderPinDots(); }, 320);
-            }
-          }
-        }
-      }
-
-      document.querySelectorAll('.pin-key').forEach(btn => {
-        btn.addEventListener('click', () => handlePinInput(btn.dataset.pinKey));
-      });
-      document.addEventListener('keydown', (e) => {
-        if (document.getElementById('pinOverlay').classList.contains('hidden')) return;
-        if (/^\d$/.test(e.key)) handlePinInput(e.key);
-        else if (e.key === 'Backspace') handlePinInput('back');
-        else if (e.key === 'Escape') handlePinInput('clear');
-      });
-      document.getElementById('btnLock').addEventListener('click', lockApp);
 
       // ==================== 날짜 초기화 ====================
       function initDates() {
@@ -978,17 +808,22 @@
           showToast(`[샘플 모드] ${successMsg}`);
           return;
         }
-        payload.pin = activePin;
+        payload.token = window.SEWON_AUTH ? window.SEWON_AUTH.getToken() : '';
         showToast('구글 시트에 저장 중...');
         fetch(GOOGLE_SHEET_URL, {
           method: 'POST',
-          mode: 'no-cors',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          redirect: 'follow',
           body: JSON.stringify(payload)
         })
-          .then(() => {
-            showToast(`${successMsg} — 잠시 후 최신 내역을 반영합니다.`);
-            setTimeout(fetchAllData, 1000);
+          .then(r => r.json())
+          .then(res => {
+            if (res && res.ok === false) {
+              showToast(res.error || '저장 권한이 없거나 세션이 만료되었습니다.', 'error');
+              return;
+            }
+            showToast(`${successMsg} — 최신 내역을 반영합니다.`);
+            setTimeout(fetchAllData, 800);
           })
           .catch(() => showToast('저장 요청 중 오류가 발생했습니다.', 'error'));
       }
@@ -2003,13 +1838,9 @@
         }
       });
 
-      // ==================== 초기 세션 확인 ====================
-      try {
-        const saved = sessionStorage.getItem('sewon_admin_pin_ok');
-        if (saved && sha256Hex('sewon_admin_pin:' + saved) === PIN_HASH_TARGET) {
-          unlockApp(saved);
-        }
-      } catch (e) {}
+      // ==================== 초기 데이터 로드 ====================
+      initDates();
+      fetchAllData();
     })();
   </script>
 </body>

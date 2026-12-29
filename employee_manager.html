@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>직원 · 권한 관리 (세원 ERP)</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230d9488'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-size='18' font-weight='900' fill='white' font-family='sans-serif'%3ES%3C/text%3E%3C/svg%3E" />
+  <script src="erp_auth.js"></script>
+  <script>window.SEWON_AUTH && window.SEWON_AUTH.requirePage('employees');</script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Segoe UI", Roboto, "Noto Sans KR", "Malgun Gothic", sans-serif;
+    }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .status-pill.active {
+      background-color: #0f172a;
+      color: #ffffff;
+      border-color: #0f172a;
+    }
+    .role-btn.active {
+      background-color: #0d9488;
+      color: #ffffff;
+      border-color: #0d9488;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen">
+  <div class="max-w-[1400px] mx-auto px-3 sm:px-5 py-4 space-y-4">
+
+    <!-- 상단 헤더 -->
+    <header class="bg-slate-900 text-white rounded-2xl px-4 sm:px-6 py-4 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <h1 class="text-lg sm:text-xl font-black tracking-tight">👤 직원 · 권한 관리</h1>
+          <span id="syncBadge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-teal-600/90 text-white">조회 중...</span>
+          <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-800 border border-slate-700 text-slate-300">사번 로그인 · 메뉴별 권한 제어</span>
+        </div>
+        <p class="text-xs text-slate-300 mt-1">
+          직원 등록·부서/직급·허용 탭 권한을 관리하면 <b>구글시트 직원_마스터</b>에 저장되어 워크스페이스 로그인 및 발주담당 드롭다운에 즉시 반영됩니다.
+        </p>
+      </div>
+      <div class="flex items-center gap-2 flex-wrap">
+        <button type="button" onclick="loadEmployees()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-extrabold transition">
+          🔄 새로고침
+        </button>
+        <button type="button" onclick="openEmpModal()" class="px-4 py-2 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 text-xs sm:text-sm font-black shadow-sm transition">
+          + 신규 직원 등록
+        </button>
+      </div>
+    </header>
+
+    <!-- 안내 배너 -->
+    <div id="infoBanner" class="hidden rounded-2xl border px-4 py-3 text-xs font-bold"></div>
+
+    <!-- 요약 KPI 4칸 -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <div class="text-xs font-bold text-slate-500">전체 등록 직원</div>
+        <div id="kpiTotal" class="text-2xl font-black text-slate-900 mt-1 tabular">0명</div>
+      </div>
+      <div class="bg-white rounded-2xl border border-emerald-200 p-4 shadow-sm">
+        <div class="text-xs font-bold text-emerald-700">재직 (로그인 활성)</div>
+        <div id="kpiActive" class="text-2xl font-black text-emerald-700 mt-1 tabular">0명</div>
+      </div>
+      <div class="bg-white rounded-2xl border border-indigo-200 p-4 shadow-sm">
+        <div class="text-xs font-bold text-indigo-700">최고관리자</div>
+        <div id="kpiAdmins" class="text-2xl font-black text-indigo-700 mt-1 tabular">0명</div>
+      </div>
+      <div class="bg-white rounded-2xl border border-rose-200 p-4 shadow-sm">
+        <div class="text-xs font-bold text-rose-700">퇴사 · 잠금 계정</div>
+        <div id="kpiInactive" class="text-2xl font-black text-rose-600 mt-1 tabular">0명</div>
+      </div>
+    </section>
+
+    <!-- 필터 & 직원 목록 테이블 -->
+    <section class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button type="button" data-status-filter="all" onclick="setStatusFilter('all')" class="status-pill active px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-extrabold">전체</button>
+          <button type="button" data-status-filter="재직" onclick="setStatusFilter('재직')" class="status-pill px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 text-xs font-extrabold">재직</button>
+          <button type="button" data-status-filter="비활성" onclick="setStatusFilter('비활성')" class="status-pill px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 text-xs font-extrabold">퇴사 · 잠금</button>
+        </div>
+        <div class="flex items-center gap-2">
+          <input id="searchInput" type="text" oninput="renderTable()" placeholder="사번 · 이름 · 부서 · 직급 · 역할 검색"
+            class="border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-bold w-64 focus:outline-none focus:border-teal-500" />
+          <span id="filteredMeta" class="text-[11px] font-bold text-slate-400 tabular"></span>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-xs border-collapse min-w-[960px]">
+          <thead>
+            <tr class="bg-slate-800 text-white">
+              <th class="py-2.5 px-3 text-center rounded-tl-xl">사번 (ID)</th>
+              <th class="py-2.5 px-3 text-left">직원이름</th>
+              <th class="py-2.5 px-3 text-center">부서</th>
+              <th class="py-2.5 px-3 text-center">직급</th>
+              <th class="py-2.5 px-3 text-center">권한역할</th>
+              <th class="py-2.5 px-3 text-left">허용된 ERP 메뉴</th>
+              <th class="py-2.5 px-3 text-center">상태</th>
+              <th class="py-2.5 px-3 text-center rounded-tr-xl">관리</th>
+            </tr>
+          </thead>
+          <tbody id="empTbody" class="divide-y divide-slate-200 bg-white"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- ==================== 직원 등록 / 수정 모달 ==================== -->
+  <div id="empModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-2xl overflow-hidden my-auto">
+      <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between">
+        <h3 id="empModalTitle" class="text-sm font-black">신규 직원 등록</h3>
+        <button type="button" onclick="closeEmpModal()" class="text-slate-400 hover:text-white text-lg font-black leading-none">&times;</button>
+      </div>
+      <form onsubmit="submitEmpForm(event)" class="p-5 space-y-4 text-xs max-h-[85vh] overflow-y-auto">
+        <input type="hidden" id="fmOrigEmpNo" />
+
+        <!-- 기본 인적사항 -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">사번 (로그인 ID) *</label>
+            <input id="fmEmpNo" type="text" required placeholder="예: SW001"
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 font-black focus:outline-none focus:border-teal-500" />
+          </div>
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">직원이름 *</label>
+            <input id="fmName" type="text" required placeholder="예: 김민석"
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 font-black focus:outline-none focus:border-teal-500" />
+          </div>
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">부서</label>
+            <input id="fmDept" list="deptList" type="text" placeholder="예: 생산관리"
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold focus:outline-none focus:border-teal-500" />
+          </div>
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">직급</label>
+            <input id="fmTitle" list="titleList" type="text" placeholder="예: 차장"
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold focus:outline-none focus:border-teal-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label id="fmPwLabel" class="block font-extrabold text-slate-700 mb-1">초기 비밀번호 (4자 이상) *</label>
+            <input id="fmPassword" type="password" autocomplete="new-password" placeholder="4자 이상 입력"
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold focus:outline-none focus:border-teal-500" />
+          </div>
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">재직 상태</label>
+            <select id="fmStatus" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-extrabold bg-slate-50">
+              <option value="재직">재직 (로그인 허용)</option>
+              <option value="잠금">잠금 (로그인 일시정지)</option>
+              <option value="퇴사">퇴사 (로그인 차단)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">비고 / 연락처</label>
+            <input id="fmMemo" type="text" placeholder="선택 입력"
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold focus:outline-none focus:border-teal-500" />
+          </div>
+        </div>
+
+        <!-- 권한 역할 프리셋 + 메뉴별 체크박스 -->
+        <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div class="font-black text-slate-900">ERP 메뉴 접근 권한 설정</div>
+              <div class="text-[11px] text-slate-500">역할 프리셋을 누르면 기본 탭이 자동 선택되며, 아래에서 개별 탭을 자유롭게 체크·해제할 수 있습니다.</div>
+            </div>
+          </div>
+
+          <!-- 역할 프리셋 -->
+          <div class="flex flex-wrap gap-1.5" id="rolePresetBtns">
+            <button type="button" data-role="최고관리자" onclick="selectRolePreset('최고관리자')" class="role-btn px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-slate-700 font-black transition">👑 최고관리자 (전체)</button>
+            <button type="button" data-role="생산담당" onclick="selectRolePreset('생산담당')" class="role-btn px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-slate-700 font-extrabold transition">🏭 생산담당</button>
+            <button type="button" data-role="영업담당" onclick="selectRolePreset('영업담당')" class="role-btn px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-slate-700 font-extrabold transition">💼 영업담당</button>
+            <button type="button" data-role="품질담당" onclick="selectRolePreset('품질담당')" class="role-btn px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-slate-700 font-extrabold transition">🔍 품질담당</button>
+            <button type="button" data-role="열람전용" onclick="selectRolePreset('열람전용')" class="role-btn px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-slate-700 font-extrabold transition">👀 임원·열람용</button>
+          </div>
+          <input type="hidden" id="fmRole" value="생산담당" />
+
+          <!-- 4개 그룹별 체크박스 -->
+          <div id="menuCheckboxGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1"></div>
+        </div>
+
+        <div id="empFormErr" class="hidden text-rose-600 font-extrabold text-center bg-rose-50 border border-rose-200 rounded-xl py-2 px-3"></div>
+
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" onclick="closeEmpModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold">취소</button>
+          <button id="btnSubmitEmp" type="submit" class="px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-black shadow-sm">구글시트 저장</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== 비밀번호 초기화 모달 ==================== -->
+  <div id="resetPwModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-xs overflow-hidden">
+      <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between">
+        <h3 class="text-sm font-black">🔑 비밀번호 초기화</h3>
+        <button type="button" onclick="closeResetPwModal()" class="text-slate-400 hover:text-white text-lg font-black leading-none">&times;</button>
+      </div>
+      <form onsubmit="submitResetPw(event)" class="p-5 space-y-3 text-xs">
+        <input type="hidden" id="rpEmpNo" />
+        <p id="rpTargetDesc" class="font-bold text-slate-600"></p>
+        <div>
+          <label class="block font-extrabold text-slate-700 mb-1">새 비밀번호 (4자 이상)</label>
+          <input id="rpNewPw" type="password" required minlength="4" autocomplete="new-password" placeholder="새 비밀번호 입력"
+            class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold focus:outline-none focus:border-teal-500" />
+        </div>
+        <div id="rpErr" class="hidden text-rose-600 font-extrabold text-[11px]"></div>
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="button" onclick="closeResetPwModal()" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold">취소</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black">초기화 저장</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <datalist id="deptList">
+    <option value="경영지원"></option>
+    <option value="생산관리"></option>
+    <option value="영업관리"></option>
+    <option value="품질관리"></option>
+    <option value="현장관리"></option>
+  </datalist>
+  <datalist id="titleList">
+    <option value="대표이사"></option>
+    <option value="상무"></option>
+    <option value="이사"></option>
+    <option value="부장"></option>
+    <option value="차장"></option>
+    <option value="과장"></option>
+    <option value="대리"></option>
+    <option value="주임"></option>
+    <option value="사원"></option>
+    <option value="관리자"></option>
+  </datalist>
+
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden bg-slate-900 text-white px-4 py-2.5 rounded-xl text-xs font-extrabold shadow-lg"></div>
+
+  <script>
+    (function () {
+      const GOOGLE_SHEET_URL = 'https://script.google.com/macros/s/AKfycbxuJ_5DnbLc4sFoU_wkjVOLKZY1jpf5_fq_CnoszyJKvMjQBHWpZQiIRxFYJlhtHm1LBw/exec';
+
+      const MENU_GROUPS = [
+        {
+          group: '생산관리',
+          items: [
+            { id: 'production', label: '생산현황판' },
+            { id: 'closing', label: '일일 설비 마감·효율' },
+            { id: 'monthly_report', label: '월간 생산실적 보고서' },
+            { id: 'purchase_order', label: '구매 발주 관리' }
+          ]
+        },
+        {
+          group: '영업관리',
+          items: [
+            { id: 'inventory', label: '통합 입출고관리' },
+            { id: 'outsource_inv', label: '외주 재고현황판' },
+            { id: 'wb_inv', label: '윙부싱 5단계 재고' },
+            { id: 'shipping', label: '출하 등록 & 거래명세표' },
+            { id: 'lot', label: 'LOT 관리대장' },
+            { id: 'sales', label: '매출실적 대시보드' }
+          ]
+        },
+        {
+          group: '품질관리',
+          items: [
+            { id: 'quality', label: '품질 불량 · PPM 분석' }
+          ]
+        },
+        {
+          group: '기준정보 (마스터)',
+          items: [
+            { id: 'item_master', label: '품목마스터 관리' },
+            { id: 'customers', label: '고객 · 거래처 관리' },
+            { id: 'employees', label: '직원 · 권한 관리' }
+          ]
+        }
+      ];
+
+      const ALL_MENU_IDS = MENU_GROUPS.flatMap(g => g.items.map(i => i.id));
+      const MENU_LABEL_MAP = {};
+      MENU_GROUPS.forEach(g => g.items.forEach(i => { MENU_LABEL_MAP[i.id] = i.label; }));
+
+      const ROLE_PRESETS = {
+        '최고관리자': ALL_MENU_IDS.slice(),
+        '생산담당': ['production', 'closing', 'monthly_report', 'purchase_order'],
+        '영업담당': ['inventory', 'outsource_inv', 'wb_inv', 'shipping', 'lot', 'sales', 'customers'],
+        '품질담당': ['quality', 'lot'],
+        '열람전용': ['production', 'closing', 'monthly_report', 'outsource_inv', 'wb_inv', 'lot', 'sales', 'quality']
+      };
+
+      let employees = [];
+      let statusFilter = 'all';
+
+      function esc(v) {
+        return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+      function showToast(msg, isErr) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.className = 'fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl text-xs font-extrabold shadow-lg text-white ' +
+          (isErr ? 'bg-rose-600' : 'bg-slate-900');
+        clearTimeout(el._t);
+        el._t = setTimeout(() => el.classList.add('hidden'), 3200);
+      }
+
+      async function postJson(payload) {
+        const token = window.SEWON_AUTH ? window.SEWON_AUTH.getToken() : '';
+        const resp = await fetch(GOOGLE_SHEET_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          redirect: 'follow',
+          body: JSON.stringify(Object.assign({}, payload, { token }))
+        });
+        return resp.json();
+      }
+
+      function renderMenuCheckboxes(selectedList, isSuperAdmin) {
+        const selSet = new Set(isSuperAdmin ? ALL_MENU_IDS : (selectedList || []));
+        const grid = document.getElementById('menuCheckboxGrid');
+        grid.innerHTML = MENU_GROUPS.map(g => `
+          <div class="bg-white rounded-xl border border-slate-200 p-3 space-y-1.5">
+            <div class="text-[11px] font-black text-slate-700 border-b border-slate-100 pb-1">${esc(g.group)}</div>
+            <div class="space-y-1">
+              ${g.items.map(it => `
+                <label class="flex items-center gap-2 cursor-pointer text-xs font-bold ${isSuperAdmin ? 'text-slate-500' : 'text-slate-800'}">
+                  <input type="checkbox" class="emp-menu-chk w-3.5 h-3.5 accent-teal-600" value="${esc(it.id)}" ${selSet.has(it.id) ? 'checked' : ''} ${isSuperAdmin ? 'disabled' : ''} />
+                  <span>${esc(it.label)}</span>
+                </label>
+              `).join('')}
+            </div>
+          </div>
+        `).join('');
+      }
+
+      window.selectRolePreset = function (role) {
+        document.getElementById('fmRole').value = role;
+        document.querySelectorAll('#rolePresetBtns .role-btn').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.role === role);
+        });
+        const isSuper = role === '최고관리자';
+        renderMenuCheckboxes(ROLE_PRESETS[role] || [], isSuper);
+      };
+
+      function renderKpis() {
+        const total = employees.length;
+        const active = employees.filter(e => e.status === '재직').length;
+        const admins = employees.filter(e => e.role === '최고관리자' && e.status === '재직').length;
+        const inactive = employees.filter(e => e.status !== '재직').length;
+        document.getElementById('kpiTotal').textContent = `${total}명`;
+        document.getElementById('kpiActive').textContent = `${active}명`;
+        document.getElementById('kpiAdmins').textContent = `${admins}명`;
+        document.getElementById('kpiInactive').textContent = `${inactive}명`;
+      }
+
+      window.setStatusFilter = function (f) {
+        statusFilter = f;
+        document.querySelectorAll('[data-status-filter]').forEach(b => b.classList.toggle('active', b.dataset.statusFilter === f));
+        renderTable();
+      };
+
+      window.renderTable = function () {
+        const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+        const list = employees.filter(e => {
+          if (statusFilter === '재직' && e.status !== '재직') return false;
+          if (statusFilter === '비활성' && e.status === '재직') return false;
+          if (q && !`${e.empNo} ${e.name} ${e.dept} ${e.title} ${e.role} ${e.memo}`.toLowerCase().includes(q)) return false;
+          return true;
+        });
+        document.getElementById('filteredMeta').textContent = `표시 ${list.length}명`;
+
+        const tbody = document.getElementById('empTbody');
+        if (list.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="8" class="text-center py-8 text-slate-400 font-bold">조건에 맞는 직원이 없습니다.</td></tr>';
+          return;
+        }
+
+        const roleBadge = {
+          '최고관리자': 'bg-indigo-100 text-indigo-800',
+          '생산담당': 'bg-teal-100 text-teal-800',
+          '영업담당': 'bg-sky-100 text-sky-800',
+          '품질담당': 'bg-rose-100 text-rose-800',
+          '열람전용': 'bg-slate-100 text-slate-700'
+        };
+        const statusBadge = {
+          '재직': 'bg-emerald-100 text-emerald-800',
+          '잠금': 'bg-amber-100 text-amber-800',
+          '퇴사': 'bg-rose-100 text-rose-700'
+        };
+
+        const curUser = window.SEWON_AUTH ? window.SEWON_AUTH.getUser() : null;
+        tbody.innerHTML = list.map(e => {
+          const isMe = curUser && curUser.empNo.toUpperCase() === e.empNo.toUpperCase();
+          const isAll = e.role === '최고관리자' || (Array.isArray(e.allowedMenus) && e.allowedMenus.includes('ALL'));
+          const menuHtml = isAll
+            ? '<span class="px-2 py-0.5 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-800 font-black text-[11px]">전체 메뉴 (14개)</span>'
+            : ((e.allowedMenus && e.allowedMenus.length)
+                ? e.allowedMenus.map(id => `<span class="inline-block px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-bold text-[10px]">${esc(MENU_LABEL_MAP[id] || id)}</span>`).join(' ')
+                : '<span class="text-slate-400 text-[11px]">허용 메뉴 없음</span>');
+
+          return `<tr class="hover:bg-slate-50 ${e.status !== '재직' ? 'opacity-65' : ''}">
+            <td class="py-2.5 px-3 text-center font-black text-slate-900 whitespace-nowrap tabular">
+              ${esc(e.empNo)}${isMe ? ' <span class="px-1.5 py-0.5 rounded bg-teal-100 text-teal-800 text-[9px]">나</span>' : ''}
+            </td>
+            <td class="py-2.5 px-3 font-black text-slate-900 whitespace-nowrap">${esc(e.name)}</td>
+            <td class="py-2.5 px-3 text-center font-bold text-slate-700 whitespace-nowrap">${esc(e.dept || '-')}</td>
+            <td class="py-2.5 px-3 text-center font-bold text-slate-700 whitespace-nowrap">${esc(e.title || '-')}</td>
+            <td class="py-2.5 px-3 text-center whitespace-nowrap">
+              <span class="px-2 py-0.5 rounded-full font-black text-[11px] ${roleBadge[e.role] || 'bg-slate-100 text-slate-700'}">${esc(e.role)}</span>
+            </td>
+            <td class="py-2.5 px-3"><div class="flex flex-wrap gap-1">${menuHtml}</div></td>
+            <td class="py-2.5 px-3 text-center whitespace-nowrap">
+              <span class="px-2 py-0.5 rounded-full font-black text-[11px] ${statusBadge[e.status] || 'bg-slate-100'}">${esc(e.status)}</span>
+            </td>
+            <td class="py-2.5 px-3 text-center whitespace-nowrap">
+              <div class="inline-flex items-center gap-1">
+                <button type="button" onclick="openEmpModal('${esc(e.empNo)}')" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-[11px]">수정</button>
+                <button type="button" onclick="openResetPwModal('${esc(e.empNo)}', '${esc(e.name)}')" class="px-2 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-800 font-bold text-[11px]">비번초기화</button>
+                ${isMe ? '' : `<button type="button" onclick="deleteEmployee('${esc(e.empNo)}', '${esc(e.name)}')" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[11px]">삭제</button>`}
+              </div>
+            </td>
+          </tr>`;
+        }).join('');
+      };
+
+      window.openEmpModal = function (empNo) {
+        const ex = empNo ? employees.find(e => e.empNo === empNo) : null;
+        document.getElementById('empModalTitle').textContent = ex ? `직원 정보 · 권한 수정 (${ex.empNo})` : '신규 직원 등록';
+        document.getElementById('fmOrigEmpNo').value = ex ? ex.empNo : '';
+        document.getElementById('fmEmpNo').value = ex ? ex.empNo : '';
+        document.getElementById('fmName').value = ex ? ex.name : '';
+        document.getElementById('fmDept').value = ex ? ex.dept : '생산관리';
+        document.getElementById('fmTitle').value = ex ? ex.title : '';
+        document.getElementById('fmStatus').value = ex ? ex.status : '재직';
+        document.getElementById('fmMemo').value = ex ? ex.memo : '';
+        document.getElementById('fmPassword').value = '';
+        document.getElementById('fmPassword').required = !ex;
+        document.getElementById('fmPwLabel').textContent = ex ? '비밀번호 변경 (비워두면 유지)' : '초기 비밀번호 (4자 이상) *';
+        document.getElementById('empFormErr').classList.add('hidden');
+
+        const role = ex ? ex.role : '생산담당';
+        document.getElementById('fmRole').value = role;
+        document.querySelectorAll('#rolePresetBtns .role-btn').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.role === role);
+        });
+        const isSuper = role === '최고관리자';
+        const menus = ex ? ex.allowedMenus : ROLE_PRESETS[role];
+        renderMenuCheckboxes(menus, isSuper);
+        document.getElementById('empModal').classList.remove('hidden');
+      };
+
+      window.closeEmpModal = function () {
+        document.getElementById('empModal').classList.add('hidden');
+      };
+
+      window.submitEmpForm = async function (e) {
+        e.preventDefault();
+        const errEl = document.getElementById('empFormErr');
+        errEl.classList.add('hidden');
+        const role = document.getElementById('fmRole').value || '생산담당';
+        const checkedMenus = role === '최고관리자'
+          ? ['ALL']
+          : Array.from(document.querySelectorAll('.emp-menu-chk:checked')).map(c => c.value);
+
+        const rec = {
+          origEmpNo: document.getElementById('fmOrigEmpNo').value.trim(),
+          empNo: document.getElementById('fmEmpNo').value.trim(),
+          name: document.getElementById('fmName').value.trim(),
+          dept: document.getElementById('fmDept').value.trim(),
+          title: document.getElementById('fmTitle').value.trim(),
+          role,
+          allowedMenus: checkedMenus,
+          password: document.getElementById('fmPassword').value,
+          status: document.getElementById('fmStatus').value,
+          memo: document.getElementById('fmMemo').value.trim()
+        };
+
+        const btn = document.getElementById('btnSubmitEmp');
+        btn.disabled = true;
+        btn.textContent = '저장 중...';
+        try {
+          const res = await postJson({ type: 'empSave', record: rec });
+          if (!res || !res.ok) {
+            errEl.textContent = (res && res.error) || '저장에 실패했습니다.';
+            errEl.classList.remove('hidden');
+            return;
+          }
+          closeEmpModal();
+          showToast(rec.origEmpNo ? `${rec.name}(${rec.empNo}) 정보를 수정했습니다.` : `${rec.name}(${rec.empNo}) 직원을 등록했습니다.`);
+          loadEmployees();
+        } catch (err) {
+          errEl.textContent = '네트워크 오류가 발생했습니다.';
+          errEl.classList.remove('hidden');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = '구글시트 저장';
+        }
+      };
+
+      window.openResetPwModal = function (empNo, name) {
+        document.getElementById('rpEmpNo').value = empNo;
+        document.getElementById('rpTargetDesc').textContent = `[${name} · 사번 ${empNo}] 계정의 새 비밀번호를 입력해 주세요.`;
+        document.getElementById('rpNewPw').value = '';
+        document.getElementById('rpErr').classList.add('hidden');
+        document.getElementById('resetPwModal').classList.remove('hidden');
+      };
+
+      window.closeResetPwModal = function () {
+        document.getElementById('resetPwModal').classList.add('hidden');
+      };
+
+      window.submitResetPw = async function (e) {
+        e.preventDefault();
+        const empNo = document.getElementById('rpEmpNo').value;
+        const newPassword = document.getElementById('rpNewPw').value;
+        const errEl = document.getElementById('rpErr');
+        errEl.classList.add('hidden');
+        try {
+          const res = await postJson({ type: 'empResetPw', empNo, newPassword });
+          if (!res || !res.ok) {
+            errEl.textContent = (res && res.error) || '비밀번호 초기화 실패';
+            errEl.classList.remove('hidden');
+            return;
+          }
+          closeResetPwModal();
+          showToast(`사번 ${empNo} 비밀번호를 초기화했습니다.`);
+        } catch (err) {
+          errEl.textContent = '네트워크 오류가 발생했습니다.';
+          errEl.classList.remove('hidden');
+        }
+      };
+
+      window.deleteEmployee = async function (empNo, name) {
+        if (!confirm(`[${name} · 사번 ${empNo}] 직원 계정을 삭제할까요?\n(기록 보존이 필요하면 삭제 대신 '퇴사' 상태로 변경하세요.)`)) return;
+        try {
+          const res = await postJson({ type: 'empDelete', empNo });
+          if (!res || !res.ok) {
+            showToast((res && res.error) || '삭제 실패', true);
+            return;
+          }
+          showToast(`${name}(${empNo}) 계정을 삭제했습니다.`);
+          loadEmployees();
+        } catch (err) {
+          showToast('네트워크 오류가 발생했습니다.', true);
+        }
+      };
+
+      window.loadEmployees = async function () {
+        document.getElementById('syncBadge').textContent = '불러오는 중...';
+        try {
+          const res = await postJson({ type: 'empList' });
+          if (!res || !res.ok || !Array.isArray(res.employees)) {
+            document.getElementById('syncBadge').textContent = '연동 오류';
+            const b = document.getElementById('infoBanner');
+            b.className = 'rounded-2xl border px-4 py-3 text-xs font-bold bg-amber-50 border-amber-300 text-amber-950';
+            b.textContent = (res && res.error) || '직원 목록을 불러오지 못했습니다. Code.gs 새 버전 배포 및 로그인 상태를 확인해 주세요.';
+            b.classList.remove('hidden');
+            return;
+          }
+          employees = res.employees;
+          document.getElementById('infoBanner').classList.add('hidden');
+          document.getElementById('syncBadge').textContent = `시트 연동됨 (${employees.length}명)`;
+          renderKpis();
+          renderTable();
+        } catch (err) {
+          document.getElementById('syncBadge').textContent = '네트워크 오류';
+        }
+      };
+
+      loadEmployees();
+    })();
+  </script>
+</body>
+</html>

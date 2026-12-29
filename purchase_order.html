@@ -174,13 +174,13 @@
               </select>
             </div>
             <button type="button" onclick="loadVendorCatalogItems()" class="px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-900 font-extrabold transition">
-              📦 단골품목 불러오기
+              📦 단골품목 전체 불러오기
             </button>
             <button type="button" onclick="copyLastVendorPo()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold transition">
               📋 직전 발주 복사
             </button>
             <button type="button" onclick="resetNewPo()" class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-600 font-bold transition">
-              ✨ 새 발주서
+              ✨ 새 발주서 (초기화)
             </button>
           </div>
 
@@ -240,15 +240,23 @@
             <tr>
               <th>업 체 명</th>
               <td class="text-center font-black">
-                <input id="poVendor" type="text" value="삼성유화" oninput="syncPoHeaderMirrors()" class="screen-only-inp po-inp text-center font-black" />
-                <span id="prPoVendor" class="print-only-text font-black">삼성유화</span>
+                <div class="screen-only-inp flex items-center gap-1">
+                  <select id="poVendor" onchange="onPoVendorDropdownChange(this.value)" class="po-inp text-center font-black cursor-pointer bg-transparent">
+                    <option value="">-- 업체 선택 --</option>
+                  </select>
+                  <div id="poVendorCustomWrap" class="hidden w-full flex items-center gap-1">
+                    <input id="poVendorCustom" type="text" value="" placeholder="업체명 직접 입력" oninput="onPoVendorCustomInput()" class="po-inp text-center font-black" />
+                    <button type="button" onclick="exitCustomVendorMode()" title="드롭다운 목록으로 전환" class="shrink-0 px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-[10px] font-bold text-slate-600">목록</button>
+                  </div>
+                </div>
+                <span id="prPoVendor" class="print-only-text font-black"></span>
               </td>
             </tr>
             <tr>
               <th>담 당 자</th>
               <td class="text-center font-bold">
-                <input id="poVendorContact" type="text" value="대표님" oninput="syncPoHeaderMirrors()" class="screen-only-inp po-inp text-center" />
-                <span id="prPoVendorContact" class="print-only-text font-bold">대표님</span>
+                <input id="poVendorContact" type="text" value="" placeholder="담당자 입력" oninput="syncPoHeaderMirrors()" class="screen-only-inp po-inp text-center" />
+                <span id="prPoVendorContact" class="print-only-text font-bold"></span>
               </td>
             </tr>
             <tr>
@@ -305,7 +313,7 @@
             </label>
             <label class="flex items-center gap-1.5 font-extrabold text-slate-700">
               <span>거래처 FAX</span>
-              <input id="poVendorFax" type="text" value="053-816-2126" oninput="syncPoHeaderMirrors()" placeholder="053-816-2126" class="border border-slate-300 rounded-lg px-2 py-1 bg-white font-bold w-36 tabular" />
+              <input id="poVendorFax" type="text" value="" oninput="syncPoHeaderMirrors()" placeholder="거래처 FAX" class="border border-slate-300 rounded-lg px-2 py-1 bg-white font-bold w-36 tabular" />
             </label>
             <label class="flex items-center gap-1.5 font-extrabold text-slate-700">
               <span>상태</span>
@@ -370,7 +378,7 @@
         <!-- 6) 공식 양식 바닥글 -->
         <div class="flex items-center justify-between text-xs font-bold text-slate-700 pt-1">
           <span>양식 QP-073-02 (REV.0)</span>
-          <span class="tabular font-extrabold">FAX : <span id="prFooterFax">053-816-2126</span></span>
+          <span class="tabular font-extrabold">FAX : <span id="prFooterFax">-</span></span>
           <span class="font-extrabold">(주)세원테크</span>
         </div>
       </div>
@@ -555,6 +563,8 @@
         { itemId: 'CAT-010', vendor: '삼성유화', itemGroup: '절삭유 & 윤활유', spec: '실리카겔', unit: 'BOX', unitPrice: 390000, memo: '' }
       ];
 
+      const DEFAULT_ITEM_GROUPS = ['절삭유 & 윤활유', '절삭공구', '포장재', '소모품 / 부자재', '설비 부품'];
+
       let partners = [];
       let catalog = [];
       let poOrders = [];
@@ -562,6 +572,8 @@
       let nextPoNo = '';
       let activePoFilter = 'all';
       let isPreviewMode = false;
+      let isCustomVendor = false;
+      let hasInitializedEditor = false;
 
       let currentItems = [];
 
@@ -598,9 +610,62 @@
         el._t = setTimeout(() => el.classList.add('hidden'), 3200);
       }
 
+      function getSelectedVendor() {
+        if (isCustomVendor) {
+          return (document.getElementById('poVendorCustom').value || '').trim();
+        }
+        return (document.getElementById('poVendor').value || '').trim();
+      }
+
+      function setSelectedVendor(vendorName) {
+        const name = String(vendorName || '').trim();
+        const poSel = document.getElementById('poVendor');
+        const quickSel = document.getElementById('selVendorQuick');
+        const customWrap = document.getElementById('poVendorCustomWrap');
+        const customInp = document.getElementById('poVendorCustom');
+
+        if (!name) {
+          isCustomVendor = false;
+          poSel.classList.remove('hidden');
+          customWrap.classList.add('hidden');
+          poSel.value = '';
+          quickSel.value = '';
+          customInp.value = '';
+          return;
+        }
+
+        const hasOption = Array.from(poSel.options).some(opt => opt.value === name);
+        if (hasOption) {
+          isCustomVendor = false;
+          poSel.classList.remove('hidden');
+          customWrap.classList.add('hidden');
+          poSel.value = name;
+          quickSel.value = Array.from(quickSel.options).some(opt => opt.value === name) ? name : '';
+          customInp.value = '';
+        } else {
+          isCustomVendor = true;
+          poSel.classList.add('hidden');
+          customWrap.classList.remove('hidden');
+          customInp.value = name;
+          quickSel.value = '';
+        }
+      }
+
+      function createEmptyItemRow() {
+        return {
+          itemGroup: '',
+          spec: '',
+          qty: 0,
+          unit: 'EA',
+          unitPrice: 0,
+          dueDate: document.getElementById('poDueDate').value || getDueDateDefault(),
+          memo: ''
+        };
+      }
+
       // ==================== 헤더 미러 동기화 ====================
       window.syncPoHeaderMirrors = function () {
-        document.getElementById('prPoVendor').textContent = document.getElementById('poVendor').value || '';
+        document.getElementById('prPoVendor').textContent = getSelectedVendor();
         document.getElementById('prPoVendorContact').textContent = document.getElementById('poVendorContact').value || '';
         document.getElementById('prPoOrderDate').textContent = fmtKoreanDate(document.getElementById('poOrderDate').value);
         document.getElementById('prPoNo').textContent = document.getElementById('poNo').value || '';
@@ -609,9 +674,30 @@
         document.getElementById('prFooterFax').textContent = document.getElementById('poVendorFax').value || '-';
       };
 
+      window.toggleRowCustom = function (idx, kind, enabled) {
+        if (!currentItems[idx]) return;
+        if (kind === 'group') {
+          currentItems[idx]._customGroup = !!enabled;
+          if (!enabled) currentItems[idx].itemGroup = '';
+        } else if (kind === 'spec') {
+          currentItems[idx]._customSpec = !!enabled;
+          if (!enabled) currentItems[idx].spec = '';
+        }
+        renderEditTable();
+      };
+
       // ==================== 품목 테이블 렌더링 (편집용 + 인쇄용) ====================
       function renderEditTable() {
         const tbody = document.getElementById('poEditTbody');
+        const selectedVendor = getSelectedVendor();
+        const vendorCatalog = selectedVendor ? catalog.filter(c => c.vendor === selectedVendor) : catalog;
+
+        const vendorGroups = [...new Set(vendorCatalog.map(c => (c.itemGroup || '').trim()).filter(Boolean))];
+        const otherGroups = [...new Set([
+          ...catalog.map(c => (c.itemGroup || '').trim()).filter(Boolean),
+          ...DEFAULT_ITEM_GROUPS
+        ])].filter(g => !vendorGroups.includes(g));
+
         let grandTotal = 0;
 
         tbody.innerHTML = currentItems.map((it, idx) => {
@@ -619,9 +705,68 @@
           const price = parseNum(it.unitPrice);
           const amt = qty * price;
           grandTotal += amt;
+
+          // 1) 품명(분류) 셀: 드롭다운 (직접 입력 전환 가능)
+          const curGroup = (it.itemGroup || '').trim();
+          const allKnownGroups = [...vendorGroups, ...otherGroups];
+          let groupCellHtml = '';
+          if (it._customGroup) {
+            groupCellHtml = `<div class="flex items-center gap-1">
+              <input class="po-inp text-center" data-idx="${idx}" data-f="itemGroup" value="${esc(it.itemGroup)}" placeholder="품명 직접 입력" />
+              <button type="button" onclick="toggleRowCustom(${idx}, 'group', false)" title="드롭다운 목록으로 전환" class="shrink-0 px-1 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-[10px] font-bold text-slate-500">목록</button>
+            </div>`;
+          } else {
+            let groupOpts = `<option value="">-- 품명 선택 --</option>`;
+            if (curGroup && !allKnownGroups.includes(curGroup)) {
+              groupOpts += `<option value="${esc(curGroup)}" selected>${esc(curGroup)}</option>`;
+            }
+            if (selectedVendor && vendorGroups.length > 0) {
+              groupOpts += `<optgroup label="${esc(selectedVendor)} 등록 품명">` +
+                vendorGroups.map(g => `<option value="${esc(g)}" ${curGroup === g ? 'selected' : ''}>${esc(g)}</option>`).join('') +
+                `</optgroup>`;
+              if (otherGroups.length > 0) {
+                groupOpts += `<optgroup label="기타 · 기본 분류">` +
+                  otherGroups.map(g => `<option value="${esc(g)}" ${curGroup === g ? 'selected' : ''}>${esc(g)}</option>`).join('') +
+                  `</optgroup>`;
+              }
+            } else {
+              groupOpts += allKnownGroups.map(g => `<option value="${esc(g)}" ${curGroup === g ? 'selected' : ''}>${esc(g)}</option>`).join('');
+            }
+            groupOpts += `<option value="__CUSTOM__">✏️ 직접 입력...</option>`;
+            groupCellHtml = `<select class="po-inp text-center cursor-pointer bg-transparent ${curGroup ? 'text-slate-900' : 'text-slate-400'}" data-idx="${idx}" data-f="itemGroup">${groupOpts}</select>`;
+          }
+
+          // 2) 규격 셀: 업체·품명 연동 드롭다운 (직접 입력 전환 가능)
+          const curSpec = (it.spec || '').trim();
+          let matchingCatalog = vendorCatalog.filter(c => !curGroup || (c.itemGroup || '').trim() === curGroup);
+          if (matchingCatalog.length === 0 && !selectedVendor) {
+            matchingCatalog = catalog.slice();
+          }
+          const matchedCatItem = matchingCatalog.find(c => (c.spec || '').trim() === curSpec);
+          let specCellHtml = '';
+          if (it._customSpec) {
+            specCellHtml = `<div class="flex items-center gap-1">
+              <input class="po-inp" data-idx="${idx}" data-f="spec" value="${esc(it.spec)}" placeholder="규격 직접 입력" />
+              <button type="button" onclick="toggleRowCustom(${idx}, 'spec', false)" title="드롭다운 목록으로 전환" class="shrink-0 px-1 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-[10px] font-bold text-slate-500">목록</button>
+            </div>`;
+          } else {
+            let specOpts = `<option value="">-- 규격 선택 --</option>`;
+            if (curSpec && !matchedCatItem) {
+              specOpts += `<option value="RAW::${esc(curSpec)}" selected>${esc(curSpec)}</option>`;
+            }
+            specOpts += matchingCatalog.map(c => {
+              const isSel = matchedCatItem && matchedCatItem.itemId === c.itemId;
+              const prefix = !selectedVendor && c.vendor ? `[${c.vendor}] ` : '';
+              const meta = c.unitPrice ? ` (${c.unit || 'EA'} · ${fmt(c.unitPrice)}원)` : (c.unit ? ` (${c.unit})` : '');
+              return `<option value="CAT::${esc(c.itemId)}" ${isSel ? 'selected' : ''}>${esc(prefix + c.spec + meta)}</option>`;
+            }).join('');
+            specOpts += `<option value="__CUSTOM__">✏️ 직접 입력...</option>`;
+            specCellHtml = `<select class="po-inp cursor-pointer bg-transparent ${curSpec ? 'text-slate-900' : 'text-slate-400'}" data-idx="${idx}" data-f="spec">${specOpts}</select>`;
+          }
+
           return `<tr>
-            <td><input list="itemGroupList" class="po-inp text-center" data-idx="${idx}" data-f="itemGroup" value="${esc(it.itemGroup)}" placeholder="품명" /></td>
-            <td><input class="po-inp" data-idx="${idx}" data-f="spec" value="${esc(it.spec)}" placeholder="규격 입력" /></td>
+            <td>${groupCellHtml}</td>
+            <td>${specCellHtml}</td>
             <td><input type="number" min="0" class="po-inp text-right tabular ${qty > 0 ? 'text-blue-700 font-black' : 'text-slate-400'}" data-idx="${idx}" data-f="qty" value="${qty}" /></td>
             <td><input list="unitPresetList" class="po-inp text-center" data-idx="${idx}" data-f="unit" value="${esc(it.unit)}" /></td>
             <td><input class="po-inp text-right tabular" data-idx="${idx}" data-f="unitPrice" value="${fmt(price)}" /></td>
@@ -634,6 +779,65 @@
 
         document.getElementById('poEditTotalAmt').textContent = fmt(grandTotal);
 
+        tbody.querySelectorAll('select[data-idx]').forEach(sel => {
+          sel.addEventListener('change', () => {
+            const idx = Number(sel.dataset.idx);
+            const f = sel.dataset.f;
+            const val = sel.value;
+            if (!currentItems[idx]) return;
+
+            if (f === 'itemGroup') {
+              if (val === '__CUSTOM__') {
+                currentItems[idx]._customGroup = true;
+                currentItems[idx].itemGroup = '';
+                renderEditTable();
+                const focusInp = tbody.querySelector(`input[data-idx="${idx}"][data-f="itemGroup"]`);
+                if (focusInp) focusInp.focus();
+                return;
+              }
+              currentItems[idx].itemGroup = val;
+              // 선택한 품명(분류)에 현재 규격이 속하지 않으면 규격/단가 초기화하여 새로 선택하도록 안내
+              if (currentItems[idx].spec && !currentItems[idx]._customSpec) {
+                const stillValid = catalog.some(c =>
+                  (!selectedVendor || c.vendor === selectedVendor) &&
+                  (!val || (c.itemGroup || '').trim() === val) &&
+                  (c.spec || '').trim() === currentItems[idx].spec
+                );
+                if (!stillValid) {
+                  currentItems[idx].spec = '';
+                  currentItems[idx].unitPrice = 0;
+                }
+              }
+            } else if (f === 'spec') {
+              if (val === '__CUSTOM__') {
+                currentItems[idx]._customSpec = true;
+                currentItems[idx].spec = '';
+                renderEditTable();
+                const focusInp = tbody.querySelector(`input[data-idx="${idx}"][data-f="spec"]`);
+                if (focusInp) focusInp.focus();
+                return;
+              }
+              if (!val) {
+                currentItems[idx].spec = '';
+                currentItems[idx].unitPrice = 0;
+              } else if (val.startsWith('CAT::')) {
+                const catId = val.slice(5);
+                const found = catalog.find(c => c.itemId === catId);
+                if (found) {
+                  currentItems[idx].itemGroup = found.itemGroup || currentItems[idx].itemGroup;
+                  currentItems[idx].spec = found.spec || '';
+                  currentItems[idx].unit = found.unit || 'EA';
+                  currentItems[idx].unitPrice = parseNum(found.unitPrice);
+                  if (found.memo && !currentItems[idx].memo) currentItems[idx].memo = found.memo;
+                }
+              } else if (val.startsWith('RAW::')) {
+                currentItems[idx].spec = val.slice(5);
+              }
+            }
+            renderEditTable();
+          });
+        });
+
         tbody.querySelectorAll('input[data-idx]').forEach(inp => {
           inp.addEventListener('change', () => {
             const idx = Number(inp.dataset.idx);
@@ -645,7 +849,6 @@
               currentItems[idx][f] = inp.value.trim();
             }
             renderEditTable();
-            renderPrintTable();
           });
         });
 
@@ -730,14 +933,13 @@
       };
 
       window.addPoItemRow = function () {
-        const lastGroup = currentItems.length ? currentItems[currentItems.length - 1].itemGroup : '';
-        const commonDue = document.getElementById('poDueDate').value;
-        currentItems.push({ itemGroup: lastGroup, spec: '', qty: 0, unit: 'EA', unitPrice: 0, dueDate: commonDue, memo: '' });
+        currentItems.push(createEmptyItemRow());
         renderEditTable();
       };
 
       window.removePoItemRow = function (idx) {
         currentItems.splice(idx, 1);
+        if (currentItems.length === 0) currentItems.push(createEmptyItemRow());
         renderEditTable();
       };
 
@@ -748,26 +950,69 @@
       };
 
       // ==================== 거래처 선택 & 단골품목 연동 ====================
-      window.onVendorSelected = function (vendorName) {
-        if (!vendorName) return;
-        const p = partners.find(x => x.name === vendorName);
-        document.getElementById('poVendor').value = vendorName;
-        if (p) {
-          document.getElementById('poVendorContact').value = p.contact || '대표님';
-          document.getElementById('poVendorFax').value = p.fax || '';
+      window.onPoVendorDropdownChange = function (val) {
+        if (val === '__CUSTOM__') {
+          isCustomVendor = true;
+          document.getElementById('poVendor').classList.add('hidden');
+          document.getElementById('poVendorCustomWrap').classList.remove('hidden');
+          const customInp = document.getElementById('poVendorCustom');
+          customInp.value = '';
+          document.getElementById('selVendorQuick').value = '';
+          document.getElementById('poVendorContact').value = '';
+          document.getElementById('poVendorFax').value = '';
+          syncPoHeaderMirrors();
+          renderEditTable();
+          customInp.focus();
+          return;
         }
+        onVendorSelected(val);
+      };
+
+      window.onPoVendorCustomInput = function () {
         syncPoHeaderMirrors();
-        const catItems = catalog.filter(c => c.vendor === vendorName);
-        if (catItems.length > 0) {
-          loadVendorCatalogItems(true);
+        renderEditTable();
+      };
+
+      window.exitCustomVendorMode = function () {
+        setSelectedVendor('');
+        document.getElementById('poVendorContact').value = '';
+        document.getElementById('poVendorFax').value = '';
+        syncPoHeaderMirrors();
+        renderEditTable();
+      };
+
+      window.onVendorSelected = function (vendorName) {
+        const name = String(vendorName || '').trim();
+        setSelectedVendor(name);
+        if (!name) {
+          document.getElementById('poVendorContact').value = '';
+          document.getElementById('poVendorFax').value = '';
+          syncPoHeaderMirrors();
+          renderEditTable();
+          return;
+        }
+        const p = partners.find(x => x.name === name);
+        document.getElementById('poVendorContact').value = p ? (p.contact || '') : '';
+        document.getElementById('poVendorFax').value = p ? (p.fax || '') : '';
+        syncPoHeaderMirrors();
+        renderEditTable();
+        const catCount = catalog.filter(c => c.vendor === name).length;
+        if (catCount > 0) {
+          showToast(`[${name}] 선택됨 · 품명/규격 드롭다운(${catCount}종)에서 선택하거나 '📦 단골품목 전체 불러오기'를 누르세요.`);
+        } else {
+          showToast(`[${name}] 선택됨 · 품명/규격 드롭다운 또는 직접 입력으로 품목을 추가하세요.`);
         }
       };
 
       window.loadVendorCatalogItems = function (silent) {
-        const vName = document.getElementById('poVendor').value.trim();
+        const vName = getSelectedVendor();
+        if (!vName) {
+          if (!silent) showToast('먼저 업체명을 선택해 주세요.');
+          return;
+        }
         const catItems = catalog.filter(c => c.vendor === vName);
         if (catItems.length === 0) {
-          if (!silent) showToast(`[${vName || '선택업체'}]에 등록된 단골 품목이 없습니다. '업체별 단골품목·단가' 탭에서 등록해 보세요.`);
+          if (!silent) showToast(`[${vName}]에 등록된 단골 품목이 없습니다. '업체별 단골품목·단가' 탭에서 등록해 보세요.`);
           return;
         }
         const commonDue = document.getElementById('poDueDate').value;
@@ -785,7 +1030,7 @@
       };
 
       window.copyLastVendorPo = function () {
-        const vName = document.getElementById('poVendor').value.trim();
+        const vName = getSelectedVendor();
         const found = poOrders.find(o => !vName || o.vendor === vName);
         if (!found) {
           showToast('복사할 이전 발주 이력이 아직 없습니다.');
@@ -795,23 +1040,31 @@
         showToast(`직전 발주(${found.poNo} · ${found.vendor})를 새 발주번호(${nextPoNo})로 복사했습니다!`);
       };
 
-      window.resetNewPo = function () {
+      function initBlankEditor() {
+        hasInitializedEditor = true;
         document.getElementById('poNo').value = nextPoNo;
         document.getElementById('poOrderDate').value = getTodayStr();
         document.getElementById('poDueDate').value = getDueDateDefault();
         document.getElementById('poStatus').value = '발주완료';
-        currentItems.forEach(it => { it.qty = 0; it.dueDate = document.getElementById('poDueDate').value; });
+        setSelectedVendor('');
+        document.getElementById('poVendorContact').value = '';
+        document.getElementById('poVendorFax').value = '';
+        currentItems = [createEmptyItemRow()];
         syncPoHeaderMirrors();
         renderEditTable();
-        showToast(`새 발주번호(${nextPoNo})로 초기화했습니다.`);
+      }
+
+      window.resetNewPo = function () {
+        initBlankEditor();
+        showToast(`새 발주서(${nextPoNo})로 초기화했습니다.`);
       };
 
       function loadOrderIntoEditor(order, asCopy) {
+        hasInitializedEditor = true;
         document.getElementById('poNo').value = asCopy ? nextPoNo : order.poNo;
         document.getElementById('poOrderDate').value = asCopy ? getTodayStr() : (order.orderDate || getTodayStr());
         document.getElementById('poDueDate').value = asCopy ? getDueDateDefault() : (order.dueDate || getDueDateDefault());
-        document.getElementById('poVendor').value = order.vendor || '';
-        document.getElementById('selVendorQuick').value = order.vendor || '';
+        setSelectedVendor(order.vendor || '');
         document.getElementById('poVendorContact').value = order.vendorContact || '';
         document.getElementById('poVendorFax').value = order.vendorFax || '';
         document.getElementById('poDept').value = order.dept || '생산관리';
@@ -819,7 +1072,8 @@
         document.getElementById('poStatus').value = asCopy ? '발주완료' : (order.status || '발주완료');
 
         const newDue = document.getElementById('poDueDate').value;
-        currentItems = (order.items || []).map(it => Object.assign({}, it, asCopy ? { dueDate: newDue } : {}));
+        const loaded = (order.items || []).map(it => Object.assign({}, it, asCopy ? { dueDate: newDue } : {}));
+        currentItems = loaded.length ? loaded : [createEmptyItemRow()];
         syncPoHeaderMirrors();
         renderEditTable();
         switchTab('editor');
@@ -850,9 +1104,24 @@
 
       window.savePurchaseOrder = function () {
         const poNo = document.getElementById('poNo').value.trim();
-        const vendor = document.getElementById('poVendor').value.trim();
+        const vendor = getSelectedVendor();
         if (!poNo || !vendor) {
-          showToast('발주 NO와 업체명을 입력해 주세요.');
+          showToast('발주 NO와 업체명을 선택(또는 입력)해 주세요.');
+          return;
+        }
+        const cleanedItems = currentItems
+          .filter(it => (it.itemGroup || '').trim() || (it.spec || '').trim() || parseNum(it.qty) > 0)
+          .map(it => ({
+            itemGroup: (it.itemGroup || '').trim(),
+            spec: (it.spec || '').trim(),
+            qty: parseNum(it.qty),
+            unit: (it.unit || 'EA').trim(),
+            unitPrice: parseNum(it.unitPrice),
+            dueDate: (it.dueDate || '').trim(),
+            memo: (it.memo || '').trim()
+          }));
+        if (cleanedItems.length === 0) {
+          showToast('발주 품목을 1건 이상 선택(또는 입력)해 주세요.');
           return;
         }
         const rec = {
@@ -865,11 +1134,11 @@
           vendorFax: document.getElementById('poVendorFax').value.trim(),
           dept: document.getElementById('poDept').value.trim() || '생산관리',
           manager: document.getElementById('poManager').value,
-          items: currentItems
+          items: cleanedItems
         };
         if (isPreviewMode) {
-          const totalAmount = currentItems.reduce((s, it) => s + parseNum(it.qty) * parseNum(it.unitPrice), 0);
-          const itemCount = currentItems.filter(it => parseNum(it.qty) > 0).length;
+          const totalAmount = cleanedItems.reduce((s, it) => s + parseNum(it.qty) * parseNum(it.unitPrice), 0);
+          const itemCount = cleanedItems.filter(it => parseNum(it.qty) > 0).length;
           const idx = poOrders.findIndex(o => o.poNo === poNo);
           const saved = Object.assign({}, rec, { totalAmount, itemCount });
           if (idx >= 0) poOrders[idx] = saved; else poOrders.unshift(saved);
@@ -986,8 +1255,8 @@
         const ex = itemId ? catalog.find(c => c.itemId === itemId) : null;
         document.getElementById('catModalTitle').textContent = ex ? '단골 품목 수정' : '단골 구매 품목 등록';
         document.getElementById('cmItemId').value = ex ? ex.itemId : '';
-        document.getElementById('cmVendor').value = ex ? ex.vendor : (document.getElementById('poVendor').value || '');
-        document.getElementById('cmGroup').value = ex ? ex.itemGroup : '절삭유 & 윤활유';
+        document.getElementById('cmVendor').value = ex ? ex.vendor : getSelectedVendor();
+        document.getElementById('cmGroup').value = ex ? ex.itemGroup : '';
         document.getElementById('cmSpec').value = ex ? ex.spec : '';
         document.getElementById('cmUnit').value = ex ? ex.unit : 'EA';
         document.getElementById('cmPrice').value = ex ? ex.unitPrice : '';
@@ -1020,7 +1289,9 @@
             rec.itemId = 'CAT-L-' + Date.now();
             catalog.push(rec);
           }
+          populateDropdowns();
           renderCatalogTable();
+          renderEditTable();
           return;
         }
         postGas({ type: itemId ? 'poCatalogUpdate' : 'poCatalogAdd', itemId, record: rec }, itemId ? '단골 품목을 수정했습니다!' : '단골 품목을 등록했습니다!');
@@ -1030,7 +1301,9 @@
         if (!confirm('이 단골 품목을 삭제할까요?')) return;
         if (isPreviewMode) {
           catalog = catalog.filter(c => c.itemId !== itemId);
+          populateDropdowns();
           renderCatalogTable();
+          renderEditTable();
           return;
         }
         postGas({ type: 'poCatalogDelete', itemId }, '단골 품목을 삭제했습니다.');
@@ -1038,18 +1311,33 @@
 
       // ==================== 데이터 로드 ====================
       function populateDropdowns() {
-        // 거래처 드롭다운 (구매처 우선 표시)
+        // 거래처 드롭다운 (구매처 우선 표시 + 단골품목에만 등록된 업체도 포함)
         const sortedPartners = partners.filter(p => p.category !== '자사').sort((a, b) => {
           const rank = c => c === '구매처' ? 0 : c === '매입처' ? 1 : 2;
           return rank(a.category) - rank(b.category);
         });
-        const sel = document.getElementById('selVendorQuick');
-        const curVal = sel.value || document.getElementById('poVendor').value;
-        sel.innerHTML = `<option value="">거래처 선택</option>` +
-          sortedPartners.map(p => `<option value="${esc(p.name)}">[${esc(p.category)}] ${esc(p.name)}</option>`).join('');
-        if (curVal) sel.value = curVal;
+        const partnerNames = new Set(sortedPartners.map(p => p.name));
+        const extraCatalogVendors = [...new Set(catalog.map(c => (c.vendor || '').trim()).filter(v => v && !partnerNames.has(v)))];
 
-        document.getElementById('vendorDataList').innerHTML = sortedPartners.map(p => `<option value="${esc(p.name)}"></option>`).join('');
+        const prevVendor = getSelectedVendor();
+
+        const selQuick = document.getElementById('selVendorQuick');
+        selQuick.innerHTML = `<option value="">-- 업체 선택 --</option>` +
+          sortedPartners.map(p => `<option value="${esc(p.name)}">[${esc(p.category)}] ${esc(p.name)}</option>`).join('') +
+          extraCatalogVendors.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
+
+        const selPo = document.getElementById('poVendor');
+        selPo.innerHTML = `<option value="">-- 업체 선택 --</option>` +
+          sortedPartners.map(p => `<option value="${esc(p.name)}">${esc(p.name)} (${esc(p.category)})</option>`).join('') +
+          extraCatalogVendors.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('') +
+          `<option value="__CUSTOM__">✏️ 직접 입력...</option>`;
+
+        if (prevVendor) {
+          setSelectedVendor(prevVendor);
+        }
+
+        const allVendorNames = [...sortedPartners.map(p => p.name), ...extraCatalogVendors];
+        document.getElementById('vendorDataList').innerHTML = allVendorNames.map(v => `<option value="${esc(v)}"></option>`).join('');
 
         // 단골품목 업체 필터
         const vendors = [...new Set(catalog.map(c => c.vendor).filter(Boolean))];
@@ -1086,20 +1374,13 @@
         ];
 
         populateDropdowns();
-        if (currentItems.length === 0) {
-          document.getElementById('poNo').value = nextPoNo;
-          document.getElementById('poOrderDate').value = getTodayStr();
-          document.getElementById('poDueDate').value = getDueDateDefault();
-          document.getElementById('poVendor').value = '삼성유화';
-          document.getElementById('selVendorQuick').value = '삼성유화';
-          document.getElementById('poVendorContact').value = '대표님';
-          document.getElementById('poVendorFax').value = '053-816-2126';
-          currentItems = poOrders[0].items.map(it => Object.assign({}, it, { dueDate: document.getElementById('poDueDate').value }));
+        if (!hasInitializedEditor) {
+          initBlankEditor();
         }
         document.getElementById('syncBadge').textContent = '미리보기 모드';
         const banner = document.getElementById('infoBanner');
         banner.className = 'no-print rounded-2xl border px-4 py-3 text-xs font-bold bg-amber-50 border-amber-300 text-amber-950';
-        banner.innerHTML = '⚠️ Google Apps Script에 구매 발주 API(<code>purchaseOrderData</code>)가 아직 배포되지 않아 삼성유화 예시 양식으로 표시 중입니다. <b>Code.gs 새 버전 배포</b> 후 새로고침해 주세요.';
+        banner.innerHTML = '⚠️ Google Apps Script에 구매 발주 API(<code>purchaseOrderData</code>)가 아직 배포되지 않아 예시 목록으로 표시 중입니다. <b>Code.gs 새 버전 배포</b> 후 새로고침해 주세요.';
         banner.classList.remove('hidden');
         syncPoHeaderMirrors();
         renderEditTable();
@@ -1124,17 +1405,8 @@
             nextPoNo = res.nextPoNo || '261201';
 
             populateDropdowns();
-            if (currentItems.length === 0) {
-              document.getElementById('poNo').value = nextPoNo;
-              document.getElementById('poOrderDate').value = getTodayStr();
-              document.getElementById('poDueDate').value = getDueDateDefault();
-              const defVendor = partners.find(p => p.name === '삼성유화') || partners.find(p => p.category === '구매처');
-              if (defVendor) {
-                document.getElementById('selVendorQuick').value = defVendor.name;
-                onVendorSelected(defVendor.name);
-              } else {
-                addPoItemRow();
-              }
+            if (!hasInitializedEditor) {
+              initBlankEditor();
             }
             document.getElementById('syncBadge').textContent = `시트 연동됨 (이력 ${poOrders.length}건)`;
             document.getElementById('infoBanner').classList.add('hidden');

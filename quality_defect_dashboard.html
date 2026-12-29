@@ -424,7 +424,7 @@
             <td class="py-2.5 px-2 text-right font-black text-rose-700">${fmt(d.defectQty)} EA</td>
             <td class="py-2.5 px-3">${summary}</td>
             <td class="py-2.5 px-3 text-center">
-              <button type="button" data-open="${d.sourceRow}" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-black transition">${done ? '수정' : '유형분류'}</button>
+              <button type="button" data-edit-only data-open="${d.sourceRow}" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-black transition">${done ? '수정' : '유형분류'}</button>
             </td>
           </tr>`;
         }).join('');
@@ -600,18 +600,25 @@
           showToast('샘플 화면에 분류 결과를 반영했습니다.');
           return;
         }
+        const token = window.SEWON_AUTH ? window.SEWON_AUTH.getToken() : '';
         fetch(GOOGLE_SHEET_URL, {
           method: 'POST',
-          mode: 'no-cors',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          redirect: 'follow',
           body: JSON.stringify({
             type: 'saveDefects',
+            token,
             dayKey: state.dayKey,
             sourceRow: target.sourceRow,
             items: state.tempItems
           })
         })
-          .then(() => {
+          .then(r => r.json())
+          .then(res => {
+            if (res && res.ok === false) {
+              showToast(res.error || '수정 권한이 없습니다.', 'error');
+              return;
+            }
             closeClassifyModal();
             renderAll();
             showToast('YYYY_MM_품질불량 시트에 저장되었습니다!');

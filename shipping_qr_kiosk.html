@@ -70,7 +70,7 @@
         <button id="btnClearItems" type="button" class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold transition">
           🗑️ 목록 초기화
         </button>
-        <button id="btnSaveSheet" type="button" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black shadow transition">
+        <button id="btnSaveSheet" data-edit-only type="button" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black shadow transition">
           ☁️ 시트 저장
         </button>
         <button id="btnPrint" type="button" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-black shadow transition">
@@ -110,7 +110,7 @@
                 <select id="savedCustomerSelect" class="h-8 px-2 rounded-lg border border-blue-300 bg-white text-[11px] font-bold text-blue-900">
                   <option value="">거래처_마스터 불러오기</option>
                 </select>
-                <button id="btnRegisterCustomer" type="button" class="h-8 px-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-black transition">+ 고객 저장</button>
+                <button id="btnRegisterCustomer" data-edit-only type="button" class="h-8 px-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-black transition">+ 고객 저장</button>
               </div>
             </div>
             <input id="custBizNo" type="text" value="615-81-13816" placeholder="사업자등록번호" class="h-9 px-2.5 rounded-lg border border-slate-300 bg-white font-bold" />
@@ -124,8 +124,8 @@
                 <select id="savedVendorSelect" class="h-8 px-2 rounded-lg border border-purple-300 bg-white text-[11px] font-bold text-purple-900">
                   <option value="">등록 업체 불러오기</option>
                 </select>
-                <button id="btnRegisterVendor" type="button" class="h-8 px-2.5 rounded-lg bg-purple-700 hover:bg-purple-800 text-white text-[11px] font-black transition">+ 업체 등록</button>
-                <button id="btnDeleteVendor" type="button" class="h-8 px-2 rounded-lg bg-slate-200 hover:bg-rose-100 text-slate-600 hover:text-rose-700 text-[11px] font-bold transition" title="선택한 등록업체 삭제">삭제</button>
+                <button id="btnRegisterVendor" data-edit-only type="button" class="h-8 px-2.5 rounded-lg bg-purple-700 hover:bg-purple-800 text-white text-[11px] font-black transition">+ 업체 등록</button>
+                <button id="btnDeleteVendor" data-edit-only type="button" class="h-8 px-2 rounded-lg bg-slate-200 hover:bg-rose-100 text-slate-600 hover:text-rose-700 text-[11px] font-bold transition" title="선택한 등록업체 삭제">삭제</button>
               </div>
             </div>
             <input id="supBizNo" type="text" value="615-81-64654" placeholder="사업자등록번호" class="h-9 px-2.5 rounded-lg border border-slate-300 bg-white font-bold" />
@@ -1503,14 +1503,24 @@
           });
         }
 
-        appendToDailyLog(shipDate, rows);
         fetch(GOOGLE_SHEET_URL, {
           method: 'POST',
-          mode: 'no-cors',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ type: 'shipping', dayKey: shipDate.replace(/-/g, ''), rows })
+          redirect: 'follow',
+          body: JSON.stringify({
+            type: 'shipping',
+            token: window.SEWON_AUTH ? window.SEWON_AUTH.getToken() : '',
+            dayKey: shipDate.replace(/-/g, ''),
+            rows
+          })
         })
-          .then(() => {
+          .then(r => r.json())
+          .then(res => {
+            if (res && res.ok === false) {
+              showToast(res.error || '출하 등록 수정 권한이 없습니다.', 'error');
+              return;
+            }
+            appendToDailyLog(shipDate, rows);
             showToast(autoConsCount > 0
               ? `구글 시트 저장 완료! (출하 ${shipItems.length}건 + 윙부싱 사급매입 ${autoConsCount}건 자동 기록)`
               : '구글 시트 저장 + 일일 마감 누적 완료!');
@@ -1788,10 +1798,11 @@
       function savePartnerToSheet(category, name, bizNo, owner, addr) {
         fetch(GOOGLE_SHEET_URL, {
           method: 'POST',
-          mode: 'no-cors',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          redirect: 'follow',
           body: JSON.stringify({
             type: 'partnerAdd',
+            token: window.SEWON_AUTH ? window.SEWON_AUTH.getToken() : '',
             upsertByName: true,
             record: { category, name, bizNo, owner, addr }
           })

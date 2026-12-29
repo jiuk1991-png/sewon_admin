@@ -206,7 +206,7 @@
         <button type="button" id="tabBtnOrders" onclick="switchTab('orders')" class="top-tab px-3.5 py-2 rounded-xl text-xs font-extrabold border border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700 transition">
           📦 전체 오더 · 납기 관리
         </button>
-        <button type="button" onclick="openOrderModal()" class="px-3.5 py-2 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 text-xs font-black shadow-sm transition">
+        <button type="button" data-edit-only onclick="openOrderModal()" class="px-3.5 py-2 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 text-xs font-black shadow-sm transition">
           + 신규 오더 등록
         </button>
       </div>
@@ -282,7 +282,7 @@
             <button type="button" onclick="loadOrderPlanData()" class="px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-xs font-extrabold transition">
               🔄 실적·소재 새로고침
             </button>
-            <button type="button" id="btnSaveSchedule" onclick="saveCurrentSchedule()" class="px-3.5 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-black shadow-sm transition">
+            <button type="button" data-edit-only id="btnSaveSchedule" onclick="saveCurrentSchedule()" class="px-3.5 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-black shadow-sm transition">
               💾 스케줄 저장
             </button>
             <button type="button" onclick="triggerPrint()" class="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black shadow-sm transition">
@@ -953,8 +953,8 @@
                   <td class="cell-center text-[11px] font-bold text-slate-700">${esc(shipText)}</td>
                   <td class="no-print cell-center">
                     <div class="inline-flex items-center gap-1">
-                      <button type="button" onclick="openOrderModal('${esc(o.orderId)}')" title="오더 수정" class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[10px]">수정</button>
-                      <button type="button" onclick="openChangeoverModal('${esc(o.orderId)}')" title="기종변경 (기존 완료 + 새 기종 투입)" class="px-1.5 py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-amber-900 font-extrabold text-[10px]">교체</button>
+                      <button type="button" data-edit-only onclick="openOrderModal('${esc(o.orderId)}')" title="오더 수정" class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[10px]">수정</button>
+                      <button type="button" data-edit-only onclick="openChangeoverModal('${esc(o.orderId)}')" title="기종변경 (기존 완료 + 새 기종 투입)" class="px-1.5 py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-amber-900 font-extrabold text-[10px]">교체</button>
                       <button type="button" onclick="markOrderDone('${esc(o.orderId)}')" title="작업 완료 처리" class="px-1.5 py-0.5 rounded bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-extrabold text-[10px]">완료</button>
                     </div>
                   </td>
@@ -965,7 +965,7 @@
             <section class="sec-block space-y-1">
               <div class="flex items-center justify-between">
                 <h2 class="sec-title text-xs sm:text-sm font-black text-slate-900">${esc(lineDef.title)}</h2>
-                <button type="button" onclick="openOrderModal(null, '${lineDef.id}')" class="no-print px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-teal-100 hover:text-teal-800 text-[11px] font-black text-slate-600 transition">+ 오더 추가</button>
+                <button type="button" data-edit-only onclick="openOrderModal(null, '${lineDef.id}')" class="no-print px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-teal-100 hover:text-teal-800 text-[11px] font-black text-slate-600 transition">+ 오더 추가</button>
               </div>
               <div class="overflow-x-auto">
                 <table class="sheet-table min-w-[1060px]">
@@ -1078,7 +1078,7 @@
           <div class="sec-block space-y-1">
             <div class="flex items-center justify-between">
               <span class="sec-title text-xs font-black text-slate-900">② 차주 투입예정 (대기 오더)</span>
-              <button type="button" onclick="openOrderModal(null, 'skirt', '대기')" class="no-print px-2 py-0.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-black">+ 대기 오더 추가</button>
+              <button type="button" data-edit-only onclick="openOrderModal(null, 'skirt', '대기')" class="no-print px-2 py-0.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-black">+ 대기 오더 추가</button>
             </div>
             <div class="overflow-x-auto">
               <table class="sheet-table">
@@ -1242,7 +1242,7 @@
             <td class="py-2.5 px-2.5 text-center font-bold text-slate-700 whitespace-nowrap">${esc(formatShipBrief(o))}</td>
             <td class="py-2.5 px-2.5 text-center text-slate-500 font-bold tabular whitespace-nowrap">${esc(o.startDate || '-')}</td>
             <td class="py-2.5 px-2.5 text-center whitespace-nowrap">
-              <div class="inline-flex items-center gap-1 justify-center">
+              <div data-edit-only class="inline-flex items-center gap-1 justify-center">
                 ${o.status === '대기' ? `<button type="button" onclick="promoteWaitingOrder('${esc(o.orderId)}')" class="px-2 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-black text-[10px]">▶ 투입</button>` : ''}
                 ${o.status === '진행중' ? `<button type="button" onclick="openChangeoverModal('${esc(o.orderId)}')" class="px-2 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 font-black text-[10px]">교체</button>` : ''}
                 ${o.status === '진행중' ? `<button type="button" onclick="markOrderDone('${esc(o.orderId)}')" class="px-2 py-1 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-black text-[10px]">완료</button>` : ''}
@@ -1364,7 +1364,7 @@
               showInfoBanner(
                 'info',
                 '💡 아직 <b>생산오더</b> 시트가 비어 있습니다. 우측 상단 <b>[+ 신규 오더 등록]</b>으로 바로 시작하거나, 기존 12월 기준 오더를 한 번에 불러와 수정하실 수 있습니다.',
-                `<button type="button" onclick="seedInitialOrders()" class="px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-black">📋 12월 기준 초기 오더 일괄 세팅</button>`
+                `<button type="button" data-edit-only onclick="seedInitialOrders()" class="px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-black">📋 12월 기준 초기 오더 일괄 세팅</button>`
               );
             } else {
               hideInfoBanner();
@@ -1383,15 +1383,23 @@
           showToast('미리보기 모드입니다. Code.gs 새 버전 배포 후 시트에 저장됩니다.');
           return Promise.resolve();
         }
+        const token = window.SEWON_AUTH ? window.SEWON_AUTH.getToken() : '';
         return fetch(GOOGLE_SHEET_URL, {
           method: 'POST',
-          mode: 'no-cors',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify(payload)
-        }).then(() => {
-          showToast(successMsg);
-          setTimeout(() => loadOrderPlanData(), 1100);
-        });
+          redirect: 'follow',
+          body: JSON.stringify(Object.assign({}, payload, { token }))
+        })
+          .then(r => r.json())
+          .then(res => {
+            if (res && res.ok === false) {
+              showToast(res.error || '수정 권한이 없습니다.');
+              return;
+            }
+            showToast(successMsg);
+            setTimeout(() => loadOrderPlanData(), 900);
+          })
+          .catch(() => showToast('서버 통신 오류가 발생했습니다.'));
       }
 
       window.saveCurrentSchedule = function () {

@@ -282,6 +282,7 @@
           <span id="crumbGroup" class="text-slate-400 font-bold hidden sm:inline">홈</span>
           <span id="crumbSep" class="text-slate-300 hidden sm:inline">/</span>
           <span id="crumbTitle" class="truncate">워크스페이스</span>
+          <span id="headerReadOnlyBadge" class="hidden ml-1 px-2 py-0.5 rounded-full bg-amber-100 border border-amber-300 text-amber-800 text-[10px] font-black">👀 조회 전용</span>
         </div>
 
         <!-- 열려 있는 화면 빠른 전환 탭 바 -->
@@ -600,8 +601,8 @@
           id: 'employees',
           group: 'master',
           groupLabel: '기준정보 (마스터)',
-          title: '직원 · 권한 관리',
-          desc: '사번 로그인 · 부서/직급 · 메뉴별 접근권한',
+          title: '직원 · 권한 · 이력',
+          desc: '사번 로그인 · 메뉴별 수정권한 · 변경이력 감사로그',
           file: 'employee_manager.html',
           icon: '<path stroke-linecap="round" stroke-linejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/>'
         }
@@ -639,7 +640,7 @@
 
       function canAccessMenu(menuId) {
         if (!window.SEWON_AUTH) return false;
-        return window.SEWON_AUTH.canAccess(menuId);
+        return window.SEWON_AUTH.canView(menuId);
       }
 
       function updateProfileUI(user) {
@@ -657,13 +658,21 @@
         metaEl.textContent = [user.dept, user.position, user.role].filter(Boolean).join(' · ') || '세원테크 ERP';
       }
 
-      // ==================== 사이드바 & 홈 카드 권한 기반 렌더링 ====================
+      // ==================== 사이드바 & 홈 카드 렌더링 (전 직원 열람 + 수정권한 배지) ====================
       function renderMenus() {
         const user = window.SEWON_AUTH ? window.SEWON_AUTH.getUser() : null;
+        const admin = !!(user && window.SEWON_AUTH.isAdmin(user));
+
+        const badgeFor = (it) => {
+          if (!user || admin || !window.SEWON_AUTH.isEditableMenu(it.id)) return '';
+          return window.SEWON_AUTH.canEdit(it.id, user)
+            ? '<span class="sb-badge px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-[9px] font-black shrink-0">편집</span>'
+            : '<span class="sb-badge px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-500 text-[9px] font-bold shrink-0">조회</span>';
+        };
 
         ['prod', 'sales', 'quality', 'master'].forEach(grp => {
           const items = user
-            ? MENU_ITEMS.filter(m => m.group === grp && window.SEWON_AUTH.canAccess(m.id, user))
+            ? MENU_ITEMS.filter(m => m.group === grp && window.SEWON_AUTH.canView(m.id, user))
             : [];
 
           const navSec = document.getElementById('navSection-' + grp);
@@ -677,6 +686,7 @@
               <button type="button" data-nav-id="${it.id}" title="${it.title}" class="sb-nav-item ${activeId === it.id ? 'active' : ''} w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-bold">
                 <svg class="w-[17px] h-[17px] shrink-0 text-slate-400" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">${it.icon}</svg>
                 <span class="sb-text truncate flex-1 text-left">${it.title}</span>
+                ${badgeFor(it)}
               </button>
             `).join('');
           }
@@ -696,6 +706,7 @@
                 <div class="min-w-0 flex-1">
                   <div class="flex items-center gap-1.5">
                     <span class="text-[13px] font-black text-slate-800 group-hover:text-teal-800 truncate">${it.title}</span>
+                    ${badgeFor(it)}
                   </div>
                   <div class="text-[11px] font-medium text-slate-400 truncate">${it.desc}</div>
                 </div>
@@ -705,10 +716,10 @@
           }
         });
 
-        // 홈 상단 KPI 빠른이동 버튼 권한 상태 반영
+        // 홈 상단 KPI 빠른이동 버튼 활성화 (전 직원 열람 가능)
         document.querySelectorAll('#homeView > div > section button[data-quick-open]').forEach(btn => {
           const targetId = btn.dataset.quickOpen;
-          const allowed = !!(user && window.SEWON_AUTH.canAccess(targetId, user));
+          const allowed = !!(user && window.SEWON_AUTH.canView(targetId, user));
           btn.disabled = !allowed;
           btn.classList.toggle('opacity-60', !allowed);
           btn.classList.toggle('cursor-not-allowed', !allowed);
@@ -751,6 +762,7 @@
         btnNewTab.classList.add('hidden');
         btnNewTab.classList.remove('inline-flex');
         document.getElementById('frameLoadingBar').classList.add('hidden');
+        document.getElementById('headerReadOnlyBadge').classList.add('hidden');
         document.getElementById('crumbGroup').textContent = '홈';
         document.getElementById('crumbTitle').textContent = '워크스페이스';
         document.title = '세원테크 ERP 워크스페이스';
@@ -772,6 +784,7 @@
         const frameStack = document.getElementById('frameStack');
         const btnNewTab = document.getElementById('btnOpenNewTab');
         const loadingBar = document.getElementById('frameLoadingBar');
+        const roBadge = document.getElementById('headerReadOnlyBadge');
 
         if (id === 'home') {
           homeView.classList.remove('hidden');
@@ -779,6 +792,7 @@
           btnNewTab.classList.add('hidden');
           btnNewTab.classList.remove('inline-flex');
           loadingBar.classList.add('hidden');
+          roBadge.classList.add('hidden');
           document.getElementById('crumbGroup').textContent = '홈';
           document.getElementById('crumbTitle').textContent = '워크스페이스';
           document.title = '세원테크 ERP 워크스페이스';
@@ -789,6 +803,8 @@
           btnNewTab.href = item.file;
           btnNewTab.classList.remove('hidden');
           btnNewTab.classList.add('inline-flex');
+          const showRo = window.SEWON_AUTH && window.SEWON_AUTH.isEditableMenu(id) && !window.SEWON_AUTH.canEdit(id);
+          roBadge.classList.toggle('hidden', !showRo);
           document.getElementById('crumbGroup').textContent = item.groupLabel;
           document.getElementById('crumbTitle').textContent = item.title;
           document.title = `${item.title} — 세원테크 ERP`;

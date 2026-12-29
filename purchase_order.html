@@ -191,7 +191,7 @@
               <input id="chkPrintZeroRows" type="checkbox" checked onchange="renderPrintTable()" class="accent-teal-600" />
               <span>수량 0 품목도 인쇄 포함</span>
             </label>
-            <button type="button" onclick="savePurchaseOrder()" class="px-3.5 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-black shadow-sm transition">
+            <button type="button" data-edit-only onclick="savePurchaseOrder()" class="px-3.5 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-black shadow-sm transition">
               💾 발주서 저장
             </button>
             <button type="button" onclick="printPurchaseOrder()" class="px-4 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black shadow-sm transition">
@@ -452,7 +452,7 @@
             <select id="catVendorFilter" onchange="renderCatalogTable()" class="border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-bold bg-white">
               <option value="all">전체 업체</option>
             </select>
-            <button type="button" onclick="openCatalogModal()" class="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-black shadow-sm">
+            <button type="button" data-edit-only onclick="openCatalogModal()" class="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-black shadow-sm">
               + 단골 품목 등록
             </button>
           </div>
@@ -1093,15 +1093,23 @@
           showToast('미리보기 모드입니다. Code.gs 새 버전 배포 후 시트에 저장됩니다.');
           return Promise.resolve();
         }
+        const token = window.SEWON_AUTH ? window.SEWON_AUTH.getToken() : '';
         return fetch(GOOGLE_SHEET_URL, {
           method: 'POST',
-          mode: 'no-cors',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify(payload)
-        }).then(() => {
-          showToast(msg);
-          setTimeout(loadPurchaseData, 1000);
-        });
+          redirect: 'follow',
+          body: JSON.stringify(Object.assign({}, payload, { token }))
+        })
+          .then(r => r.json())
+          .then(res => {
+            if (res && res.ok === false) {
+              showToast(res.error || '수정 권한이 없습니다.');
+              return;
+            }
+            showToast(msg);
+            setTimeout(loadPurchaseData, 900);
+          })
+          .catch(() => showToast('서버 통신 오류가 발생했습니다.'));
       }
 
       window.savePurchaseOrder = function () {
@@ -1197,9 +1205,9 @@
           <td class="py-2.5 px-3 text-center whitespace-nowrap">
             <div class="inline-flex items-center gap-1">
               <button type="button" onclick="openPoFromHistory('${esc(o.poNo)}', false)" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-[11px]">열기/인쇄</button>
-              <button type="button" onclick="openPoFromHistory('${esc(o.poNo)}', true)" class="px-2 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-800 font-bold text-[11px]">복사발주</button>
-              ${o.status !== '입고완료' ? `<button type="button" onclick="setPoStatus('${esc(o.poNo)}', '입고완료')" class="px-2 py-1 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-black text-[11px]">입고완료</button>` : ''}
-              <button type="button" onclick="deletePo('${esc(o.poNo)}')" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[11px]">삭제</button>
+              <button type="button" data-edit-only onclick="openPoFromHistory('${esc(o.poNo)}', true)" class="px-2 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-800 font-bold text-[11px]">복사발주</button>
+              ${o.status !== '입고완료' ? `<button type="button" data-edit-only onclick="setPoStatus('${esc(o.poNo)}', '입고완료')" class="px-2 py-1 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-black text-[11px]">입고완료</button>` : ''}
+              <button type="button" data-edit-only onclick="deletePo('${esc(o.poNo)}')" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[11px]">삭제</button>
             </div>
           </td>
         </tr>`).join('');
@@ -1247,8 +1255,8 @@
           <td class="py-2.5 px-3 text-right font-black tabular">${fmt(c.unitPrice)}원</td>
           <td class="py-2.5 px-3 text-slate-500">${esc(c.memo || '-')}</td>
           <td class="py-2.5 px-3 text-center whitespace-nowrap">
-            <button type="button" onclick="openCatalogModal('${esc(c.itemId)}')" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px]">수정</button>
-            <button type="button" onclick="deleteCatalogItem('${esc(c.itemId)}')" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[11px]">삭제</button>
+            <button type="button" data-edit-only onclick="openCatalogModal('${esc(c.itemId)}')" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px]">수정</button>
+            <button type="button" data-edit-only onclick="deleteCatalogItem('${esc(c.itemId)}')" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[11px]">삭제</button>
           </td>
         </tr>`).join('');
       };

@@ -43,7 +43,7 @@
         <button type="button" onclick="loadPartners()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-extrabold transition">
           🔄 새로고침
         </button>
-        <button type="button" onclick="openPartnerModal()" class="px-4 py-2 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 text-xs sm:text-sm font-black shadow-sm transition">
+        <button type="button" data-edit-only onclick="openPartnerModal()" class="px-4 py-2 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 text-xs sm:text-sm font-black shadow-sm transition">
           + 거래처 등록 (사진 OCR / 수기)
         </button>
       </div>
@@ -358,8 +358,8 @@
             <td class="py-2.5 px-3 text-center whitespace-nowrap">${certBtn}</td>
             <td class="py-2.5 px-3 text-center whitespace-nowrap">
               <div class="inline-flex items-center gap-1">
-                <button type="button" onclick="openPartnerModal('${esc(p.partnerId)}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px]">수정</button>
-                <button type="button" onclick="deletePartner('${esc(p.partnerId)}')" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[11px]">삭제</button>
+                <button type="button" data-edit-only onclick="openPartnerModal('${esc(p.partnerId)}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px]">수정</button>
+                <button type="button" data-edit-only onclick="deletePartner('${esc(p.partnerId)}')" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[11px]">삭제</button>
               </div>
             </td>
           </tr>`;
@@ -543,6 +543,7 @@
             redirect: 'follow',
             body: JSON.stringify({
               type: 'ocrBizCert',
+              token: window.SEWON_AUTH ? window.SEWON_AUTH.getToken() : '',
               fileName: file.name,
               mimeType,
               base64Data: base64,
@@ -670,13 +671,25 @@
 
         fetch(GOOGLE_SHEET_URL, {
           method: 'POST',
-          mode: 'no-cors',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ type: partnerId ? 'partnerUpdate' : 'partnerAdd', partnerId, record: rec })
-        }).then(() => {
-          showToast(partnerId ? `${rec.name} 정보를 수정했습니다!` : `${rec.name} 거래처를 등록했습니다!`);
-          setTimeout(loadPartners, 1000);
-        });
+          redirect: 'follow',
+          body: JSON.stringify({
+            type: partnerId ? 'partnerUpdate' : 'partnerAdd',
+            token: window.SEWON_AUTH ? window.SEWON_AUTH.getToken() : '',
+            partnerId,
+            record: rec
+          })
+        })
+          .then(r => r.json())
+          .then(res => {
+            if (res && res.ok === false) {
+              showToast(res.error || '수정 권한이 없습니다.');
+              return;
+            }
+            showToast(partnerId ? `${rec.name} 정보를 수정했습니다!` : `${rec.name} 거래처를 등록했습니다!`);
+            setTimeout(loadPartners, 900);
+          })
+          .catch(() => showToast('서버 통신 오류가 발생했습니다.'));
       };
 
       window.deletePartner = function (partnerId) {
@@ -690,13 +703,24 @@
         }
         fetch(GOOGLE_SHEET_URL, {
           method: 'POST',
-          mode: 'no-cors',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ type: 'partnerDelete', partnerId })
-        }).then(() => {
-          showToast(`${p.name} 거래처를 삭제했습니다.`);
-          setTimeout(loadPartners, 1000);
-        });
+          redirect: 'follow',
+          body: JSON.stringify({
+            type: 'partnerDelete',
+            token: window.SEWON_AUTH ? window.SEWON_AUTH.getToken() : '',
+            partnerId
+          })
+        })
+          .then(r => r.json())
+          .then(res => {
+            if (res && res.ok === false) {
+              showToast(res.error || '수정 권한이 없습니다.');
+              return;
+            }
+            showToast(`${p.name} 거래처를 삭제했습니다.`);
+            setTimeout(loadPartners, 900);
+          })
+          .catch(() => showToast('서버 통신 오류가 발생했습니다.'));
       };
 
       loadPartners();

@@ -47,7 +47,7 @@
         <button type="button" onclick="loadMasterData()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-extrabold transition">
           🔄 새로고침
         </button>
-        <button type="button" onclick="openItemModal()" class="px-4 py-2 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 text-xs sm:text-sm font-black shadow-sm transition">
+        <button type="button" data-edit-only onclick="openItemModal()" class="px-4 py-2 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 text-xs sm:text-sm font-black shadow-sm transition">
           + 신규 품목 등록
         </button>
       </div>
@@ -463,7 +463,7 @@
               <td class="py-2.5 px-3 text-right whitespace-nowrap">${osPriceHtml}</td>
               <td class="py-2.5 px-3 text-center font-bold text-purple-800 whitespace-nowrap">${esc(it.vendor || '-')}</td>
               <td class="py-2.5 px-3 text-center whitespace-nowrap">
-                <div class="inline-flex items-center gap-1">
+                <div data-edit-only class="inline-flex items-center gap-1">
                   <button type="button" onclick="openItemModal('${esc(it.partNo)}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-[11px]">수정</button>
                   <button type="button" onclick="deleteItem('${esc(it.partNo)}')" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[11px]">삭제</button>
                 </div>
@@ -495,7 +495,7 @@
                 <td class="py-2 px-2.5 text-center font-bold whitespace-nowrap">${esc(r.vendor || '-')}</td>
                 <td class="py-2 px-2.5 text-right font-bold text-indigo-700 tabular">${r.consignmentPrice !== '' && r.consignmentPrice != null ? fmt(r.consignmentPrice) : '-'}</td>
                 <td class="py-2 px-2.5 text-center whitespace-nowrap">
-                  <button type="button" onclick="deleteRawRow(${r.rowNumber}, '${esc(r.partNo)}')" class="px-2 py-0.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[11px]">행 삭제</button>
+                  <button type="button" data-edit-only onclick="deleteRawRow(${r.rowNumber}, '${esc(r.partNo)}')" class="px-2 py-0.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[11px]">행 삭제</button>
                 </td>
               </tr>`).join('');
         }

@@ -510,7 +510,7 @@
                 <td class="py-2 px-2 text-right tabular font-black ${utilCls}">${c.utilization.toFixed(1)}%${activeUtilNote}</td>
                 <td class="py-2 px-3 space-x-1 space-y-1">${pBadges}</td>
                 <td class="py-2 px-2 text-center">
-                  <button type="button" data-row-num="${c.rowNumber}" class="btn-edit px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-[10px] font-extrabold transition">수정</button>
+                  <button type="button" data-edit-only data-row-num="${c.rowNumber}" class="btn-edit px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-[10px] font-extrabold transition">수정</button>
                 </td>
               </tr>`;
             }).join('');
@@ -856,17 +856,27 @@
           return;
         }
 
+        const token = window.SEWON_AUTH ? window.SEWON_AUTH.getToken() : '';
         const payload = {
-          type: 'updateClosing', dayKey: editingRow.dayKey, rowNumber: editingRow.rowNumber,
+          type: 'updateClosing', token, dayKey: editingRow.dayKey, rowNumber: editingRow.rowNumber,
           elapsedHr: sim.elapsedHr,
           dtR1: sim.dtR1, dtR2: sim.dtR2, dtR3: sim.dtR3, dtR4: sim.dtR4, dtR5: sim.dtR5
         };
-        const requests = [fetch(GOOGLE_SHEET_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) })];
+        const requests = [
+          fetch(GOOGLE_SHEET_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, redirect: 'follow', body: JSON.stringify(payload) }).then(r => r.json())
+        ];
         if (sim.prodUpdates.length > 0) {
-          requests.push(fetch(GOOGLE_SHEET_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ type: 'updateProdQty', dayKey: editingRow.dayKey, updates: sim.prodUpdates }) }));
+          requests.push(
+            fetch(GOOGLE_SHEET_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, redirect: 'follow', body: JSON.stringify({ type: 'updateProdQty', token, dayKey: editingRow.dayKey, updates: sim.prodUpdates }) }).then(r => r.json())
+          );
         }
         Promise.all(requests)
-          .then(() => {
+          .then((results) => {
+            const fail = results.find(r => r && r.ok === false);
+            if (fail) {
+              showToast(fail.error || '수정 권한이 없습니다.', 'error');
+              return;
+            }
             document.getElementById('editModal').classList.add('hidden');
             document.getElementById('editModal').classList.remove('flex');
             showToast('수정 저장 완료! 잠시 후 다시 조회합니다.');

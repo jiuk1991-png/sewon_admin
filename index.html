@@ -397,6 +397,77 @@
             </div>
           </section>
 
+          <!-- ==================== 사내 공유 일정 달력 ==================== -->
+          <section class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+              <div class="flex items-center gap-2.5 flex-wrap">
+                <h2 class="text-sm sm:text-base font-black text-slate-900 flex items-center gap-1.5">
+                  <span>📅</span>
+                  <span>사내 공유 일정 달력</span>
+                </h2>
+                <div class="inline-flex items-center gap-1 bg-slate-100 rounded-xl p-1 border border-slate-200">
+                  <button type="button" id="btnCalPrev" class="w-7 h-7 rounded-lg hover:bg-white text-slate-700 font-black text-xs transition">◀</button>
+                  <span id="calMonthLabel" class="px-2.5 text-xs sm:text-sm font-black text-slate-900 tabular min-w-[92px] text-center">2026년 12월</span>
+                  <button type="button" id="btnCalNext" class="w-7 h-7 rounded-lg hover:bg-white text-slate-700 font-black text-xs transition">▶</button>
+                </div>
+                <button type="button" id="btnCalToday" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-black transition">오늘</button>
+                <span id="calSyncStatus" class="text-[11px] font-bold text-slate-400"></span>
+              </div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <button type="button" id="btnOpenScheduleModal" class="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-black shadow-sm transition">
+                  + 일정 등록
+                </button>
+              </div>
+            </div>
+
+            <!-- 일정 구분 필터 -->
+            <div id="calCatFilterBar" class="flex flex-wrap items-center gap-1.5 text-[11px]"></div>
+
+            <!-- 달력(좌 8) + 선택날짜/다가오는 일정(우 4) -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+              <!-- 월간 달력 그리드 -->
+              <div class="lg:col-span-8">
+                <div class="grid grid-cols-7 border-t border-l border-slate-200 rounded-t-xl overflow-hidden bg-slate-50 text-center text-[11px] font-black">
+                  <div class="py-2 border-r border-b border-slate-200 text-rose-600">일</div>
+                  <div class="py-2 border-r border-b border-slate-200 text-slate-700">월</div>
+                  <div class="py-2 border-r border-b border-slate-200 text-slate-700">화</div>
+                  <div class="py-2 border-r border-b border-slate-200 text-slate-700">수</div>
+                  <div class="py-2 border-r border-b border-slate-200 text-slate-700">목</div>
+                  <div class="py-2 border-r border-b border-slate-200 text-slate-700">금</div>
+                  <div class="py-2 border-r border-b border-slate-200 text-sky-600">토</div>
+                </div>
+                <div id="calGrid" class="grid grid-cols-7 border-l border-slate-200 rounded-b-xl overflow-hidden"></div>
+                <div class="text-[11px] font-bold text-slate-400 mt-1.5">
+                  💡 날짜를 클릭하면 우측에 상세 일정이 표시되며, 날짜를 <b>더블클릭</b>하거나 <b>+ 버튼</b>을 누르면 해당 날짜에 바로 일정을 등록할 수 있습니다.
+                </div>
+              </div>
+
+              <!-- 우측: 선택한 날짜 일정 + 다가오는 일정 -->
+              <div class="lg:col-span-4 flex flex-col gap-3">
+                <div class="rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-2.5 flex-1">
+                  <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-200/80">
+                    <div>
+                      <div class="text-[10px] font-extrabold text-teal-700">선택한 날짜 일정</div>
+                      <h3 id="calSelectedDateTitle" class="text-sm font-black text-slate-900">-</h3>
+                    </div>
+                    <button type="button" id="btnAddSelectedDate" class="px-2.5 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-[11px] font-black shrink-0 transition">
+                      + 등록
+                    </button>
+                  </div>
+                  <div id="calSelectedList" class="space-y-2 max-h-[260px] overflow-y-auto thin-scroll"></div>
+                </div>
+
+                <div class="rounded-2xl border border-slate-200 bg-white p-3.5 space-y-2">
+                  <div class="flex items-center justify-between">
+                    <h4 class="text-xs font-black text-slate-800">📌 다가오는 일정 (14일)</h4>
+                    <span id="calUpcomingCount" class="text-[10px] font-extrabold text-slate-400 tabular">0건</span>
+                  </div>
+                  <div id="calUpcomingList" class="space-y-1.5 max-h-[170px] overflow-y-auto thin-scroll"></div>
+                </div>
+              </div>
+            </div>
+          </section>
+
           <!-- 부서별 빠른 실행 카드 (허용된 메뉴만 자동 표시) -->
           <section class="grid grid-cols-1 lg:grid-cols-3 gap-4">
             <!-- 생산관리 -->
@@ -487,6 +558,66 @@
       <div id="frameStack" class="absolute inset-0 hidden bg-slate-100"></div>
     </main>
   </div>
+
+  <!-- ==================== 사내 일정 등록 / 수정 모달 ==================== -->
+  <div id="scheduleModal" class="hidden fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-md overflow-hidden my-auto">
+      <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between">
+        <h3 id="schModalTitle" class="text-sm font-black">📅 사내 일정 등록</h3>
+        <button type="button" id="btnCloseSchModal" class="text-slate-400 hover:text-white text-xl font-black leading-none">&times;</button>
+      </div>
+      <form id="scheduleForm" class="p-5 space-y-3.5 text-xs">
+        <input type="hidden" id="schId" />
+        <input type="hidden" id="schCategory" value="납품/출하" />
+
+        <div>
+          <label class="block font-extrabold text-slate-700 mb-1.5">일정 구분</label>
+          <div id="schCatPicker" class="grid grid-cols-3 gap-1.5"></div>
+        </div>
+
+        <div>
+          <label class="block font-extrabold text-slate-700 mb-1">일정 제목 *</label>
+          <input id="schTitle" type="text" required placeholder="예: 세원금속 윙부싱 주간 출하 / MCT 정기점검"
+            class="w-full border border-slate-300 rounded-xl px-3 py-2 font-black focus:outline-none focus:border-teal-500" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">시작일 *</label>
+            <input id="schStartDate" type="date" required
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold focus:outline-none focus:border-teal-500" />
+          </div>
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">종료일 (당일이면 동일)</label>
+            <input id="schEndDate" type="date"
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold focus:outline-none focus:border-teal-500" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block font-extrabold text-slate-700 mb-1">시간 (선택 · 비워두면 종일)</label>
+          <input id="schTime" type="time"
+            class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold focus:outline-none focus:border-teal-500" />
+        </div>
+
+        <div>
+          <label class="block font-extrabold text-slate-700 mb-1">상세 내용 / 장소 / 메모</label>
+          <textarea id="schMemo" rows="3" placeholder="참석자, 납품처, 특이사항 등을 입력하세요"
+            class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold focus:outline-none focus:border-teal-500 resize-none"></textarea>
+        </div>
+
+        <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+          <button type="button" id="btnDeleteSch" class="hidden px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-black transition">삭제</button>
+          <div class="flex items-center gap-2 ml-auto">
+            <button type="button" id="btnCancelSchModal" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold">취소</button>
+            <button type="submit" id="btnSaveSch" class="px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-black shadow-sm">일정 저장</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="wsToast" class="fixed bottom-5 right-5 z-50 hidden bg-slate-900 text-white px-4 py-2.5 rounded-xl text-xs font-extrabold shadow-lg"></div>
 
   <script>
     (function () {
@@ -1018,6 +1149,7 @@
         renderMenus();
         openFromHash();
         fetchHomeSummary();
+        loadSchedules();
       }
 
       function checkAuthAndBoot() {
@@ -1233,7 +1365,415 @@
 
       document.getElementById('brandHomeBtn').addEventListener('click', () => activatePage('home'));
       document.getElementById('btnReloadActive').addEventListener('click', reloadActive);
-      document.getElementById('btnRefreshHomeKpi').addEventListener('click', fetchHomeSummary);
+      document.getElementById('btnRefreshHomeKpi').addEventListener('click', () => {
+        fetchHomeSummary();
+        loadSchedules();
+      });
+
+      // ==================== 사내 공유 일정 달력 컨트롤러 ====================
+      const SCH_CATEGORIES = [
+        { key: '납품/출하', pill: 'bg-sky-100 text-sky-800 border-sky-200', dot: 'bg-sky-500' },
+        { key: '생산/설비', pill: 'bg-teal-100 text-teal-800 border-teal-200', dot: 'bg-teal-500' },
+        { key: '회의/방문', pill: 'bg-indigo-100 text-indigo-800 border-indigo-200', dot: 'bg-indigo-500' },
+        { key: '휴가/연차', pill: 'bg-amber-100 text-amber-800 border-amber-200', dot: 'bg-amber-500' },
+        { key: '품질/심사', pill: 'bg-rose-100 text-rose-800 border-rose-200', dot: 'bg-rose-500' },
+        { key: '일반', pill: 'bg-slate-100 text-slate-700 border-slate-200', dot: 'bg-slate-500' }
+      ];
+      const SCH_CAT_MAP = {};
+      SCH_CATEGORIES.forEach(c => { SCH_CAT_MAP[c.key] = c; });
+
+      function escHtml(v) {
+        return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+
+      function pad2(n) { return String(n).padStart(2, '0'); }
+      function fmtYmd(d) { return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; }
+
+      function showWsToast(msg, isErr) {
+        const el = document.getElementById('wsToast');
+        el.textContent = msg;
+        el.className = 'fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl text-xs font-extrabold shadow-lg text-white ' +
+          (isErr ? 'bg-rose-600' : 'bg-slate-900');
+        el.classList.remove('hidden');
+        clearTimeout(el._t);
+        el._t = setTimeout(() => el.classList.add('hidden'), 3200);
+      }
+
+      const todayYmdStr = fmtYmd(now);
+      let calYear = now.getFullYear();
+      let calMonth = now.getMonth(); // 0..11
+      let calSelectedYmd = todayYmdStr;
+      let calCatFilter = 'all';
+      let scheduleEvents = [];
+
+      function getEventsOnDate(ymd, applyFilter) {
+        return scheduleEvents.filter(ev => {
+          if (applyFilter && calCatFilter !== 'all' && ev.category !== calCatFilter) return false;
+          const s = ev.startDate || '';
+          const e = ev.endDate || s;
+          return s && ymd >= s && ymd <= e;
+        });
+      }
+
+      function renderCalCatFilters() {
+        const bar = document.getElementById('calCatFilterBar');
+        const allItems = [{ key: 'all', label: '전체' }].concat(SCH_CATEGORIES.map(c => ({ key: c.key, label: c.key })));
+        bar.innerHTML = allItems.map(it => {
+          const active = calCatFilter === it.key;
+          const cfg = SCH_CAT_MAP[it.key];
+          return `<button type="button" data-cal-cat="${escHtml(it.key)}" class="px-2.5 py-1 rounded-xl border font-extrabold transition inline-flex items-center gap-1.5 ${
+            active ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
+          }">
+            ${cfg ? `<span class="w-2 h-2 rounded-full ${cfg.dot}"></span>` : ''}
+            <span>${escHtml(it.label)}</span>
+          </button>`;
+        }).join('');
+      }
+
+      function renderCalendarGrid() {
+        document.getElementById('calMonthLabel').textContent = `${calYear}년 ${calMonth + 1}월`;
+        const firstDay = new Date(calYear, calMonth, 1);
+        const startDow = firstDay.getDay();
+        const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+        const prevMonthDays = new Date(calYear, calMonth, 0).getDate();
+        const totalCells = Math.ceil((startDow + daysInMonth) / 7) * 7;
+
+        const cells = [];
+        for (let i = 0; i < totalCells; i++) {
+          let cellDate, isCurrentMonth;
+          if (i < startDow) {
+            cellDate = new Date(calYear, calMonth - 1, prevMonthDays - startDow + 1 + i);
+            isCurrentMonth = false;
+          } else if (i >= startDow + daysInMonth) {
+            cellDate = new Date(calYear, calMonth + 1, i - (startDow + daysInMonth) + 1);
+            isCurrentMonth = false;
+          } else {
+            cellDate = new Date(calYear, calMonth, i - startDow + 1);
+            isCurrentMonth = true;
+          }
+          const ymd = fmtYmd(cellDate);
+          const dow = cellDate.getDay();
+          const isToday = ymd === todayYmdStr;
+          const isSel = ymd === calSelectedYmd;
+          const evs = getEventsOnDate(ymd, true);
+
+          const numCls = isToday
+            ? 'w-6 h-6 rounded-full bg-teal-600 text-white inline-flex items-center justify-center font-black'
+            : (isCurrentMonth
+              ? (dow === 0 ? 'text-rose-600 font-black' : (dow === 6 ? 'text-sky-600 font-black' : 'text-slate-800 font-extrabold'))
+              : 'text-slate-300 font-bold');
+
+          const badgeHtml = evs.slice(0, 3).map(ev => {
+            const c = SCH_CAT_MAP[ev.category] || SCH_CAT_MAP['일반'];
+            return `<div data-sch-edit="${escHtml(ev.id)}" title="${escHtml((ev.time ? ev.time + ' ' : '') + ev.title)}" class="px-1.5 py-0.5 rounded border text-[10px] font-extrabold truncate cursor-pointer hover:opacity-80 ${c.pill}">
+              ${ev.time ? `<span class="opacity-75 mr-0.5">${escHtml(ev.time)}</span>` : ''}${escHtml(ev.title)}
+            </div>`;
+          }).join('') + (evs.length > 3 ? `<div class="text-[10px] font-black text-teal-700 pl-1">+${evs.length - 3}건 더보기</div>` : '');
+
+          cells.push(`
+            <div data-cal-day="${ymd}" class="group relative min-h-[86px] sm:min-h-[96px] p-1.5 border-r border-b border-slate-200 transition cursor-pointer ${
+              isSel ? 'bg-teal-50/70 ring-2 ring-inset ring-teal-500 z-10' : (isCurrentMonth ? 'bg-white hover:bg-slate-50' : 'bg-slate-50/50')
+            }">
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-[11px] tabular ${numCls}">${cellDate.getDate()}</span>
+                <button type="button" data-cal-quick-add="${ymd}" title="${ymd} 일정 추가" class="opacity-0 group-hover:opacity-100 w-5 h-5 rounded-md bg-teal-100 hover:bg-teal-600 text-teal-800 hover:text-white text-xs font-black flex items-center justify-center transition">+</button>
+              </div>
+              <div class="space-y-0.5">${badgeHtml}</div>
+            </div>
+          `);
+        }
+        document.getElementById('calGrid').innerHTML = cells.join('');
+      }
+
+      function canEditSchedule(ev) {
+        const u = window.SEWON_AUTH ? window.SEWON_AUTH.getUser() : null;
+        if (!u) return false;
+        if (window.SEWON_AUTH.isAdmin(u)) return true;
+        return ev.authorEmpNo && String(ev.authorEmpNo).toUpperCase() === String(u.empNo || '').toUpperCase();
+      }
+
+      function renderSelectedDatePanel() {
+        const parts = calSelectedYmd.split('-');
+        const dObj = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+        document.getElementById('calSelectedDateTitle').textContent =
+          `${parts[0]}년 ${Number(parts[1])}월 ${Number(parts[2])}일 (${days[dObj.getDay()]})`;
+
+        const evs = getEventsOnDate(calSelectedYmd, true);
+        const listEl = document.getElementById('calSelectedList');
+        if (evs.length === 0) {
+          listEl.innerHTML = `<div class="text-center py-8 text-xs font-bold text-slate-400">등록된 일정이 없습니다.<br/><span class="text-[11px] font-medium">우측 상단 [+ 등록] 버튼으로 일정을 추가해 보세요.</span></div>`;
+        } else {
+          listEl.innerHTML = evs.map(ev => {
+            const c = SCH_CAT_MAP[ev.category] || SCH_CAT_MAP['일반'];
+            const editable = canEditSchedule(ev);
+            const spanTxt = ev.endDate && ev.endDate !== ev.startDate ? `${ev.startDate} ~ ${ev.endDate}` : '';
+            return `
+              <div class="rounded-xl bg-white border border-slate-200 p-3 space-y-1.5 shadow-2xs">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="px-1.5 py-0.5 rounded border text-[10px] font-black ${c.pill}">${escHtml(ev.category)}</span>
+                    <span class="text-[11px] font-black text-slate-500 tabular">${escHtml(ev.time || '종일')}</span>
+                  </div>
+                  ${editable ? `<div class="flex items-center gap-1 shrink-0">
+                    <button type="button" data-sch-edit="${escHtml(ev.id)}" class="px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-extrabold">수정</button>
+                    <button type="button" data-sch-del="${escHtml(ev.id)}" class="px-2 py-0.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 text-[10px] font-extrabold">삭제</button>
+                  </div>` : ''}
+                </div>
+                <div class="text-xs font-black text-slate-900 break-words">${escHtml(ev.title)}</div>
+                ${spanTxt ? `<div class="text-[10px] font-bold text-teal-700 tabular">📆 ${escHtml(spanTxt)}</div>` : ''}
+                ${ev.memo ? `<div class="text-[11px] font-medium text-slate-600 whitespace-pre-line break-words">${escHtml(ev.memo)}</div>` : ''}
+                <div class="text-[10px] font-bold text-slate-400">작성: ${escHtml(ev.author || '-')}</div>
+              </div>
+            `;
+          }).join('');
+        }
+
+        // 다가오는 14일 일정
+        const end14 = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 14);
+        const end14Str = fmtYmd(end14);
+        const upcoming = scheduleEvents.filter(ev => {
+          const e = ev.endDate || ev.startDate;
+          return e >= todayYmdStr && ev.startDate <= end14Str;
+        }).slice(0, 12);
+
+        document.getElementById('calUpcomingCount').textContent = `${upcoming.length}건`;
+        const upEl = document.getElementById('calUpcomingList');
+        if (upcoming.length === 0) {
+          upEl.innerHTML = `<div class="text-center py-4 text-[11px] font-bold text-slate-400">향후 14일 내 예정된 일정이 없습니다.</div>`;
+        } else {
+          upEl.innerHTML = upcoming.map(ev => {
+            const c = SCH_CAT_MAP[ev.category] || SCH_CAT_MAP['일반'];
+            const shortDate = ev.startDate.slice(5).replace('-', '/');
+            return `
+              <button type="button" data-cal-jump="${escHtml(ev.startDate)}" class="w-full text-left flex items-center gap-2 px-2.5 py-1.5 rounded-xl hover:bg-slate-50 border border-transparent hover:border-slate-200 transition">
+                <span class="w-2 h-2 rounded-full shrink-0 ${c.dot}"></span>
+                <span class="text-[11px] font-black text-slate-500 tabular shrink-0">${escHtml(shortDate)}</span>
+                <span class="text-[11px] font-extrabold text-slate-800 truncate flex-1">${escHtml(ev.title)}</span>
+                <span class="text-[10px] font-bold text-slate-400 shrink-0">${escHtml(ev.time || '종일')}</span>
+              </button>
+            `;
+          }).join('');
+        }
+      }
+
+      function renderCalendarAll() {
+        renderCalCatFilters();
+        renderCalendarGrid();
+        renderSelectedDatePanel();
+      }
+
+      function selectSchCat(catKey) {
+        document.getElementById('schCategory').value = catKey;
+        const box = document.getElementById('schCatPicker');
+        box.innerHTML = SCH_CATEGORIES.map(c => {
+          const act = c.key === catKey;
+          return `<button type="button" data-pick-sch-cat="${escHtml(c.key)}" class="px-2 py-1.5 rounded-xl border font-extrabold text-[11px] transition flex items-center justify-center gap-1 ${
+            act ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
+          }">
+            <span class="w-2 h-2 rounded-full ${c.dot}"></span>
+            <span>${escHtml(c.key)}</span>
+          </button>`;
+        }).join('');
+      }
+
+      const schModal = document.getElementById('scheduleModal');
+      function openScheduleModal(dateYmd, existingEv) {
+        document.getElementById('schModalTitle').textContent = existingEv ? '📅 사내 일정 수정' : '📅 사내 일정 등록';
+        document.getElementById('schId').value = existingEv ? existingEv.id : '';
+        document.getElementById('schTitle').value = existingEv ? existingEv.title : '';
+        document.getElementById('schStartDate').value = existingEv ? existingEv.startDate : (dateYmd || calSelectedYmd || todayYmdStr);
+        document.getElementById('schEndDate').value = existingEv ? (existingEv.endDate || existingEv.startDate) : (dateYmd || calSelectedYmd || todayYmdStr);
+        document.getElementById('schTime').value = existingEv ? (existingEv.time || '') : '';
+        document.getElementById('schMemo').value = existingEv ? (existingEv.memo || '') : '';
+        selectSchCat(existingEv ? (existingEv.category || '일반') : '납품/출하');
+
+        const delBtn = document.getElementById('btnDeleteSch');
+        if (existingEv && canEditSchedule(existingEv)) delBtn.classList.remove('hidden');
+        else delBtn.classList.add('hidden');
+
+        schModal.classList.remove('hidden');
+        schModal.classList.add('flex');
+        setTimeout(() => document.getElementById('schTitle').focus(), 40);
+      }
+
+      function closeScheduleModal() {
+        schModal.classList.add('hidden');
+        schModal.classList.remove('flex');
+      }
+
+      async function loadSchedules() {
+        const tok = window.SEWON_AUTH ? window.SEWON_AUTH.getToken() : '';
+        if (!tok) return;
+        const stEl = document.getElementById('calSyncStatus');
+        stEl.textContent = '일정 불러오는 중...';
+        try {
+          const res = await authPost({ type: 'scheduleList', token: tok });
+          if (res && res.ok && Array.isArray(res.events)) {
+            scheduleEvents = res.events;
+            stEl.textContent = `총 ${scheduleEvents.length}건 동기화됨`;
+          } else {
+            stEl.textContent = 'Code.gs 새 버전 배포 후 시트 연동';
+          }
+        } catch (err) {
+          stEl.textContent = '일정 조회 실패';
+        }
+        renderCalendarAll();
+      }
+
+      async function deleteScheduleById(id) {
+        const ev = scheduleEvents.find(x => x.id === id);
+        if (!confirm(`[${ev ? ev.title : id}] 일정을 삭제할까요?`)) return;
+        const tok = window.SEWON_AUTH ? window.SEWON_AUTH.getToken() : '';
+        try {
+          const res = await authPost({ type: 'scheduleDelete', token: tok, id });
+          if (res && res.ok) {
+            closeScheduleModal();
+            showWsToast('일정을 삭제했습니다.');
+            loadSchedules();
+          } else {
+            showWsToast((res && res.error) || '삭제에 실패했습니다.', true);
+          }
+        } catch (err) {
+          showWsToast('삭제 중 통신 오류가 발생했습니다.', true);
+        }
+      }
+
+      document.getElementById('btnCalPrev').addEventListener('click', () => {
+        calMonth--;
+        if (calMonth < 0) { calMonth = 11; calYear--; }
+        renderCalendarGrid();
+      });
+      document.getElementById('btnCalNext').addEventListener('click', () => {
+        calMonth++;
+        if (calMonth > 11) { calMonth = 0; calYear++; }
+        renderCalendarGrid();
+      });
+      document.getElementById('btnCalToday').addEventListener('click', () => {
+        calYear = now.getFullYear();
+        calMonth = now.getMonth();
+        calSelectedYmd = todayYmdStr;
+        renderCalendarAll();
+      });
+      document.getElementById('btnOpenScheduleModal').addEventListener('click', () => openScheduleModal(calSelectedYmd, null));
+      document.getElementById('btnAddSelectedDate').addEventListener('click', () => openScheduleModal(calSelectedYmd, null));
+      document.getElementById('btnCloseSchModal').addEventListener('click', closeScheduleModal);
+      document.getElementById('btnCancelSchModal').addEventListener('click', closeScheduleModal);
+      schModal.addEventListener('click', (e) => { if (e.target === schModal) closeScheduleModal(); });
+      document.getElementById('schStartDate').addEventListener('change', (e) => {
+        const endEl = document.getElementById('schEndDate');
+        if (!endEl.value || endEl.value < e.target.value) endEl.value = e.target.value;
+      });
+      document.getElementById('btnDeleteSch').addEventListener('click', () => {
+        const id = document.getElementById('schId').value;
+        if (id) deleteScheduleById(id);
+      });
+
+      document.getElementById('scheduleForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const tok = window.SEWON_AUTH ? window.SEWON_AUTH.getToken() : '';
+        const record = {
+          id: document.getElementById('schId').value.trim(),
+          category: document.getElementById('schCategory').value || '일반',
+          title: document.getElementById('schTitle').value.trim(),
+          startDate: document.getElementById('schStartDate').value,
+          endDate: document.getElementById('schEndDate').value || document.getElementById('schStartDate').value,
+          time: document.getElementById('schTime').value,
+          memo: document.getElementById('schMemo').value.trim()
+        };
+        if (!record.startDate || !record.title) {
+          showWsToast('시작일과 일정 제목을 입력해 주세요.', true);
+          return;
+        }
+        const btn = document.getElementById('btnSaveSch');
+        btn.disabled = true;
+        btn.textContent = '저장 중...';
+        try {
+          const res = await authPost({ type: 'scheduleSave', token: tok, record });
+          if (res && res.ok) {
+            closeScheduleModal();
+            calSelectedYmd = record.startDate;
+            calYear = Number(record.startDate.slice(0, 4));
+            calMonth = Number(record.startDate.slice(5, 7)) - 1;
+            showWsToast(`[${record.title}] 일정을 저장했습니다.`);
+            loadSchedules();
+          } else {
+            showWsToast((res && res.error) || '일정 저장에 실패했습니다. Code.gs 새 버전 배포 상태를 확인해 주세요.', true);
+          }
+        } catch (err) {
+          showWsToast('일정 저장 중 통신 오류가 발생했습니다.', true);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = '일정 저장';
+        }
+      });
+
+      // 달력 관련 클릭/더블클릭 위임
+      document.addEventListener('click', (e) => {
+        const catBtn = e.target.closest('[data-cal-cat]');
+        if (catBtn) {
+          calCatFilter = catBtn.dataset.calCat;
+          renderCalendarAll();
+          return;
+        }
+        const pickBtn = e.target.closest('[data-pick-sch-cat]');
+        if (pickBtn) {
+          selectSchCat(pickBtn.dataset.pickSchCat);
+          return;
+        }
+        const quickAdd = e.target.closest('[data-cal-quick-add]');
+        if (quickAdd) {
+          e.stopPropagation();
+          calSelectedYmd = quickAdd.dataset.calQuickAdd;
+          renderCalendarAll();
+          openScheduleModal(calSelectedYmd, null);
+          return;
+        }
+        const editBtn = e.target.closest('[data-sch-edit]');
+        if (editBtn) {
+          e.stopPropagation();
+          const ev = scheduleEvents.find(x => x.id === editBtn.dataset.schEdit);
+          if (ev) {
+            if (canEditSchedule(ev)) openScheduleModal(ev.startDate, ev);
+            else {
+              calSelectedYmd = ev.startDate;
+              renderCalendarAll();
+            }
+          }
+          return;
+        }
+        const delBtn = e.target.closest('[data-sch-del]');
+        if (delBtn) {
+          e.stopPropagation();
+          deleteScheduleById(delBtn.dataset.schDel);
+          return;
+        }
+        const jumpDate = e.target.closest('[data-cal-jump]');
+        if (jumpDate) {
+          const ymd = jumpDate.dataset.calJump;
+          calSelectedYmd = ymd;
+          calYear = Number(ymd.slice(0, 4));
+          calMonth = Number(ymd.slice(5, 7)) - 1;
+          renderCalendarAll();
+          return;
+        }
+        const dayCell = e.target.closest('[data-cal-day]');
+        if (dayCell) {
+          calSelectedYmd = dayCell.dataset.calDay;
+          renderCalendarGrid();
+          renderSelectedDatePanel();
+        }
+      });
+
+      document.getElementById('calGrid').addEventListener('dblclick', (e) => {
+        const dayCell = e.target.closest('[data-cal-day]');
+        if (dayCell) {
+          calSelectedYmd = dayCell.dataset.calDay;
+          renderCalendarAll();
+          openScheduleModal(calSelectedYmd, null);
+        }
+      });
+
+      renderCalendarAll();
 
       // 모바일 브라우저 주소창/하단바 높이 실시간 보정 (Safari · Chrome · 카톡/네이버 인앱 대응)
       function syncAppHeight() {

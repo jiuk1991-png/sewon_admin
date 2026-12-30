@@ -45,7 +45,7 @@
           <span id="syncBadge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-teal-600/90 text-white">불러오는 중...</span>
         </div>
         <p class="text-xs text-slate-300 mt-1">
-          견적접수 → 도면·CAD·메일·견적서 타임라인 누적 · 첨부파일은 NAS <b>개발실적/연도/품번_품명</b> 폴더에 자동 동기화됩니다.
+          견적접수 → 도면·CAD·메일·견적서 타임라인 누적 · 첨부파일은 NAS <b>개발실적/견적 접수 및 제출/연도년/품번_품명</b> 폴더에 자동 동기화됩니다.
         </p>
       </div>
       <div class="flex items-center gap-2 flex-wrap">
@@ -158,14 +158,19 @@
 
             <div id="detMemoBox" class="hidden rounded-xl bg-white border border-slate-200 px-3 py-2 text-xs font-medium text-slate-600"></div>
 
-            <!-- NAS 폴더 경로 + 빠른 복사 -->
+            <!-- NAS 폴더 경로 + 드라이브 바로열기 + 경로복사 -->
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl bg-indigo-50/70 border border-indigo-200 px-3 py-2 text-[11px]">
-              <div class="font-bold text-indigo-950 truncate">
+              <div class="font-bold text-indigo-950 truncate min-w-0">
                 📂 NAS 자동연동 폴더: <code id="detNasUnc" class="font-mono font-black text-indigo-800"></code>
               </div>
-              <button type="button" onclick="copySelectedNasFolder()" class="self-start sm:self-auto px-2.5 py-1 rounded-lg bg-white hover:bg-indigo-100 border border-indigo-300 text-indigo-800 font-black shrink-0 transition">
-                📋 NAS 폴더 경로복사
-              </button>
+              <div class="flex items-center gap-1.5 shrink-0 flex-wrap">
+                <button type="button" id="btnOpenDriveFolder" onclick="openSelectedDriveFolder()" class="px-2.5 py-1 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-black transition">
+                  ☁️ 드라이브 폴더 열기
+                </button>
+                <button type="button" onclick="copySelectedNasFolder()" class="px-2.5 py-1 rounded-lg bg-white hover:bg-indigo-100 border border-indigo-300 text-indigo-800 font-black transition">
+                  📋 NAS 경로복사
+                </button>
+              </div>
             </div>
 
             <!-- 빠른 진행단계 변경 바 (견적제출 후 보류 / 미채택 1클릭 처리 포함) -->
@@ -268,7 +273,7 @@
         </div>
 
         <div class="rounded-xl bg-indigo-50 border border-indigo-200 px-3 py-2 text-[11px] font-bold text-indigo-950">
-          📁 자동 생성 NAS 폴더 (B안): <code id="pmNasPreview" class="font-mono font-black text-indigo-800">개발실적/2026/품번_품명</code>
+          📁 자동 생성 NAS 폴더: <code id="pmNasPreview" class="font-mono font-black text-indigo-800">개발실적/견적 접수 및 제출/2026년/품번_품명</code>
         </div>
 
         <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
@@ -744,7 +749,7 @@
           memoBox.classList.add('hidden');
         }
 
-        document.getElementById('detNasUnc').textContent = toFullUnc(p.nasFolder || `개발실적/${(p.regDate || todayYmd()).slice(0, 4)}/${p.partNo}_${p.partName}`);
+        document.getElementById('detNasUnc').textContent = toFullUnc(p.nasFolder || `개발실적/견적 접수 및 제출/${(p.regDate || todayYmd()).slice(0, 4)}년/${p.partNo}_${p.partName}`);
 
         // 빠른 진행단계 전환 버튼 (보류/미채택 포함)
         document.getElementById('detStageQuickBar').innerHTML = STAGES.map(s => {
@@ -852,7 +857,36 @@
       window.copySelectedNasFolder = function () {
         const p = projects.find(x => x.devId === selectedDevId);
         if (!p) return;
-        copyUncPath(p.nasFolder || `개발실적/${(p.regDate || todayYmd()).slice(0, 4)}/${p.partNo}_${p.partName}`);
+        copyUncPath(p.nasFolder || `개발실적/견적 접수 및 제출/${(p.regDate || todayYmd()).slice(0, 4)}년/${p.partNo}_${p.partName}`);
+      };
+
+      window.openSelectedDriveFolder = async function () {
+        const p = projects.find(x => x.devId === selectedDevId);
+        if (!p) return;
+        if (p.nasFolderUrl) {
+          window.open(p.nasFolderUrl, '_blank', 'noopener,noreferrer');
+          return;
+        }
+        const btn = document.getElementById('btnOpenDriveFolder');
+        const origTxt = btn ? btn.textContent : '';
+        if (btn) { btn.disabled = true; btn.textContent = '폴더 여는 중...'; }
+        const win = window.open('about:blank', '_blank');
+        try {
+          const res = await postJson({ type: 'devOpenFolder', devId: p.devId });
+          if (res && res.ok && res.url) {
+            p.nasFolderUrl = res.url;
+            if (win) win.location.href = res.url;
+            else window.open(res.url, '_blank', 'noopener,noreferrer');
+          } else {
+            if (win) win.close();
+            showToast((res && res.error) || '드라이브 폴더 열기 실패 — 최신 Code.gs 새 버전 배포가 필요합니다.', true);
+          }
+        } catch (err) {
+          if (win) win.close();
+          showToast('드라이브 폴더 조회 중 통신 오류가 발생했습니다.', true);
+        } finally {
+          if (btn) { btn.disabled = false; btn.textContent = origTxt || '☁️ 드라이브 폴더 열기'; }
+        }
       };
 
       window.openQuoteSubmitModal = function () {
@@ -941,7 +975,7 @@
         const yyyy = (document.getElementById('pmRegDate').value || todayYmd()).slice(0, 4);
         const pNo = (document.getElementById('pmPartNo').value || '품번').trim().replace(/[\\/:*?"<>|]+/g, '_');
         const pNm = (document.getElementById('pmPartName').value || '품명').trim().replace(/[\\/:*?"<>|]+/g, '_');
-        document.getElementById('pmNasPreview').textContent = `개발실적/${yyyy}/${pNo}_${pNm}`;
+        document.getElementById('pmNasPreview').textContent = `개발실적/견적 접수 및 제출/${yyyy}년/${pNo}_${pNm}`;
       };
 
       window.openProjectModal = function (devId) {

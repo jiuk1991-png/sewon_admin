@@ -1117,8 +1117,10 @@
         window.SEWON_PDF.saveElementAsPdf({
           element: '#poDoc',
           fileName: `발주서_${poNo}_${vendor}.pdf`,
-          category: '02_구매발주서',
-          subFolder: orderDate.slice(0, 7),
+          docKey: 'purchase_order',
+          docDate: orderDate,
+          category: '생산관리',
+          subFolder: '구매발주서/' + orderDate.slice(0, 7),
           orientation: 'landscape',
           sourceMenu: 'purchase_order',
           sourceLabel: 'ERP 자동저장',

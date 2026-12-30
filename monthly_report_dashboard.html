@@ -294,8 +294,10 @@
           window.SEWON_PDF.saveElementAsPdf({
             element: '#reportCaptureRoot',
             fileName: `월간생산보고서_${mVal}.pdf`,
-            category: '04_월간생산보고서',
-            subFolder: mVal,
+            docKey: 'monthly_report',
+            docDate: mVal + '-01',
+            category: '생산관리',
+            subFolder: '월간생산보고서/' + mVal.slice(0, 4),
             orientation: 'landscape',
             sourceMenu: 'monthly_report',
             sourceLabel: 'ERP 자동저장',

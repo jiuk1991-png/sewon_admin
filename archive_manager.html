@@ -32,19 +32,22 @@
     <header class="bg-slate-900 text-white rounded-2xl px-4 sm:px-6 py-4 shadow-sm flex flex-col xl:flex-row xl:items-center justify-between gap-3">
       <div>
         <div class="flex items-center gap-2 flex-wrap">
-          <h1 class="text-lg sm:text-xl font-black tracking-tight">📁 사내 자료실 · 시놀로지 NAS 연동</h1>
+          <h1 class="text-lg sm:text-xl font-black tracking-tight">📁 사내 자료실 · 시놀로지 NAS 공용폴더 연동</h1>
           <span id="syncBadge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-teal-600/90 text-white">동기화 중...</span>
         </div>
         <p class="text-xs text-slate-300 mt-1">
-          거래명세표·발주서·생산결재표·월간보고서 PDF 자동 보관 + 일반 파일(도면·성적서·견적서) 업로드 · 시놀로지 <b>Cloud Sync</b> 양방향 동기화
+          NAS 공용폴더 4대 부서(<b>개발실적 · 생산관리 · 영업관리 · 품질관리</b>) 구조 그대로 자동 분류 저장 및 양방향 동기화 조회
         </p>
       </div>
       <div class="flex items-center gap-2 flex-wrap">
+        <button type="button" data-edit-only onclick="openRouteConfigModal()" class="px-3 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-200 text-xs font-black transition">
+          ⚙️ 문서별 저장경로 설정
+        </button>
         <button type="button" onclick="openNasGuide()" class="px-3 py-2 rounded-xl bg-indigo-600/85 hover:bg-indigo-500 text-white text-xs font-black transition">
           🖥️ 시놀로지 NAS 연동 가이드
         </button>
         <a id="btnOpenDriveRoot" href="#" target="_blank" rel="noopener noreferrer" class="hidden px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 text-xs font-extrabold transition">
-          📂 Google Drive 열기 ↗
+          📂 Drive 열기 ↗
         </a>
         <button type="button" onclick="loadArchive()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-extrabold transition">
           🔄 NAS·드라이브 동기화
@@ -78,26 +81,40 @@
       <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
         <div class="text-xs font-bold text-slate-500">🖥️ NAS 동기화 유입</div>
         <div id="kpiNasSync" class="text-2xl font-black text-indigo-700 mt-1 tabular">0건</div>
-        <div class="text-[11px] font-bold text-slate-400 mt-0.5">사내 NAS 폴더 → 자동 조회</div>
+        <div class="text-[11px] font-bold text-slate-400 mt-0.5">사내 NAS 공용폴더 → 자동 조회</div>
       </div>
     </section>
 
-    <!-- 카테고리 필터 + 검색 + 테이블 -->
+    <!-- 현재 ERP 자동 PDF 저장경로 요약 바 -->
+    <section class="bg-white rounded-2xl border border-slate-200 px-4 py-3 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 text-xs">
+      <div class="flex items-center gap-2 flex-wrap">
+        <span class="font-black text-slate-800 shrink-0">📌 ERP 자동 PDF 저장경로:</span>
+        <div id="routeSummaryChips" class="flex flex-wrap items-center gap-1.5"></div>
+      </div>
+      <button type="button" data-edit-only onclick="openRouteConfigModal()" class="self-start lg:self-auto px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 font-black text-[11px] shrink-0 transition">
+        ⚙️ 경로 변경
+      </button>
+    </section>
+
+    <!-- 대분류(부서) 필터 + 하위폴더 필터 + 검색 + 테이블 -->
     <section class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
-      <!-- 폴더(분류) 필터 알약 -->
+      <!-- 4대 부서 대분류 알약 -->
       <div id="categoryFilterBar" class="flex flex-wrap items-center gap-1.5"></div>
 
-      <!-- 검색 & 경로 필터 -->
-      <div class="flex flex-col md:flex-row md:items-center justify-between gap-2.5 pt-1 border-t border-slate-100">
+      <!-- 하위폴더 · 등록경로 · 검색 필터 -->
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 pt-1 border-t border-slate-100">
         <div class="flex flex-wrap items-center gap-2 text-xs">
+          <select id="subFolderFilter" onchange="renderTable()" class="border border-slate-300 rounded-xl px-3 py-1.5 font-bold bg-slate-50 max-w-[240px]">
+            <option value="all">업무유형(하위폴더): 전체</option>
+          </select>
           <select id="sourceFilter" onchange="renderTable()" class="border border-slate-300 rounded-xl px-3 py-1.5 font-bold bg-slate-50">
             <option value="all">등록경로: 전체</option>
             <option value="ERP 자동저장">⚡ ERP 자동저장</option>
             <option value="ERP 업로드">⬆️ ERP 업로드</option>
             <option value="NAS 동기화">🖥️ NAS 동기화</option>
           </select>
-          <input id="searchInput" type="text" oninput="renderTable()" placeholder="파일명 · 하위폴더(YYYY-MM) · 작성자 · 비고 검색"
-            class="border border-slate-300 rounded-xl px-3 py-1.5 font-bold w-72 focus:outline-none focus:border-teal-500" />
+          <input id="searchInput" type="text" oninput="renderTable()" placeholder="파일명 · 업무폴더 · 작성자 · 비고 검색"
+            class="border border-slate-300 rounded-xl px-3 py-1.5 font-bold w-64 sm:w-72 focus:outline-none focus:border-teal-500" />
         </div>
         <div class="flex items-center gap-2 text-[11px] font-bold text-slate-400">
           <span id="filteredMeta" class="tabular">표시 0건</span>
@@ -111,7 +128,7 @@
         <table class="w-full text-xs border-collapse min-w-[960px]">
           <thead>
             <tr class="bg-slate-800 text-white">
-              <th class="py-2.5 px-3 text-left rounded-tl-xl w-44">폴더 (분류 / 경로)</th>
+              <th class="py-2.5 px-3 text-left rounded-tl-xl w-52">부서 / 업무폴더 경로</th>
               <th class="py-2.5 px-3 text-left">파일명 · 비고</th>
               <th class="py-2.5 px-3 text-center w-28">등록경로</th>
               <th class="py-2.5 px-3 text-right w-20">크기</th>
@@ -128,6 +145,65 @@
     </section>
   </div>
 
+  <!-- ==================== 문서별 저장경로 설정 모달 ==================== -->
+  <div id="routeConfigModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-4xl overflow-hidden my-auto">
+      <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between">
+        <div>
+          <h3 class="text-sm sm:text-base font-black">⚙️ 문서별 NAS 저장경로 설정</h3>
+          <p class="text-[11px] text-slate-300 mt-0.5">우리 회사 NAS 공용폴더의 실제 부서명·업무폴더명을 입력하면 ERP PDF 저장 시 해당 폴더로 바로 저장됩니다.</p>
+        </div>
+        <button type="button" onclick="closeRouteConfigModal()" class="text-slate-400 hover:text-white text-xl font-black leading-none">&times;</button>
+      </div>
+
+      <form onsubmit="submitRouteConfig(event)" class="p-5 space-y-5 text-xs max-h-[82vh] overflow-y-auto">
+        <!-- 1. ERP 4대 자동저장 문서 경로 -->
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h4 class="text-sm font-black text-slate-900">1. ERP 4대 서류 자동 PDF 저장 경로</h4>
+            <span class="text-[11px] font-bold text-slate-400">하위폴더는 <code>/</code> 로 여러 단계 입력 가능 (예: <code>발주관리/구매발주서</code>)</span>
+          </div>
+          <div class="overflow-x-auto border border-slate-200 rounded-2xl">
+            <table class="w-full text-xs border-collapse min-w-[740px]">
+              <thead>
+                <tr class="bg-slate-100 text-slate-700 border-b border-slate-200">
+                  <th class="py-2 px-3 text-left w-36">ERP 서류</th>
+                  <th class="py-2 px-3 text-left w-32">대분류 (부서)</th>
+                  <th class="py-2 px-3 text-left">업무유형 하위폴더 (NAS 폴더명)</th>
+                  <th class="py-2 px-3 text-left w-36">날짜 하위폴더</th>
+                  <th class="py-2 px-3 text-left w-52">저장 경로 미리보기</th>
+                </tr>
+              </thead>
+              <tbody id="cfgErpRows" class="divide-y divide-slate-200 bg-white"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 2. 일반 파일 업로드용 자주 쓰는 부서/업무 폴더 프리셋 -->
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between">
+            <div>
+              <h4 class="text-sm font-black text-slate-900">2. 일반 업로드용 자주 쓰는 NAS 폴더 프리셋</h4>
+              <div class="text-[11px] font-bold text-slate-500">파일 업로드 창에서 1클릭으로 선택할 수 있는 부서/업무 폴더를 자유롭게 추가·관리합니다.</div>
+            </div>
+            <button type="button" onclick="addPresetRouteRow()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-black text-[11px]">+ 폴더 프리셋 추가</button>
+          </div>
+          <div id="cfgPresetRows" class="space-y-2"></div>
+        </div>
+
+        <label class="flex items-center gap-2 rounded-xl bg-teal-50 border border-teal-200 px-3.5 py-2.5 cursor-pointer font-extrabold text-teal-900">
+          <input id="chkCreateFoldersNow" type="checkbox" checked class="accent-teal-600 w-4 h-4" />
+          <span>저장할 때 위 부서/업무 폴더를 Google Drive에 즉시 생성하기 (NAS Cloud Sync에도 바로 반영됩니다)</span>
+        </label>
+
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" onclick="closeRouteConfigModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold">취소</button>
+          <button type="submit" id="btnSaveRouteConfig" class="px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-black shadow-sm">구글시트 저장</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- ==================== 일반 파일 업로드 모달 ==================== -->
   <div id="uploadModal" class="hidden fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs items-center justify-center p-3 sm:p-4 overflow-y-auto">
     <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-lg overflow-hidden my-auto">
@@ -136,22 +212,22 @@
         <button type="button" onclick="closeUploadModal()" class="text-slate-400 hover:text-white text-lg font-black leading-none">&times;</button>
       </div>
       <form onsubmit="submitUploadForm(event)" class="p-5 space-y-4 text-xs">
+        <div>
+          <label class="block font-extrabold text-slate-700 mb-1">빠른 폴더 선택 (저장된 업무 프리셋)</label>
+          <select id="upPresetSelect" onchange="applyUploadPreset(this.value)" class="w-full border border-indigo-200 rounded-xl px-3 py-2 font-extrabold bg-indigo-50/60 text-indigo-950">
+            <option value="">-- 직접 입력 또는 아래 프리셋에서 선택 --</option>
+          </select>
+        </div>
+
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label class="block font-extrabold text-slate-700 mb-1">보관 폴더 (분류) *</label>
-            <select id="upCategory" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-extrabold bg-slate-50">
-              <option value="06_도면·작업표준">06_도면·작업표준</option>
-              <option value="05_품질·성적서">05_품질·성적서</option>
-              <option value="07_일반·견적서">07_일반·견적서</option>
-              <option value="01_거래명세표">01_거래명세표</option>
-              <option value="02_구매발주서">02_구매발주서</option>
-              <option value="03_생산계획결재표">03_생산계획결재표</option>
-              <option value="04_월간생산보고서">04_월간생산보고서</option>
-            </select>
+            <label class="block font-extrabold text-slate-700 mb-1">대분류 (부서 폴더) *</label>
+            <input id="upCategory" list="deptFolderPresets" type="text" required value="생산관리" placeholder="예: 개발실적, 생산관리, 영업관리, 품질관리"
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 font-extrabold bg-slate-50 focus:outline-none focus:border-teal-500" />
           </div>
           <div>
-            <label class="block font-extrabold text-slate-700 mb-1">하위 폴더 (선택)</label>
-            <input id="upSubFolder" type="text" placeholder="예: 2026-12 또는 품번/고객사"
+            <label class="block font-extrabold text-slate-700 mb-1">업무유형 / 하위폴더</label>
+            <input id="upSubFolder" list="discoveredSubPresets" type="text" placeholder="예: 검사성적서/2026-12"
               class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold focus:outline-none focus:border-teal-500" />
           </div>
         </div>
@@ -173,7 +249,7 @@
         <div id="upFileList" class="space-y-1.5 max-h-36 overflow-y-auto"></div>
 
         <div class="rounded-xl bg-indigo-50 border border-indigo-200 px-3 py-2 text-[11px] font-bold text-indigo-900 leading-relaxed">
-          💡 <b>15MB를 초과하는 대용량 도면·영상</b>은 사내 PC에서 시놀로지 NAS 공유폴더(<code>세원ERP_자료실</code>)에 직접 넣으시면 Cloud Sync로 자동 동기화되어 이곳에서 바로 조회됩니다.
+          💡 <b>15MB 초과 대용량 파일(3D CAD·영상)</b>은 사내 PC에서 시놀로지 NAS 공용폴더에 직접 넣으시면 Cloud Sync를 통해 이곳 자료실에 자동 표시됩니다.
         </div>
 
         <div id="upProgressBox" class="hidden rounded-xl bg-teal-50 border border-teal-200 px-3 py-2 text-teal-900 font-extrabold text-center"></div>
@@ -191,18 +267,17 @@
     <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-2xl overflow-hidden my-auto">
       <div class="px-5 py-4 bg-indigo-950 text-white flex items-center justify-between">
         <div>
-          <h3 class="text-sm sm:text-base font-black">🖥️ 시놀로지 NAS × 세원 ERP 자료실 5분 연동 가이드</h3>
-          <p class="text-[11px] text-indigo-200 mt-0.5">외부 포트 개방 없이 안전하게 실시간 양방향 동기화하는 공식 방법 (Cloud Sync)</p>
+          <h3 class="text-sm sm:text-base font-black">🖥️ 시놀로지 NAS 공용폴더 × 세원 ERP 연동 가이드</h3>
+          <p class="text-[11px] text-indigo-200 mt-0.5">공용폴더(개발실적 · 생산관리 · 영업관리 · 품질관리) 그대로 실시간 양방향 동기화</p>
         </div>
         <button type="button" onclick="closeNasGuide()" class="text-indigo-200 hover:text-white text-xl font-black leading-none">&times;</button>
       </div>
       <div class="p-5 space-y-4 text-xs max-h-[82vh] overflow-y-auto leading-relaxed">
         <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 space-y-1.5">
-          <div class="font-black text-slate-900 text-sm">연동 구조 한눈에 보기</div>
-          <div class="font-bold text-slate-600">
-            ① ERP에서 <b>「자료실 PDF 저장」</b> 클릭 → Google Drive <code>세원테크_ERP_자료실</code> 폴더에 자동 저장<br/>
-            ② 시놀로지 NAS의 <b>Cloud Sync</b>가 수 초~1분 내에 사내 NAS 공유폴더로 자동 복사<br/>
-            ③ 반대로 직원이 사내 PC에서 <b>NAS 폴더에 도면·성적서·견적서</b>를 넣으면 → Google Drive로 올라가 ERP 자료실에서 즉시 검색·열람 가능!
+          <div class="font-black text-slate-900 text-sm">먼저 확인: NAS 공용폴더 전체 용량에 따른 2가지 선택</div>
+          <div class="font-bold text-slate-600 space-y-1">
+            <div>• <b>방법 A (공용폴더 전체 &lt; 15GB, 가장 간편):</b> NAS <code>/공용폴더</code> ↔ Drive <code>/세원테크_ERP_자료실</code> 을 <b>딱 1번만 통째로 연결</b>! 하위의 <code>개발실적·생산관리·영업관리·품질관리</code> 전체가 자동 동기화됩니다.</div>
+            <div>• <b>방법 B (공용폴더 전체 &gt; 15GB):</b> Cloud Sync 안에서 필요한 업무 폴더만 골라 매핑하거나, Google One(100GB, 월 2,400원) 확장 후 방법 A처럼 통째로 연결하세요.</div>
           </div>
         </div>
 
@@ -210,34 +285,25 @@
           <li class="flex gap-3">
             <span class="w-6 h-6 rounded-full bg-indigo-600 text-white flex items-center justify-center font-black shrink-0">1</span>
             <div>
-              <div class="font-black text-slate-900">시놀로지 DSM에서 「Cloud Sync」 앱 설치 (무료)</div>
-              <div class="text-slate-600 mt-0.5">시놀로지 NAS 관리화면(DSM) → <b>패키지 센터</b> → <code>Cloud Sync</code> 검색 후 설치합니다.</div>
+              <div class="font-black text-slate-900">ERP 「⚙️ 문서별 저장경로 설정」에서 NAS 업무폴더명 맞추기</div>
+              <div class="text-slate-600 mt-0.5">상단 <b>⚙️ 문서별 저장경로 설정</b>에서 거래명세표·발주서·결재표·보고서가 들어갈 실제 NAS 하위폴더 이름(예: <code>영업관리/거래명세표</code>, <code>생산관리/구매발주서</code>)을 맞춰 저장합니다.</div>
             </div>
           </li>
           <li class="flex gap-3">
             <span class="w-6 h-6 rounded-full bg-indigo-600 text-white flex items-center justify-center font-black shrink-0">2</span>
             <div>
-              <div class="font-black text-slate-900">Google Drive 계정 연결</div>
-              <div class="text-slate-600 mt-0.5">Cloud Sync 실행 → 클라우드 공급자에서 <b>Google Drive</b> 선택 → 세원 ERP 구글시트 계정(<code>jiuk1991@gmail.com</code>)으로 로그인 및 허용 클릭.</div>
+              <div class="font-black text-slate-900">시놀로지 DSM에서 「Cloud Sync」 앱 설치 (무료)</div>
+              <div class="text-slate-600 mt-0.5">시놀로지 관리화면(DSM) → <b>패키지 센터</b> → <code>Cloud Sync</code> 설치 후 실행 → <b>Google Drive</b> 선택 → <code>jiuk1991@gmail.com</code> 로그인.</div>
             </div>
           </li>
           <li class="flex gap-3">
             <span class="w-6 h-6 rounded-full bg-indigo-600 text-white flex items-center justify-center font-black shrink-0">3</span>
             <div>
-              <div class="font-black text-slate-900">로컬(NAS) 폴더 ↔ 원격(Google Drive) 폴더 지정</div>
+              <div class="font-black text-slate-900">로컬(NAS 공용폴더) ↔ 원격(Google Drive) 연결</div>
               <div class="text-slate-600 mt-0.5">
-                • <b>로컬 경로 (NAS)</b>: 사내에서 쓰실 공유폴더 선택 (예: <code>/공유폴더/세원ERP_자료실</code>)<br/>
-                • <b>원격 경로 (Google Drive)</b>: <code>/세원테크_ERP_자료실</code> 폴더 선택 *(이 자료실 화면을 1번만 열면 자동 생성됩니다)*
-              </div>
-            </div>
-          </li>
-          <li class="flex gap-3">
-            <span class="w-6 h-6 rounded-full bg-indigo-600 text-white flex items-center justify-center font-black shrink-0">4</span>
-            <div>
-              <div class="font-black text-slate-900">동기화 방향을 「양방향」으로 설정 후 완료</div>
-              <div class="text-slate-600 mt-0.5">
-                동기화 방향: <b>양방향</b> 선택 → 적용 클릭.<br/>
-                이후 NAS 공유폴더 안에 생성된 <code>01_거래명세표</code> ~ <code>07_일반·견적서</code> 폴더에 파일을 넣으면 ERP 자료실에서도 <b>🔄 NAS·드라이브 동기화</b> 클릭 시 바로 검색·열람됩니다!
+                • <b>로컬 경로 (NAS)</b>: <code>/공용폴더</code> (하위에 개발실적·생산관리·영업관리·품질관리가 있는 폴더)<br/>
+                • <b>원격 경로 (Google Drive)</b>: <code>/세원테크_ERP_자료실</code><br/>
+                • <b>동기화 방향</b>: <b>양방향</b> 선택 → 적용 클릭!
               </div>
             </div>
           </li>
@@ -254,24 +320,37 @@
     </div>
   </div>
 
+  <datalist id="deptFolderPresets">
+    <option value="개발실적"></option>
+    <option value="생산관리"></option>
+    <option value="영업관리"></option>
+    <option value="품질관리"></option>
+  </datalist>
+  <datalist id="discoveredSubPresets"></datalist>
+
   <div id="toast" class="fixed bottom-5 right-5 z-50 hidden bg-slate-900 text-white px-4 py-2.5 rounded-xl text-xs font-extrabold shadow-lg"></div>
 
   <script>
     (function () {
       const GOOGLE_SHEET_URL = 'https://script.google.com/macros/s/AKfycbxuJ_5DnbLc4sFoU_wkjVOLKZY1jpf5_fq_CnoszyJKvMjQBHWpZQiIRxFYJlhtHm1LBw/exec';
-      const MAX_FILE_BYTES = 15 * 1024 * 1024; // 15MB
-      const DEFAULT_CATEGORIES = [
-        '01_거래명세표',
-        '02_구매발주서',
-        '03_생산계획결재표',
-        '04_월간생산보고서',
-        '05_품질·성적서',
-        '06_도면·작업표준',
-        '07_일반·견적서'
+      const MAX_FILE_BYTES = 15 * 1024 * 1024;
+      const DEFAULT_DEPTS = ['개발실적', '생산관리', '영업관리', '품질관리'];
+      const ERP_DOC_KEYS = ['shipping', 'purchase_order', 'production', 'monthly_report'];
+      const DEFAULT_ROUTES = [
+        { docKey: 'shipping', label: '거래명세표 PDF', dept: '영업관리', taskPath: '거래명세표', dateRule: 'YYYY-MM', memo: '출하 등록 & 거래명세표 자동저장' },
+        { docKey: 'purchase_order', label: '구매 발주서 PDF', dept: '생산관리', taskPath: '구매발주서', dateRule: 'YYYY-MM', memo: '구매 발주 관리(QP-073-02) 자동저장' },
+        { docKey: 'production', label: '주간 생산결재표 PDF', dept: '생산관리', taskPath: '생산계획결재표', dateRule: 'YYYY-MM', memo: '생산현황판 A4 결재표 자동저장' },
+        { docKey: 'monthly_report', label: '월간 생산보고서 PDF', dept: '생산관리', taskPath: '월간생산보고서', dateRule: 'YYYY', memo: '월간 생산실적 보고서 자동저장' },
+        { docKey: 'preset_dev', label: '일반업무 폴더', dept: '개발실적', taskPath: '도면·개발자료', dateRule: 'NONE', memo: '도면 · 신제품 개발 자료' },
+        { docKey: 'preset_qa', label: '일반업무 폴더', dept: '품질관리', taskPath: '검사성적서', dateRule: 'YYYY-MM', memo: '품질 성적서 · 불량 분석 자료' },
+        { docKey: 'preset_sales', label: '일반업무 폴더', dept: '영업관리', taskPath: '견적서·계약서', dateRule: 'NONE', memo: '고객사 견적 · 계약 자료' }
       ];
 
       let allFiles = [];
-      let categories = DEFAULT_CATEGORIES.slice();
+      let categories = DEFAULT_DEPTS.slice();
+      let discoveredFolders = [];
+      let routes = DEFAULT_ROUTES.map(r => Object.assign({}, r));
+      let draftRoutes = [];
       let activeCategory = 'all';
       let selectedUploadFiles = [];
       let isPreviewMode = false;
@@ -294,6 +373,28 @@
         el.classList.remove('hidden');
         clearTimeout(el._t);
         el._t = setTimeout(() => el.classList.add('hidden'), 3400);
+      }
+
+      function formatRoutePreview(r) {
+        const nowYm = new Date().toISOString().slice(0, 7);
+        const nowY = nowYm.slice(0, 4);
+        const parts = [r.dept || '생산관리'];
+        if (r.taskPath) parts.push(r.taskPath);
+        if (r.dateRule === 'YYYY-MM') parts.push(nowYm);
+        else if (r.dateRule === 'YYYY') parts.push(nowY);
+        return parts.join('/');
+      }
+
+      function renderRouteSummaryBar() {
+        const box = document.getElementById('routeSummaryChips');
+        const erpList = ERP_DOC_KEYS.map(k => routes.find(r => r.docKey === k) || DEFAULT_ROUTES.find(r => r.docKey === k));
+        box.innerHTML = erpList.map(r => `
+          <span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 border border-slate-200 text-[11px] font-bold text-slate-700">
+            <b class="text-slate-900">${esc(r.label.replace(' PDF', ''))}</b>
+            <span class="text-slate-400">→</span>
+            <code class="text-teal-800 font-extrabold">${esc(formatRoutePreview(r))}</code>
+          </span>
+        `).join('');
       }
 
       function extBadge(ext) {
@@ -320,20 +421,53 @@
         });
 
         const bar = document.getElementById('categoryFilterBar');
-        const pills = [{ key: 'all', label: '전체 폴더' }].concat(categories.map(c => ({ key: c, label: c })));
+        const pills = [{ key: 'all', label: '전체 공용폴더' }].concat(categories.map(c => ({ key: c, label: c })));
         bar.innerHTML = pills.map(p => {
           const isAct = activeCategory === p.key;
           const cnt = counts[p.key] || 0;
-          return `<button type="button" onclick="setCategory('${esc(p.key)}')" class="cat-pill ${isAct ? 'active' : 'bg-slate-50 text-slate-700 hover:bg-slate-100'} px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-extrabold transition inline-flex items-center gap-1.5">
+          return `<button type="button" onclick="setCategory('${esc(p.key)}')" class="cat-pill ${isAct ? 'active' : 'bg-slate-50 text-slate-700 hover:bg-slate-100'} px-3.5 py-1.5 rounded-xl border border-slate-200 text-xs font-extrabold transition inline-flex items-center gap-1.5">
             <span>${esc(p.label)}</span>
             <span class="px-1.5 py-0.2 rounded-full text-[10px] font-black ${isAct ? 'bg-white/25 text-white' : 'bg-slate-200/80 text-slate-600'} tabular">${cnt}</span>
           </button>`;
         }).join('');
       }
 
+      function renderSubFolderFilterOptions() {
+        const sel = document.getElementById('subFolderFilter');
+        const prev = sel.value;
+        const subSet = new Set();
+        allFiles.forEach(f => {
+          if (activeCategory !== 'all' && f.category !== activeCategory) return;
+          if (f.subFolder) {
+            const firstSeg = f.subFolder.split('/')[0];
+            subSet.add(firstSeg);
+            if (f.subFolder !== firstSeg) subSet.add(f.subFolder);
+          }
+        });
+        const sorted = Array.from(subSet).sort();
+        sel.innerHTML = '<option value="all">업무유형(하위폴더): 전체</option>' +
+          sorted.map(s => `<option value="${esc(s)}">📁 ${esc(s)}</option>`).join('');
+        if (prev && sorted.includes(prev)) sel.value = prev;
+        else sel.value = 'all';
+      }
+
+      function syncFolderDatalists() {
+        const deptSet = new Set(DEFAULT_DEPTS.concat(categories).concat(routes.map(r => r.dept).filter(Boolean)));
+        document.getElementById('deptFolderPresets').innerHTML = Array.from(deptSet).map(d => `<option value="${esc(d)}"></option>`).join('');
+
+        const subSet = new Set();
+        routes.forEach(r => { if (r.taskPath) subSet.add(r.taskPath); });
+        discoveredFolders.forEach(full => {
+          const idx = full.indexOf('/');
+          if (idx > 0) subSet.add(full.slice(idx + 1));
+        });
+        document.getElementById('discoveredSubPresets').innerHTML = Array.from(subSet).sort().map(s => `<option value="${esc(s)}"></option>`).join('');
+      }
+
       window.setCategory = function (cat) {
         activeCategory = cat;
         renderCategoryPills();
+        renderSubFolderFilterOptions();
         renderTable();
       };
 
@@ -353,9 +487,11 @@
       window.renderTable = function () {
         const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
         const srcF = document.getElementById('sourceFilter').value;
+        const subF = document.getElementById('subFolderFilter').value;
 
         const list = allFiles.filter(f => {
           if (activeCategory !== 'all' && f.category !== activeCategory) return false;
+          if (subF !== 'all' && !(f.subFolder === subF || (f.subFolder || '').startsWith(subF + '/'))) return false;
           if (srcF !== 'all' && f.source !== srcF) return false;
           if (q) {
             const hay = `${f.fileName} ${f.category} ${f.subFolder} ${f.uploader} ${f.memo} ${f.source}`.toLowerCase();
@@ -375,7 +511,7 @@
           <tr class="hover:bg-slate-50">
             <td class="py-2.5 px-3 whitespace-nowrap">
               <div class="font-black text-slate-800">${esc(f.category)}</div>
-              ${f.subFolder ? `<div class="text-[10px] font-bold text-slate-400">↳ ${esc(f.subFolder)}</div>` : ''}
+              ${f.subFolder ? `<div class="text-[10px] font-bold text-slate-500">↳ ${esc(f.subFolder)}</div>` : ''}
             </td>
             <td class="py-2.5 px-3">
               <div class="flex items-center gap-1.5 flex-wrap">
@@ -408,26 +544,27 @@
           if (!res || !res.ok || !Array.isArray(res.files)) {
             isPreviewMode = true;
             allFiles = [];
+            renderRouteSummaryBar();
             renderKpis();
             renderCategoryPills();
+            renderSubFolderFilterOptions();
+            syncFolderDatalists();
             renderTable();
             document.getElementById('syncBadge').textContent = 'Code.gs 배포 필요';
             const b = document.getElementById('infoBanner');
             b.className = 'rounded-2xl border px-4 py-3 text-xs font-bold bg-amber-50 border-amber-300 text-amber-950';
-            b.innerHTML = '⚠️ Google Apps Script에 <code>archiveList</code> API가 아직 배포되지 않았습니다. <b>Code.gs 새 버전 배포</b> 후 새로고침하시면 Google Drive <code>세원테크_ERP_자료실</code> 폴더가 자동 생성되어 시놀로지 NAS와 연동됩니다.';
+            b.innerHTML = '⚠️ Google Apps Script에 <code>archiveList</code> API가 아직 배포되지 않았습니다. <b>Code.gs 새 버전 배포</b> 후 새로고침하시면 Google Drive <code>세원테크_ERP_자료실</code>(개발실적·생산관리·영업관리·품질관리)이 자동 연동됩니다.';
             b.classList.remove('hidden');
             return;
           }
 
           isPreviewMode = false;
           allFiles = res.files;
-          categories = Array.isArray(res.categories) && res.categories.length ? res.categories : DEFAULT_CATEGORIES.slice();
-
-          // 업로드 분류 셀렉트도 최신 폴더 목록 반영
-          const catSel = document.getElementById('upCategory');
-          const prevCat = catSel.value;
-          catSel.innerHTML = categories.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
-          if (prevCat && categories.includes(prevCat)) catSel.value = prevCat;
+          categories = Array.isArray(res.categories) && res.categories.length ? res.categories : DEFAULT_DEPTS.slice();
+          discoveredFolders = Array.isArray(res.discoveredFolders) ? res.discoveredFolders : [];
+          if (Array.isArray(res.routes) && res.routes.length) {
+            routes = res.routes;
+          }
 
           const rootBtn = document.getElementById('btnOpenDriveRoot');
           if (res.rootFolderUrl) {
@@ -438,12 +575,156 @@
           document.getElementById('syncBadge').textContent = `Drive·NAS 동기화됨 (${allFiles.length}건)`;
           document.getElementById('lastSyncMeta').textContent = `동기화: ${res.updatedAt || ''}`;
           document.getElementById('infoBanner').classList.add('hidden');
+
+          renderRouteSummaryBar();
           renderKpis();
           renderCategoryPills();
+          renderSubFolderFilterOptions();
+          syncFolderDatalists();
           renderTable();
         } catch (err) {
           document.getElementById('syncBadge').textContent = '연결 오류';
           showToast('자료실 목록을 불러오지 못했습니다.', true);
+        }
+      };
+
+      // ==================== 문서별 저장경로 설정 모달 ====================
+      function renderRouteConfigModal() {
+        const erpBody = document.getElementById('cfgErpRows');
+        const erpItems = draftRoutes.filter(r => ERP_DOC_KEYS.includes(r.docKey));
+        erpBody.innerHTML = erpItems.map(r => {
+          const idx = draftRoutes.indexOf(r);
+          return `
+            <tr>
+              <td class="py-2 px-3 font-black text-slate-900 whitespace-nowrap">${esc(r.label)}</td>
+              <td class="py-2 px-2">
+                <input list="deptFolderPresets" type="text" value="${esc(r.dept)}" oninput="updateDraftRoute(${idx}, 'dept', this.value)"
+                  class="w-full border border-slate-300 rounded-lg px-2 py-1.5 font-extrabold bg-slate-50 focus:outline-none focus:border-teal-500" />
+              </td>
+              <td class="py-2 px-2">
+                <input list="discoveredSubPresets" type="text" value="${esc(r.taskPath)}" oninput="updateDraftRoute(${idx}, 'taskPath', this.value)" placeholder="예: 구매발주서"
+                  class="w-full border border-slate-300 rounded-lg px-2 py-1.5 font-bold focus:outline-none focus:border-teal-500" />
+              </td>
+              <td class="py-2 px-2">
+                <select onchange="updateDraftRoute(${idx}, 'dateRule', this.value)" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 font-bold bg-slate-50">
+                  <option value="YYYY-MM" ${r.dateRule === 'YYYY-MM' ? 'selected' : ''}>월별 (YYYY-MM)</option>
+                  <option value="YYYY" ${r.dateRule === 'YYYY' ? 'selected' : ''}>연도별 (YYYY)</option>
+                  <option value="NONE" ${r.dateRule === 'NONE' ? 'selected' : ''}>없음 (바로 저장)</option>
+                </select>
+              </td>
+              <td class="py-2 px-3">
+                <code id="cfgPreview_${idx}" class="text-[11px] font-extrabold text-teal-800 bg-teal-50 px-2 py-1 rounded-lg block truncate">${esc(formatRoutePreview(r))}</code>
+              </td>
+            </tr>
+          `;
+        }).join('');
+
+        const presetBox = document.getElementById('cfgPresetRows');
+        const presets = draftRoutes.filter(r => !ERP_DOC_KEYS.includes(r.docKey));
+        if (presets.length === 0) {
+          presetBox.innerHTML = `<div class="text-center py-4 text-slate-400 font-bold border border-dashed border-slate-200 rounded-xl">등록된 일반 업무 폴더 프리셋이 없습니다.</div>`;
+          return;
+        }
+        presetBox.innerHTML = presets.map(r => {
+          const idx = draftRoutes.indexOf(r);
+          return `
+            <div class="grid grid-cols-12 gap-2 items-center bg-slate-50 border border-slate-200 rounded-xl p-2">
+              <input list="deptFolderPresets" type="text" value="${esc(r.dept)}" oninput="updateDraftRoute(${idx}, 'dept', this.value)" placeholder="부서 (예: 개발실적)"
+                class="col-span-3 border border-slate-300 bg-white rounded-lg px-2.5 py-1.5 font-extrabold" />
+              <input list="discoveredSubPresets" type="text" value="${esc(r.taskPath)}" oninput="updateDraftRoute(${idx}, 'taskPath', this.value)" placeholder="업무유형 폴더 (예: 도면·개발자료)"
+                class="col-span-4 border border-slate-300 bg-white rounded-lg px-2.5 py-1.5 font-bold" />
+              <input type="text" value="${esc(r.memo)}" oninput="updateDraftRoute(${idx}, 'memo', this.value)" placeholder="설명 (선택)"
+                class="col-span-3 border border-slate-300 bg-white rounded-lg px-2.5 py-1.5 font-medium" />
+              <button type="button" onclick="removePresetRouteRow(${idx})" class="col-span-2 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-black">삭제</button>
+            </div>
+          `;
+        }).join('');
+      }
+
+      window.openRouteConfigModal = function () {
+        draftRoutes = routes.map(r => Object.assign({}, r));
+        // 4개 ERP 문서 키 보장
+        ERP_DOC_KEYS.forEach(k => {
+          if (!draftRoutes.some(r => r.docKey === k)) {
+            const def = DEFAULT_ROUTES.find(d => d.docKey === k);
+            if (def) draftRoutes.unshift(Object.assign({}, def));
+          }
+        });
+        renderRouteConfigModal();
+        const m = document.getElementById('routeConfigModal');
+        m.classList.remove('hidden');
+        m.classList.add('flex');
+      };
+
+      window.closeRouteConfigModal = function () {
+        const m = document.getElementById('routeConfigModal');
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+      };
+
+      window.updateDraftRoute = function (idx, field, val) {
+        if (!draftRoutes[idx]) return;
+        draftRoutes[idx][field] = val;
+        const prevEl = document.getElementById('cfgPreview_' + idx);
+        if (prevEl) prevEl.textContent = formatRoutePreview(draftRoutes[idx]);
+      };
+
+      window.addPresetRouteRow = function () {
+        draftRoutes.push({
+          docKey: 'preset_' + Date.now(),
+          label: '일반업무 폴더',
+          dept: '개발실적',
+          taskPath: '',
+          dateRule: 'NONE',
+          memo: ''
+        });
+        renderRouteConfigModal();
+      };
+
+      window.removePresetRouteRow = function (idx) {
+        draftRoutes.splice(idx, 1);
+        renderRouteConfigModal();
+      };
+
+      window.submitRouteConfig = async function (e) {
+        e.preventDefault();
+        if (isPreviewMode) {
+          routes = draftRoutes.map(r => Object.assign({}, r));
+          renderRouteSummaryBar();
+          closeRouteConfigModal();
+          showToast('미리보기 화면에 반영되었습니다. Code.gs 새 버전 배포 후 시트에 저장됩니다.');
+          return;
+        }
+        const btn = document.getElementById('btnSaveRouteConfig');
+        btn.disabled = true;
+        btn.textContent = '저장 중...';
+        try {
+          const resp = await fetch(GOOGLE_SHEET_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            redirect: 'follow',
+            body: JSON.stringify({
+              type: 'archiveConfigSave',
+              token: window.SEWON_AUTH ? window.SEWON_AUTH.getToken() : '',
+              routes: draftRoutes,
+              createFoldersNow: document.getElementById('chkCreateFoldersNow').checked
+            })
+          });
+          const res = await resp.json();
+          if (res && res.ok) {
+            if (Array.isArray(res.routes)) routes = res.routes;
+            closeRouteConfigModal();
+            renderRouteSummaryBar();
+            showToast('문서별 저장경로 설정을 저장했습니다! 이제 모든 PDF 자동저장에 즉시 반영됩니다.');
+            loadArchive();
+          } else {
+            showToast((res && res.error) || '저장 권한이 없거나 저장에 실패했습니다.', true);
+          }
+        } catch (err) {
+          showToast('저장 중 통신 오류가 발생했습니다.', true);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = '구글시트 저장';
         }
       };
 
@@ -452,15 +733,33 @@
         selectedUploadFiles = [];
         document.getElementById('upFileInput').value = '';
         document.getElementById('upMemo').value = '';
-        document.getElementById('upSubFolder').value = new Date().toISOString().slice(0, 7);
-        if (activeCategory !== 'all' && categories.includes(activeCategory)) {
-          document.getElementById('upCategory').value = activeCategory;
-        }
+        document.getElementById('upCategory').value = activeCategory !== 'all' ? activeCategory : '생산관리';
+        document.getElementById('upSubFolder').value = '';
         document.getElementById('upFileList').innerHTML = '';
         document.getElementById('upProgressBox').classList.add('hidden');
+
+        // 프리셋 드롭다운 채우기
+        const presetSel = document.getElementById('upPresetSelect');
+        presetSel.innerHTML = '<option value="">-- 직접 입력 또는 아래 업무 폴더 프리셋 선택 --</option>' +
+          routes.map((r, i) => `<option value="${i}">📁 ${esc(r.dept)} / ${esc(r.taskPath || '(루트)')}${r.memo ? ' — ' + esc(r.memo) : ''}</option>`).join('');
+
         const m = document.getElementById('uploadModal');
         m.classList.remove('hidden');
         m.classList.add('flex');
+      };
+
+      window.applyUploadPreset = function (idxStr) {
+        if (idxStr === '') return;
+        const r = routes[Number(idxStr)];
+        if (!r) return;
+        document.getElementById('upCategory').value = r.dept || '생산관리';
+        const nowYm = new Date().toISOString().slice(0, 7);
+        const nowY = nowYm.slice(0, 4);
+        const parts = [];
+        if (r.taskPath) parts.push(r.taskPath);
+        if (r.dateRule === 'YYYY-MM') parts.push(nowYm);
+        else if (r.dateRule === 'YYYY') parts.push(nowY);
+        document.getElementById('upSubFolder').value = parts.join('/');
       };
 
       window.closeUploadModal = function () {
@@ -471,10 +770,7 @@
 
       function renderSelectedFiles() {
         const box = document.getElementById('upFileList');
-        if (!selectedUploadFiles.length) {
-          box.innerHTML = '';
-          return;
-        }
+        if (!selectedUploadFiles.length) { box.innerHTML = ''; return; }
         box.innerHTML = selectedUploadFiles.map((f, idx) => {
           const tooBig = f.size > MAX_FILE_BYTES;
           return `<div class="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl border ${tooBig ? 'bg-rose-50 border-rose-300 text-rose-800' : 'bg-slate-50 border-slate-200 text-slate-800'}">
@@ -498,9 +794,7 @@
       ['dragenter', 'dragover'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.add('dropzone-active'); }));
       ['dragleave', 'drop'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove('dropzone-active'); }));
       dz.addEventListener('drop', e => {
-        if (e.dataTransfer && e.dataTransfer.files) {
-          window.onUploadFilesSelected(e.dataTransfer.files);
-        }
+        if (e.dataTransfer && e.dataTransfer.files) window.onUploadFilesSelected(e.dataTransfer.files);
       });
 
       function readFileAsBase64(file) {
@@ -524,7 +818,7 @@
           return;
         }
 
-        const category = document.getElementById('upCategory').value;
+        const category = document.getElementById('upCategory').value.trim() || '생산관리';
         const subFolder = document.getElementById('upSubFolder').value.trim();
         const memo = document.getElementById('upMemo').value.trim();
         const token = window.SEWON_AUTH ? window.SEWON_AUTH.getToken() : '';
@@ -549,6 +843,7 @@
               body: JSON.stringify({
                 type: 'archiveUpload',
                 token,
+                useConfigRoute: false,
                 category,
                 subFolder,
                 fileName: f.name,
@@ -573,7 +868,7 @@
 
         if (okCount > 0) {
           closeUploadModal();
-          showToast(`${okCount}개 파일을 자료실에 업로드했습니다! (NAS 자동 동기화 대기)`);
+          showToast(`${okCount}개 파일을 [${category}${subFolder ? '/' + subFolder : ''}]에 업로드했습니다!`);
           loadArchive();
         } else {
           showToast('업로드 실패: ' + (lastErr || '오류 발생'), true);
@@ -620,7 +915,9 @@
       };
       document.getElementById('nasGuideModal').addEventListener('click', (e) => { if (e.target.id === 'nasGuideModal') closeNasGuide(); });
       document.getElementById('uploadModal').addEventListener('click', (e) => { if (e.target.id === 'uploadModal') closeUploadModal(); });
+      document.getElementById('routeConfigModal').addEventListener('click', (e) => { if (e.target.id === 'routeConfigModal') closeRouteConfigModal(); });
 
+      renderRouteSummaryBar();
       loadArchive();
     })();
   </script>

@@ -907,8 +907,10 @@
         window.SEWON_PDF.saveElementAsPdf({
           element: '#approvalDoc',
           fileName: `생산결재표_${weekKey}_${title}.pdf`,
-          category: '03_생산계획결재표',
-          subFolder: monthSub,
+          docKey: 'production',
+          docDate: monthSub + '-01',
+          category: '생산관리',
+          subFolder: '생산계획결재표/' + monthSub,
           orientation: 'landscape',
           sourceMenu: 'production',
           sourceLabel: 'ERP 자동저장',

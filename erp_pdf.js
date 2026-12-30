@@ -206,7 +206,10 @@
         body: JSON.stringify({
           type: 'archiveUpload',
           token,
-          category: opt.category || '07_일반·견적서',
+          docKey: opt.docKey || opt.sourceMenu || '',
+          docDate: opt.docDate || new Date().toISOString().slice(0, 10),
+          useConfigRoute: opt.useConfigRoute !== false,
+          category: opt.category || '생산관리',
           subFolder: opt.subFolder || '',
           fileName: finalFileName,
           mimeType: 'application/pdf',

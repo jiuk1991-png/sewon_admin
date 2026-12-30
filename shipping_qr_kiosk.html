@@ -1747,8 +1747,10 @@
         window.SEWON_PDF.saveElementAsPdf({
           element: '#statementWrap',
           fileName: `${prefix}_${shipDate}_${party}_${docNo}.pdf`,
-          category: '01_거래명세표',
-          subFolder: shipDate.slice(0, 7),
+          docKey: 'shipping',
+          docDate: shipDate,
+          category: '영업관리',
+          subFolder: '거래명세표/' + shipDate.slice(0, 7),
           orientation: 'portrait',
           sourceMenu: 'shipping',
           sourceLabel: 'ERP 자동저장',

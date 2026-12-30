@@ -236,6 +236,15 @@
         </div>
         <div id="navGroup-master" class="space-y-0.5"></div>
       </div>
+
+      <!-- 사내 자료실 (시놀로지 NAS 연동) -->
+      <div id="navSection-archive" class="space-y-1">
+        <div class="sb-section-title px-3 pb-1 text-[11px] font-extrabold text-slate-400 tracking-wide flex items-center justify-between">
+          <span>사내 자료실</span>
+          <span id="navCount-archive" class="text-[10px] font-bold text-slate-300">1</span>
+        </div>
+        <div id="navGroup-archive" class="space-y-0.5"></div>
+      </div>
     </div>
 
     <!-- 하단 외부 바로가기 & 로그인 사용자 프로필 -->
@@ -439,6 +448,18 @@
                 <div id="homeCards-master" class="space-y-1.5"></div>
               </div>
 
+              <!-- 사내 자료실 (NAS 연동) -->
+              <div id="homeSection-archive" class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3">
+                <div class="flex items-center justify-between pb-2 border-b border-slate-100">
+                  <div class="flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-indigo-500"></span>
+                    <h3 class="text-sm font-black text-slate-900">사내 자료실</h3>
+                  </div>
+                  <span id="homeCount-archive" class="text-[11px] font-bold text-slate-400">1개 화면</span>
+                </div>
+                <div id="homeCards-archive" class="space-y-1.5"></div>
+              </div>
+
               <!-- 관리자 참고/바로가기 박스 -->
               <div class="bg-teal-50/70 rounded-2xl border border-teal-200/80 p-4 space-y-2.5">
                 <div class="text-xs font-black text-teal-900">빠른 바로가기</div>
@@ -605,6 +626,17 @@
           desc: '사번 로그인 · 메뉴별 수정권한 · 변경이력 감사로그',
           file: 'employee_manager.html',
           icon: '<path stroke-linecap="round" stroke-linejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/>'
+        },
+
+        // 사내 자료실 (NAS 연동)
+        {
+          id: 'archive',
+          group: 'archive',
+          groupLabel: '사내 자료실',
+          title: '사내 자료실 (NAS)',
+          desc: 'PDF 자동저장 · 도면/성적서 업로드 · 시놀로지 NAS 동기화',
+          file: 'archive_manager.html',
+          icon: '<path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/>'
         }
       ];
 
@@ -670,7 +702,7 @@
             : '<span class="sb-badge px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-500 text-[9px] font-bold shrink-0">조회</span>';
         };
 
-        ['prod', 'sales', 'quality', 'master'].forEach(grp => {
+        ['prod', 'sales', 'quality', 'master', 'archive'].forEach(grp => {
           const items = user
             ? MENU_ITEMS.filter(m => m.group === grp && window.SEWON_AUTH.canView(m.id, user))
             : [];

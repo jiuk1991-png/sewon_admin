@@ -51,6 +51,7 @@
   </style>
   <script src="erp_auth.js"></script>
   <script>window.SEWON_AUTH && window.SEWON_AUTH.requirePage('shipping');</script>
+  <script src="erp_pdf.js"></script>
 </head>
 <body class="bg-slate-100 text-slate-900 min-h-screen p-3 sm:p-5">
   <div class="max-w-7xl mx-auto space-y-4">
@@ -72,6 +73,9 @@
         </button>
         <button id="btnSaveSheet" data-edit-only type="button" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black shadow transition">
           ☁️ 시트 저장
+        </button>
+        <button id="btnSavePdfArchive" data-edit-only type="button" class="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs sm:text-sm font-black shadow transition">
+          📥 자료실 PDF 저장
         </button>
         <button id="btnPrint" type="button" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-black shadow transition">
           🖨️ 명세표 인쇄
@@ -1728,6 +1732,29 @@
       });
 
       document.getElementById('btnPrint').addEventListener('click', () => window.print());
+      document.getElementById('btnSavePdfArchive').addEventListener('click', () => {
+        if (!window.SEWON_PDF) return;
+        if (shipItems.length === 0) {
+          showToast('저장할 명세표 품목이 없습니다.', 'error');
+          return;
+        }
+        const shipDate = document.getElementById('shipDate').value || todayIso();
+        const docNo = (document.getElementById('docNo').value || 'DOC').trim();
+        const party = currentMode === 'buy'
+          ? (document.getElementById('supplierName').value || currentBuyVendor || '외주처').trim()
+          : (document.getElementById('customerName').value || '세원금속').trim();
+        const prefix = currentMode === 'buy' ? '매입명세표' : '거래명세표';
+        window.SEWON_PDF.saveElementAsPdf({
+          element: '#statementWrap',
+          fileName: `${prefix}_${shipDate}_${party}_${docNo}.pdf`,
+          category: '01_거래명세표',
+          subFolder: shipDate.slice(0, 7),
+          orientation: 'portrait',
+          sourceMenu: 'shipping',
+          sourceLabel: 'ERP 자동저장',
+          memo: `${prefix} · ${party} (${shipItems.length}건)`
+        });
+      });
       document.getElementById('btnClearItems').addEventListener('click', () => {
         if (shipItems.length === 0) {
           showToast('이미 목록이 비어 있습니다.');

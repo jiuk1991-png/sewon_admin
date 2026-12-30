@@ -96,6 +96,18 @@
       text-align: center;
     }
 
+    /* PDF 자동저장 캡처용 인쇄 미러 활성화 */
+    body.pdf-capture .title-inp,
+    body.pdf-capture .screen-inp { display: none !important; }
+    body.pdf-capture .print-val { display: inline !important; }
+    body.pdf-capture .print-val-block { display: block !important; }
+    body.pdf-capture #approvalDoc {
+      border: none !important;
+      box-shadow: none !important;
+      border-radius: 0 !important;
+      padding: 6px !important;
+    }
+
     /* ==================== A4 가로 딱 1장 자동 맞춤 인쇄 ==================== */
     @media print {
       @page { size: A4 landscape; margin: 5mm; }
@@ -183,6 +195,7 @@
   </style>
   <script src="erp_auth.js"></script>
   <script>window.SEWON_AUTH && window.SEWON_AUTH.requirePage('production');</script>
+  <script src="erp_pdf.js"></script>
 </head>
 <body class="bg-slate-100 text-slate-900 min-h-screen">
   <div class="page-outer max-w-[1460px] mx-auto px-3 sm:px-5 py-4 space-y-3">
@@ -284,6 +297,9 @@
             </button>
             <button type="button" data-edit-only id="btnSaveSchedule" onclick="saveCurrentSchedule()" class="px-3.5 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-black shadow-sm transition">
               💾 스케줄 저장
+            </button>
+            <button type="button" data-edit-only onclick="saveSchedulePdfArchive()" class="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black shadow-sm transition">
+              📥 자료실 PDF 저장
             </button>
             <button type="button" onclick="triggerPrint()" class="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black shadow-sm transition">
               🖨️ A4 1장 결재출력
@@ -880,6 +896,31 @@
         document.getElementById('printDocTitle').textContent = document.getElementById('inpDocTitle').value || '';
         computePrintZoom();
         window.print();
+      };
+
+      window.saveSchedulePdfArchive = function () {
+        if (!window.SEWON_PDF) return;
+        if (currentTab !== 'schedule') switchTab('schedule');
+        const title = (document.getElementById('inpDocTitle').value || '주간생산계획').trim();
+        const weekKey = getSelectedWeekKey();
+        const monthSub = getSelectedMonthKey().replace('_', '-');
+        window.SEWON_PDF.saveElementAsPdf({
+          element: '#approvalDoc',
+          fileName: `생산결재표_${weekKey}_${title}.pdf`,
+          category: '03_생산계획결재표',
+          subFolder: monthSub,
+          orientation: 'landscape',
+          sourceMenu: 'production',
+          sourceLabel: 'ERP 자동저장',
+          memo: `${title} (${weekKey})`,
+          beforeCapture: () => {
+            document.getElementById('printDocTitle').textContent = title;
+            document.body.classList.add('pdf-capture');
+          },
+          afterCapture: () => {
+            document.body.classList.remove('pdf-capture');
+          }
+        });
       };
 
       // ==================== TAB 1 렌더링: 주간 스케줄 + A4 결재서류 ====================

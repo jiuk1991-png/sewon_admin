@@ -80,6 +80,24 @@
     #poPrintTableWrap { display: none; }
     .print-only-text { display: none; }
 
+    /* PDF 자동저장 캡처용 인쇄 미러 활성화 */
+    body.pdf-capture #poEditTableWrap,
+    body.pdf-capture .screen-only-inp { display: none !important; }
+    body.pdf-capture #poPrintTableWrap { display: block !important; }
+    body.pdf-capture .print-only-text { display: inline !important; }
+    body.pdf-capture .po-header-grid {
+      display: grid !important;
+      grid-template-columns: 1fr 1fr 1fr !important;
+      gap: 10px !important;
+      align-items: stretch !important;
+    }
+    body.pdf-capture #poDoc {
+      border: none !important;
+      box-shadow: none !important;
+      border-radius: 0 !important;
+      padding: 6px !important;
+    }
+
     /* ==================== 공식 발주서 QP-073-02 A4 가로 1장 인쇄 ==================== */
     @media print {
       @page { size: A4 landscape; margin: 7mm 8mm; }
@@ -130,6 +148,7 @@
   </style>
   <script src="erp_auth.js"></script>
   <script>window.SEWON_AUTH && window.SEWON_AUTH.requirePage('purchase_order');</script>
+  <script src="erp_pdf.js"></script>
 </head>
 <body class="bg-slate-100 text-slate-900 min-h-screen">
   <div class="page-outer max-w-[1380px] mx-auto px-3 sm:px-5 py-4 space-y-3.5">
@@ -193,6 +212,9 @@
             </label>
             <button type="button" data-edit-only onclick="savePurchaseOrder()" class="px-3.5 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-black shadow-sm transition">
               💾 발주서 저장
+            </button>
+            <button type="button" data-edit-only onclick="savePoPdfArchive()" class="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black shadow-sm transition">
+              📥 자료실 PDF 저장
             </button>
             <button type="button" onclick="printPurchaseOrder()" class="px-4 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black shadow-sm transition">
               🖨️ A4 발주서 인쇄
@@ -1085,6 +1107,31 @@
         syncPoHeaderMirrors();
         renderPrintTable();
         window.print();
+      };
+
+      window.savePoPdfArchive = function () {
+        if (!window.SEWON_PDF) return;
+        const poNo = (document.getElementById('poNo').value || 'PO').trim();
+        const vendor = getSelectedVendor() || '미지정업체';
+        const orderDate = (document.getElementById('poOrderDate').value || todayIso()).trim();
+        window.SEWON_PDF.saveElementAsPdf({
+          element: '#poDoc',
+          fileName: `발주서_${poNo}_${vendor}.pdf`,
+          category: '02_구매발주서',
+          subFolder: orderDate.slice(0, 7),
+          orientation: 'landscape',
+          sourceMenu: 'purchase_order',
+          sourceLabel: 'ERP 자동저장',
+          memo: `구매발주서 ${poNo} · ${vendor}`,
+          beforeCapture: () => {
+            syncPoHeaderMirrors();
+            renderPrintTable();
+            document.body.classList.add('pdf-capture');
+          },
+          afterCapture: () => {
+            document.body.classList.remove('pdf-capture');
+          }
+        });
       };
 
       // ==================== 서버 저장 / 조회 ====================

@@ -380,11 +380,12 @@
           ]
         },
         {
-          label: '기준정보 · 마스터 (2)',
+          label: '기준정보 · 자료실 (3)',
           color: 'text-amber-700',
           items: [
             { id: 'item_master', title: '품목마스터 관리 (단가·UPH)' },
-            { id: 'customers', title: '고객 · 거래처 관리 (사업자 OCR)' }
+            { id: 'customers', title: '고객 · 거래처 관리 (사업자 OCR)' },
+            { id: 'archive', title: '사내 자료실 (파일 업로드·삭제)' }
           ]
         }
       ];
@@ -395,9 +396,9 @@
 
       const ROLE_PRESETS = {
         '최고관리자': ['ALL'],
-        '생산담당': ['production', 'closing', 'purchase_order'],
-        '영업담당': ['inventory', 'shipping', 'customers'],
-        '품질담당': ['quality'],
+        '생산담당': ['production', 'closing', 'purchase_order', 'archive'],
+        '영업담당': ['inventory', 'shipping', 'customers', 'archive'],
+        '품질담당': ['quality', 'archive'],
         '열람전용': []
       };
 

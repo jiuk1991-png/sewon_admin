@@ -16,7 +16,8 @@
     'shipping',
     'quality',
     'item_master',
-    'customers'
+    'customers',
+    'archive'
   ];
 
   function getSession() {

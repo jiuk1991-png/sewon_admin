@@ -3,9 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>직원 · 수정권한 · 변경이력 관리 (세원 ERP)</title>
+  <title>직원 · 현장인원 · 월별 추이 · 권한 관리 (세원 ERP)</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230d9488'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-size='18' font-weight='900' fill='white' font-family='sans-serif'%3ES%3C/text%3E%3C/svg%3E" />
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <script src="erp_auth.js"></script>
   <script>window.SEWON_AUTH && window.SEWON_AUTH.requirePage('employees');</script>
   <style>
@@ -18,16 +19,28 @@
       color: #ffffff;
       border-color: #0f172a;
     }
+    .group-pill.active {
+      background-color: #0d9488;
+      color: #ffffff;
+      border-color: #0d9488;
+      box-shadow: 0 2px 6px rgba(13, 148, 136, 0.22);
+    }
     .subtab-btn.active {
       background-color: #0d9488;
       color: #ffffff;
       border-color: #0d9488;
       box-shadow: 0 2px 8px rgba(13, 148, 136, 0.25);
     }
-    .preset-btn.active {
-      background-color: #0d9488;
+    .scope-btn.active {
+      background-color: #0f172a;
       color: #ffffff;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.2);
+    }
+    .fw-type-btn.active {
       border-color: #0d9488;
+      background-color: #f0fdfa;
+      color: #115e59;
+      box-shadow: 0 0 0 2px rgba(13, 148, 136, 0.18);
     }
   </style>
 </head>
@@ -38,11 +51,11 @@
     <header class="bg-slate-900 text-white rounded-2xl px-4 sm:px-6 py-4 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3">
       <div>
         <div class="flex items-center gap-2 flex-wrap">
-          <h1 class="text-lg sm:text-xl font-black tracking-tight">👤 직원 · 수정권한 · 변경이력 관리</h1>
+          <h1 class="text-lg sm:text-xl font-black tracking-tight">👤 직원 · 현장인원 · 월별 추이 · 권한 관리</h1>
           <span id="syncBadge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-teal-600/90 text-white">연동 준비중</span>
         </div>
-        <p class="text-xs text-slate-300 mt-1">
-          전 직원이 현황판·실적을 열람하되 <b>메뉴별 수정권한</b>만 분리하며, 모든 등록·수정·삭제 내역이 <b>변경이력_로그</b> 시트에 자동 기록됩니다.
+        <p id="headerSubtitle" class="text-xs text-slate-300 mt-1">
+          사무실 ERP 계정 · 현장직(현장관리자/직원) · 용역 2사(<b>서호개발 · 앤트산업</b>) 통합 인원 관리 및 월별 인원변동 추이
         </p>
       </div>
       <div class="flex items-center gap-2 flex-wrap">
@@ -50,27 +63,35 @@
           🔄 새로고침
         </button>
         <button type="button" id="btnNewEmployee" onclick="openEmpModal()" class="px-4 py-2 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 text-xs sm:text-sm font-black shadow-sm transition">
-          + 신규 직원 등록
+          + 사무실 계정 등록
+        </button>
+        <button type="button" id="btnNewFieldWorker" onclick="openFwModal()" class="hidden px-4 py-2 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 text-xs sm:text-sm font-black shadow-sm transition">
+          + 현장·용역 인원 등록
         </button>
       </div>
     </header>
 
-    <!-- 메인 2개 서브탭 -->
+    <!-- 메인 4개 서브탭 (최고관리자: 4개 전체 / 생산관리·총무 field_hr 권한자: 현장인원 + 월별추이 2개) -->
     <div class="flex items-center gap-2 flex-wrap">
       <button type="button" id="tabBtnEmp" onclick="switchSubTab('emp')" class="subtab-btn active px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs sm:text-sm font-black transition">
-        👤 직원 · 수정권한 관리
+        🏢 사무실 · ERP 계정
+      </button>
+      <button type="button" id="tabBtnField" onclick="switchSubTab('field')" class="subtab-btn px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs sm:text-sm font-black transition">
+        🏭 현장 인원 (정규 · 서호개발 · 앤트산업)
+      </button>
+      <button type="button" id="tabBtnTrend" onclick="switchSubTab('trend')" class="subtab-btn px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs sm:text-sm font-black transition">
+        📊 월별 인원변동 추이
       </button>
       <button type="button" id="tabBtnAudit" onclick="switchSubTab('audit')" class="subtab-btn px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs sm:text-sm font-black transition">
-        📜 변경이력 로그 (감사추적)
+        📜 변경이력 로그
       </button>
     </div>
 
     <!-- 안내 배너 -->
     <div id="infoBanner" class="hidden rounded-2xl border px-4 py-3 text-xs font-bold"></div>
 
-    <!-- ==================== TAB 1: 직원 · 수정권한 관리 ==================== -->
+    <!-- ==================== TAB 1: 사무실 · ERP 계정 관리 (최고관리자 전용) ==================== -->
     <div id="panelEmp" class="space-y-4">
-      <!-- KPI 요약 4칸 -->
       <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
           <div class="text-xs font-bold text-slate-500">전체 등록 계정</div>
@@ -83,9 +104,9 @@
           <div class="text-[11px] font-bold text-slate-400 mt-0.5">구매 발주담당 자동 연동</div>
         </div>
         <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-          <div class="text-xs font-bold text-slate-500">최고관리자</div>
+          <div class="text-xs font-bold text-slate-500">최고관리자 · 현장인원권한</div>
           <div id="kpiAdmins" class="text-2xl font-black text-indigo-700 mt-1 tabular">0명</div>
-          <div class="text-[11px] font-bold text-slate-400 mt-0.5">전체 수정 · 직원/이력 관리</div>
+          <div id="kpiFieldHrMeta" class="text-[11px] font-bold text-slate-400 mt-0.5">현장인원 위임 0명</div>
         </div>
         <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
           <div class="text-xs font-bold text-slate-500">휴직 · 퇴사 (접근 차단)</div>
@@ -94,7 +115,6 @@
         </div>
       </section>
 
-      <!-- 필터 & 직원 목록 테이블 -->
       <section class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           <div class="flex flex-wrap items-center gap-1.5">
@@ -111,15 +131,15 @@
         </div>
 
         <div class="overflow-x-auto">
-          <table class="w-full text-xs border-collapse min-w-[960px]">
+          <table class="w-full text-xs border-collapse min-w-[1040px]">
             <thead>
               <tr class="bg-slate-800 text-white">
                 <th class="py-2.5 px-3 text-left rounded-tl-xl">사번</th>
                 <th class="py-2.5 px-3 text-left">성명</th>
-                <th class="py-2.5 px-3 text-center">부서</th>
-                <th class="py-2.5 px-3 text-center">직급</th>
+                <th class="py-2.5 px-3 text-center">부서 · 직급</th>
+                <th class="py-2.5 px-3 text-center">입사 / 퇴사일</th>
                 <th class="py-2.5 px-3 text-center">권한 역할</th>
-                <th class="py-2.5 px-3 text-left">수정 가능 메뉴 (열람은 전 직원 공통)</th>
+                <th class="py-2.5 px-3 text-left">수정 가능 메뉴</th>
                 <th class="py-2.5 px-3 text-center">상태</th>
                 <th class="py-2.5 px-3 text-center rounded-tr-xl">관리</th>
               </tr>
@@ -130,9 +150,219 @@
       </section>
     </div>
 
-    <!-- ==================== TAB 2: 변경이력 로그 (감사추적) ==================== -->
+    <!-- ==================== TAB 2: 현장 인원 관리 (현장관리자·현장직원·서호개발·앤트산업) ==================== -->
+    <div id="panelField" class="hidden space-y-4">
+      <!-- KPI 4칸 (클릭 시 소속별 즉시 필터링) -->
+      <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <button type="button" onclick="setFwGroupFilter('all')" class="text-left bg-white hover:bg-slate-50 rounded-2xl border border-slate-200 p-4 shadow-sm transition">
+          <div class="text-xs font-bold text-slate-500">전체 현장 재직 인원</div>
+          <div id="fwKpiTotal" class="text-2xl font-black text-slate-900 mt-1 tabular">0명</div>
+          <div id="fwKpiSubTotal" class="text-[11px] font-bold text-slate-400 mt-0.5 tabular">누적 등록 0명 (퇴사 0명)</div>
+        </button>
+        <button type="button" onclick="setFwGroupFilter('direct')" class="text-left bg-white hover:bg-teal-50/40 rounded-2xl border border-slate-200 hover:border-teal-300 p-4 shadow-sm transition">
+          <div class="text-xs font-bold text-slate-500">👷 당사 현장직 (세원테크)</div>
+          <div id="fwKpiDirect" class="text-2xl font-black text-teal-700 mt-1 tabular">0명</div>
+          <div id="fwKpiDirectBreak" class="text-[11px] font-bold text-teal-700/80 mt-0.5 tabular">현장관리자 0 · 현장직원 0</div>
+        </button>
+        <button type="button" onclick="setFwGroupFilter('서호개발')" class="text-left bg-white hover:bg-indigo-50/40 rounded-2xl border border-slate-200 hover:border-indigo-300 p-4 shadow-sm transition">
+          <div class="text-xs font-bold text-slate-500">🤝 용역 ① 서호개발</div>
+          <div id="fwKpiSeoho" class="text-2xl font-black text-indigo-700 mt-1 tabular">0명</div>
+          <div id="fwKpiSeohoSub" class="text-[11px] font-bold text-slate-400 mt-0.5 tabular">재직 기준 (철수 0명)</div>
+        </button>
+        <button type="button" onclick="setFwGroupFilter('앤트산업')" class="text-left bg-white hover:bg-amber-50/40 rounded-2xl border border-slate-200 hover:border-amber-300 p-4 shadow-sm transition">
+          <div class="text-xs font-bold text-slate-500">🤝 용역 ② 앤트산업</div>
+          <div id="fwKpiAnt" class="text-2xl font-black text-amber-600 mt-1 tabular">0명</div>
+          <div id="fwKpiAntSub" class="text-[11px] font-bold text-slate-400 mt-0.5 tabular">재직 기준 (철수 0명)</div>
+        </button>
+      </section>
+
+      <!-- 소속구분 / 상태 / 라인 필터 & 현장인원 테이블 -->
+      <section class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+        <!-- 소속 필터 알약 -->
+        <div id="fwGroupFilterBar" class="flex flex-wrap items-center gap-1.5"></div>
+
+        <!-- 상태 · 라인 · 검색 바 -->
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 pt-2 border-t border-slate-100">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" data-fw-status="재직" onclick="setFwStatusFilter('재직')" class="filter-pill active px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-extrabold transition">재직</button>
+            <button type="button" data-fw-status="휴직" onclick="setFwStatusFilter('휴직')" class="filter-pill px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 text-xs font-extrabold transition">휴직</button>
+            <button type="button" data-fw-status="퇴사" onclick="setFwStatusFilter('퇴사')" class="filter-pill px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 text-xs font-extrabold transition">퇴사/철수</button>
+            <button type="button" data-fw-status="all" onclick="setFwStatusFilter('all')" class="filter-pill px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 text-xs font-extrabold transition">전체 상태</button>
+
+            <select id="fwLineFilter" onchange="renderFieldTable()" class="ml-1 border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-bold bg-slate-50">
+              <option value="all">담당라인: 전체</option>
+              <option value="SKIRT">SKIRT</option>
+              <option value="LVD">LVD</option>
+              <option value="WING BUSH">WING BUSH</option>
+              <option value="TOP">TOP</option>
+              <option value="품질/검사">품질/검사</option>
+              <option value="출하/물류">출하/물류</option>
+              <option value="공통">공통</option>
+            </select>
+          </div>
+          <div class="flex items-center gap-2">
+            <input id="fwSearchInput" type="text" oninput="renderFieldTable()" placeholder="성명 · 관리번호 · 소속 · 근무조 · 연락처 검색"
+              class="border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-bold w-64 sm:w-72 focus:outline-none focus:border-teal-500" />
+            <span id="fwFilteredMeta" class="text-[11px] font-bold text-slate-400 tabular whitespace-nowrap"></span>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs border-collapse min-w-[1040px]">
+            <thead>
+              <tr class="bg-slate-800 text-white">
+                <th class="py-2.5 px-3 text-left rounded-tl-xl w-24">관리번호</th>
+                <th class="py-2.5 px-3 text-center w-28">구분</th>
+                <th class="py-2.5 px-3 text-center w-28">소속업체</th>
+                <th class="py-2.5 px-3 text-left w-28">성명</th>
+                <th class="py-2.5 px-3 text-center w-36">근무조 · 담당라인</th>
+                <th class="py-2.5 px-3 text-center w-28">입사(투입)일</th>
+                <th class="py-2.5 px-3 text-center w-28">퇴사(철수)일</th>
+                <th class="py-2.5 px-3 text-left w-32">연락처</th>
+                <th class="py-2.5 px-3 text-center w-20">상태</th>
+                <th class="py-2.5 px-3 text-left">비고</th>
+                <th class="py-2.5 px-3 text-center rounded-tr-xl w-36">관리</th>
+              </tr>
+            </thead>
+            <tbody id="fwTbody" class="divide-y divide-slate-200 bg-white">
+              <tr><td colspan="11" class="text-center py-10 text-slate-400 font-bold">현장 인원 목록을 불러오는 중...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- ==================== TAB 3: 월별 인원변동 추이 (그래프 · 전사/현장 스위치) ==================== -->
+    <div id="panelTrend" class="hidden space-y-4">
+      <!-- 상단 범위 스위치 + 기간 선택 바 -->
+      <section class="bg-white rounded-2xl border border-slate-200 px-4 py-3 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="text-xs font-black text-slate-700">조회 범위:</span>
+          <div class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200 text-xs font-black">
+            <button type="button" id="btnScopeAll" onclick="setTrendScope('all')" class="scope-btn active px-3.5 py-1.5 rounded-lg transition">
+              🏢+🏭 전사 (사무실 + 현장 + 용역)
+            </button>
+            <button type="button" id="btnScopeSite" onclick="setTrendScope('site')" class="scope-btn px-3.5 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition">
+              🏭 현장 + 용역만 보기
+            </button>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap text-xs">
+          <select id="trendPeriodSelect" onchange="loadHeadcountTrend()" class="border border-slate-300 rounded-xl px-3 py-1.5 font-extrabold bg-slate-50">
+            <option value="recent12">최근 12개월 추이</option>
+            <option value="year:2026">2026년 (1~12월)</option>
+            <option value="year:2025">2025년 (1~12월)</option>
+          </select>
+          <span id="trendRangeLabel" class="text-[11px] font-bold text-slate-400"></span>
+        </div>
+      </section>
+
+      <!-- 추이 KPI 4칸 -->
+      <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <div id="trKpiMainTitle" class="text-xs font-bold text-slate-500">현재 전사 총원</div>
+          <div class="flex items-baseline gap-2 mt-1">
+            <span id="trKpiTotal" class="text-2xl font-black text-slate-900 tabular">0명</span>
+            <span id="trKpiDelta" class="text-xs font-black px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 tabular">전월 대비 0</span>
+          </div>
+          <div id="trKpiPeriodFlow" class="text-[11px] font-bold text-slate-400 mt-1 tabular">기간내 입사 +0 · 퇴사 -0</div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <div class="text-xs font-bold text-slate-500">당사 직영 (사무실 · 현장직)</div>
+          <div id="trKpiDirect" class="text-2xl font-black text-teal-700 mt-1 tabular">0명</div>
+          <div id="trKpiDirectDetail" class="text-[11px] font-bold text-slate-500 mt-1 tabular">사무실 0 · 현장관리자 0 · 현장직원 0</div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <div class="text-xs font-bold text-slate-500">🤝 용역 ① 서호개발</div>
+          <div id="trKpiSeoho" class="text-2xl font-black text-indigo-700 mt-1 tabular">0명</div>
+          <div id="trKpiSeohoFlow" class="text-[11px] font-bold text-slate-500 mt-1 tabular">기간내 투입 +0 · 철수 -0</div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <div class="text-xs font-bold text-slate-500">🤝 용역 ② 앤트산업</div>
+          <div id="trKpiAnt" class="text-2xl font-black text-amber-600 mt-1 tabular">0명</div>
+          <div id="trKpiAntFlow" class="text-[11px] font-bold text-slate-500 mt-1 tabular">기간내 투입 +0 · 철수 -0</div>
+        </div>
+      </section>
+
+      <!-- 2개 그래프 (월별 인원 추이 + 월별 입·퇴사 변동) -->
+      <section class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-sm font-black text-slate-900">📈 월별 인원 추이 (소속별 구성 + 총원)</h3>
+              <p class="text-[11px] font-bold text-slate-400">매월 말일 기준 재직 인원 자동 집계 (입사일·퇴사일 기준)</p>
+            </div>
+          </div>
+          <div class="h-72 relative">
+            <canvas id="trendHeadcountChart"></canvas>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-sm font-black text-slate-900">🔄 월별 입사(투입) · 퇴사(철수) 추이</h3>
+              <p class="text-[11px] font-bold text-slate-400">월별 신규 투입 인원(+)과 퇴사·철수 인원(-) 비교</p>
+            </div>
+          </div>
+          <div class="h-72 relative">
+            <canvas id="trendTurnoverChart"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- 현재 현장 라인별 · 근무조별 배치 현황 -->
+      <section class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2.5">
+          <h3 class="text-sm font-black text-slate-900">🏭 현재 담당라인별 현장 인원 배치 (재직 기준)</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs border-collapse">
+              <thead>
+                <tr class="bg-slate-100 text-slate-700 border-b border-slate-200">
+                  <th class="py-2 px-3 text-left">담당라인</th>
+                  <th class="py-2 px-3 text-right">당사 현장직</th>
+                  <th class="py-2 px-3 text-right text-indigo-700">서호개발</th>
+                  <th class="py-2 px-3 text-right text-amber-700">앤트산업</th>
+                  <th class="py-2 px-3 text-right font-black">합계</th>
+                </tr>
+              </thead>
+              <tbody id="lineBreakdownTbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2.5">
+          <h3 class="text-sm font-black text-slate-900">🕒 근무조별 현장 인원 분포</h3>
+          <div id="shiftBreakdownBox" class="space-y-2 text-xs"></div>
+        </div>
+      </section>
+
+      <!-- 월별 상세 인원표 -->
+      <section class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2.5">
+        <h3 class="text-sm font-black text-slate-900">📋 월별 인원변동 상세표</h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs border-collapse min-w-[820px]">
+            <thead>
+              <tr class="bg-slate-800 text-white">
+                <th class="py-2.5 px-3 text-left rounded-tl-xl">기준월</th>
+                <th id="thTrendOffice" class="py-2.5 px-3 text-right">사무실</th>
+                <th class="py-2.5 px-3 text-right">현장관리자</th>
+                <th class="py-2.5 px-3 text-right">현장직원</th>
+                <th class="py-2.5 px-3 text-right text-indigo-200">서호개발</th>
+                <th class="py-2.5 px-3 text-right text-amber-200">앤트산업</th>
+                <th class="py-2.5 px-3 text-right font-black">총원</th>
+                <th class="py-2.5 px-3 text-center">전월대비</th>
+                <th class="py-2.5 px-3 text-right text-emerald-300">당월 입사</th>
+                <th class="py-2.5 px-3 text-right text-rose-300 rounded-tr-xl">당월 퇴사</th>
+              </tr>
+            </thead>
+            <tbody id="trendDetailTbody" class="divide-y divide-slate-200 bg-white tabular"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- ==================== TAB 4: 변경이력 로그 (최고관리자 전용) ==================== -->
     <div id="panelAudit" class="hidden space-y-4">
-      <!-- 검색/필터 바 -->
       <section class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
         <div class="flex flex-wrap items-end gap-2.5 text-xs">
           <div>
@@ -168,7 +398,7 @@
             </select>
           </div>
           <div class="flex-1 min-w-[180px]">
-            <label class="block font-extrabold text-slate-600 mb-1">키워드 검색 (품번·LOT·거래처·변경내용)</label>
+            <label class="block font-extrabold text-slate-600 mb-1">키워드 검색</label>
             <input id="afQuery" type="text" onkeydown="if(event.key==='Enter') loadAuditLogs()" placeholder="검색어 입력 후 Enter"
               class="w-full border border-slate-300 rounded-xl px-3 py-1.5 font-bold focus:outline-none focus:border-teal-500" />
           </div>
@@ -204,11 +434,11 @@
     </div>
   </div>
 
-  <!-- ==================== 직원 등록 / 수정 모달 ==================== -->
+  <!-- ==================== 모달 1: 사무실 직원 등록 / 수정 ==================== -->
   <div id="empModal" class="hidden fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs items-center justify-center p-3 sm:p-4 overflow-y-auto">
     <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-2xl overflow-hidden my-auto">
       <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between">
-        <h3 id="empModalTitle" class="text-sm font-black">신규 직원 등록</h3>
+        <h3 id="empModalTitle" class="text-sm font-black">사무실 계정 등록</h3>
         <button type="button" onclick="closeEmpModal()" class="text-slate-400 hover:text-white text-lg font-black leading-none">&times;</button>
       </div>
       <form onsubmit="submitEmpForm(event)" class="p-5 space-y-4 text-xs max-h-[85vh] overflow-y-auto">
@@ -241,10 +471,11 @@
           <div>
             <label class="block font-extrabold text-slate-700 mb-1">권한 역할</label>
             <select id="fmRole" onchange="onRoleSelectChange()" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-extrabold bg-slate-50">
-              <option value="최고관리자">최고관리자 (전체 수정 · 직원/이력)</option>
-              <option value="생산담당">생산담당 (생산·마감·발주 수정)</option>
-              <option value="영업담당">영업담당 (입출고·출하·거래처 수정)</option>
-              <option value="품질담당">품질담당 (품질불량 수정)</option>
+              <option value="최고관리자">최고관리자 (전체 수정 · 계정/이력)</option>
+              <option value="생산담당">생산담당 (생산·마감·발주·현장인원)</option>
+              <option value="총무/인사">총무/인사 (현장인원·발주·자료실)</option>
+              <option value="영업담당">영업담당 (입출고·출하·거래처)</option>
+              <option value="품질담당">품질담당 (품질불량·자료실)</option>
               <option value="열람전용">열람전용 (전 화면 조회·출력만)</option>
               <option value="직접설정">직접설정 (체크박스 개별 선택)</option>
             </select>
@@ -264,12 +495,24 @@
           </div>
         </div>
 
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">입사일 (월별 인원추이 반영)</label>
+            <input id="fmJoinDate" type="date" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold focus:outline-none focus:border-teal-500" />
+          </div>
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">퇴사일 (퇴사 시 입력)</label>
+            <input id="fmLeaveDate" type="date" onchange="if(this.value) document.getElementById('fmStatus').value='퇴사';"
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold focus:outline-none focus:border-teal-500" />
+          </div>
+        </div>
+
         <!-- 메뉴별 수정권한 선택 -->
         <div class="rounded-2xl border border-slate-200 bg-slate-50 p-3.5 space-y-3">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <div class="font-black text-slate-800">메뉴별 수정(등록·편집·삭제) 권한</div>
-              <div class="text-[11px] text-slate-500">체크한 메뉴만 수정할 수 있으며, 체크하지 않은 메뉴는 <b>조회 전용</b>으로 열람·출력만 가능합니다.</div>
+              <div class="text-[11px] text-slate-500"><b>현장 인원 관리</b>를 체크하면 생산관리·총무 담당자도 현장직/서호개발/앤트산업 등록 및 월별 추이 조회가 가능합니다.</div>
             </div>
             <div class="flex items-center gap-1.5">
               <button type="button" onclick="toggleAllMenus(true)" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 font-extrabold text-[11px]">전체 수정</button>
@@ -278,17 +521,15 @@
           </div>
 
           <div class="flex flex-wrap gap-1.5">
-            <button type="button" onclick="applyRolePreset('최고관리자')" class="preset-btn px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 font-extrabold text-[11px]">👑 최고관리자 (전체)</button>
+            <button type="button" onclick="applyRolePreset('최고관리자')" class="preset-btn px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 font-extrabold text-[11px]">👑 최고관리자</button>
             <button type="button" onclick="applyRolePreset('생산담당')" class="preset-btn px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 font-extrabold text-[11px]">🏭 생산담당</button>
+            <button type="button" onclick="applyRolePreset('총무/인사')" class="preset-btn px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 font-extrabold text-[11px]">📋 총무/인사</button>
             <button type="button" onclick="applyRolePreset('영업담당')" class="preset-btn px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 font-extrabold text-[11px]">💼 영업담당</button>
             <button type="button" onclick="applyRolePreset('품질담당')" class="preset-btn px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 font-extrabold text-[11px]">🔍 품질담당</button>
             <button type="button" onclick="applyRolePreset('열람전용')" class="preset-btn px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 font-extrabold text-[11px]">👀 열람전용</button>
           </div>
 
           <div id="menuCheckboxGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
-          <div class="text-[11px] font-bold text-slate-500 bg-white border border-slate-200 rounded-xl px-3 py-2">
-            ℹ️ <b>월간 보고서 · 외주 재고 · 윙부싱 5단계 재고 · LOT 관리대장 · 매출실적 대시보드</b>는 전 직원 공통 열람 화면이며, <b>직원 · 권한 · 이력</b>은 최고관리자만 접근할 수 있습니다.
-          </div>
         </div>
 
         <div>
@@ -305,7 +546,111 @@
     </div>
   </div>
 
-  <!-- ==================== 비밀번호 초기화 모달 ==================== -->
+  <!-- ==================== 모달 2: 현장 · 용역 인원 등록 / 수정 ==================== -->
+  <div id="fwModal" class="hidden fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-xl overflow-hidden my-auto">
+      <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between">
+        <h3 id="fwModalTitle" class="text-sm font-black">🏭 현장 · 용역 인원 등록</h3>
+        <button type="button" onclick="closeFwModal()" class="text-slate-400 hover:text-white text-lg font-black leading-none">&times;</button>
+      </div>
+      <form onsubmit="submitFwForm(event)" class="p-5 space-y-4 text-xs max-h-[85vh] overflow-y-auto">
+        <input type="hidden" id="fwOrigId" />
+        <input type="hidden" id="fwWorkerType" value="현장직원" />
+        <input type="hidden" id="fwAgency" value="세원테크" />
+
+        <!-- 빠른 소속구분 4버튼 -->
+        <div>
+          <label class="block font-extrabold text-slate-700 mb-1.5">소속 구분 *</label>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <button type="button" data-fw-preset="현장관리자|세원테크" onclick="selectFwPreset('현장관리자','세원테크')" class="fw-type-btn px-2.5 py-2.5 rounded-xl border border-slate-300 bg-white font-black text-center transition">
+              👑 현장관리자<div class="text-[10px] font-bold opacity-70 mt-0.5">세원테크</div>
+            </button>
+            <button type="button" data-fw-preset="현장직원|세원테크" onclick="selectFwPreset('현장직원','세원테크')" class="fw-type-btn active px-2.5 py-2.5 rounded-xl border border-slate-300 bg-white font-black text-center transition">
+              👷 현장직원<div class="text-[10px] font-bold opacity-70 mt-0.5">세원테크</div>
+            </button>
+            <button type="button" data-fw-preset="용역|서호개발" onclick="selectFwPreset('용역','서호개발')" class="fw-type-btn px-2.5 py-2.5 rounded-xl border border-slate-300 bg-white font-black text-center transition">
+              🤝 서호개발<div class="text-[10px] font-bold opacity-70 mt-0.5">용역 ①</div>
+            </button>
+            <button type="button" data-fw-preset="용역|앤트산업" onclick="selectFwPreset('용역','앤트산업')" class="fw-type-btn px-2.5 py-2.5 rounded-xl border border-slate-300 bg-white font-black text-center transition">
+              🤝 앤트산업<div class="text-[10px] font-bold opacity-70 mt-0.5">용역 ②</div>
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">성명 *</label>
+            <input id="fwName" type="text" required placeholder="예: 홍길동"
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 font-black focus:outline-none focus:border-teal-500" />
+          </div>
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">재직 상태</label>
+            <select id="fwStatus" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-extrabold bg-slate-50">
+              <option value="재직">재직 (투입중)</option>
+              <option value="휴직">휴직</option>
+              <option value="퇴사">퇴사 (철수)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">입사(투입)일 *</label>
+            <input id="fwJoinDate" type="date" required
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold focus:outline-none focus:border-teal-500" />
+          </div>
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">퇴사(철수)일 (퇴사 시 입력)</label>
+            <input id="fwLeaveDate" type="date" onchange="if(this.value) document.getElementById('fwStatus').value='퇴사';"
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold focus:outline-none focus:border-teal-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">근무조</label>
+            <select id="fwShift" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold bg-slate-50">
+              <option value="주간">주간</option>
+              <option value="A조">A조</option>
+              <option value="B조">B조</option>
+              <option value="야간">야간</option>
+              <option value="교대">교대</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">담당라인</label>
+            <select id="fwLine" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold bg-slate-50">
+              <option value="SKIRT">SKIRT</option>
+              <option value="LVD">LVD</option>
+              <option value="WING BUSH">WING BUSH</option>
+              <option value="TOP">TOP</option>
+              <option value="품질/검사">품질/검사</option>
+              <option value="출하/물류">출하/물류</option>
+              <option value="공통">공통</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">연락처</label>
+            <input id="fwPhone" type="text" placeholder="예: 010-1234-5678"
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold focus:outline-none focus:border-teal-500" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block font-extrabold text-slate-700 mb-1">비고 (담당설비 · 퇴사사유 등)</label>
+          <input id="fwMemo" type="text" placeholder="예: MCT 19~20호기 담당 / 개인사정 퇴사"
+            class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold focus:outline-none focus:border-teal-500" />
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" onclick="closeFwModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold">취소</button>
+          <button type="submit" id="btnSaveFw" class="px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-black shadow-sm">구글시트 저장</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== 모달 3: 비밀번호 초기화 ==================== -->
   <div id="resetPwModal" class="hidden fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-xs overflow-hidden">
       <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between">
@@ -330,6 +675,7 @@
 
   <datalist id="deptPresets">
     <option value="경영지원"></option>
+    <option value="총무/인사"></option>
     <option value="생산관리"></option>
     <option value="영업관리"></option>
     <option value="품질관리"></option>
@@ -353,7 +699,6 @@
     (function () {
       const GOOGLE_SHEET_URL = 'https://script.google.com/macros/s/AKfycbxuJ_5DnbLc4sFoU_wkjVOLKZY1jpf5_fq_CnoszyJKvMjQBHWpZQiIRxFYJlhtHm1LBw/exec';
 
-      // 수정권한을 개별 부여하는 8개 편집 가능 메뉴
       const EDITABLE_MENU_GROUPS = [
         {
           label: '생산관리 (3)',
@@ -373,10 +718,11 @@
           ]
         },
         {
-          label: '품질관리 (1)',
+          label: '품질 · 현장인원 (2)',
           color: 'text-rose-700',
           items: [
-            { id: 'quality', title: '품질 불량 · PPM 분석 (불량 분류)' }
+            { id: 'quality', title: '품질 불량 · PPM 분석 (불량 분류)' },
+            { id: 'field_hr', title: '현장 인원 관리 (현장직·서호개발·앤트산업·추이)' }
           ]
         },
         {
@@ -396,19 +742,39 @@
 
       const ROLE_PRESETS = {
         '최고관리자': ['ALL'],
-        '생산담당': ['production', 'closing', 'purchase_order', 'archive'],
+        '생산담당': ['production', 'closing', 'purchase_order', 'field_hr', 'archive'],
+        '총무/인사': ['field_hr', 'purchase_order', 'archive'],
         '영업담당': ['inventory', 'shipping', 'customers', 'archive'],
         '품질담당': ['quality', 'archive'],
         '열람전용': []
       };
 
+      const isAdminUser = !!(window.SEWON_AUTH && window.SEWON_AUTH.isAdmin());
+
+      // 상태 변수
       let employees = [];
       let statusFilter = 'all';
-      let currentSubTab = 'emp';
+      let fieldWorkers = [];
+      let fwGroupFilter = 'all'; // 'all' | 'direct' | '현장관리자' | '서호개발' | '앤트산업'
+      let fwStatusFilter = '재직';
+      let trendData = null;
+      let trendScope = 'all'; // 'all' (전사) | 'site' (현장+용역만)
+      let headcountChart = null;
+      let turnoverChart = null;
+
+      let currentSubTab = isAdminUser ? 'emp' : 'field';
+      let fieldLoadedOnce = false;
+      let trendLoadedOnce = false;
       let auditLoadedOnce = false;
 
       function esc(v) {
         return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+
+      function todayYmd() {
+        const d = new Date();
+        const pad = (n) => String(n).padStart(2, '0');
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
       }
 
       function showToast(msg, isError) {
@@ -418,7 +784,15 @@
           (isError ? 'bg-rose-600' : 'bg-slate-900');
         el.classList.remove('hidden');
         clearTimeout(el._t);
-        el._t = setTimeout(() => el.classList.add('hidden'), 3200);
+        el._t = setTimeout(() => el.classList.add('hidden'), 3400);
+      }
+
+      function setBanner(msg) {
+        const b = document.getElementById('infoBanner');
+        if (!msg) { b.classList.add('hidden'); return; }
+        b.className = 'rounded-2xl border px-4 py-3 text-xs font-bold bg-amber-50 border-amber-300 text-amber-950';
+        b.innerHTML = msg;
+        b.classList.remove('hidden');
       }
 
       async function postJson(payload) {
@@ -432,25 +806,45 @@
         return await res.json();
       }
 
+      // ==================== 권한별 탭 가시성 초기화 ====================
+      function initRoleTabVisibility() {
+        if (!isAdminUser) {
+          document.getElementById('tabBtnEmp').classList.add('hidden');
+          document.getElementById('tabBtnAudit').classList.add('hidden');
+          document.getElementById('headerSubtitle').innerHTML =
+            '현장직(현장관리자/직원) · 용역 2사(<b>서호개발 · 앤트산업</b>) 인원 등록·수정 및 월별 인원변동 추이 (생산관리·총무 위임 권한)';
+        }
+      }
+
       // ==================== 서브탭 전환 ====================
       window.switchSubTab = function (tab) {
+        if (!isAdminUser && (tab === 'emp' || tab === 'audit')) tab = 'field';
         currentSubTab = tab;
-        document.getElementById('tabBtnEmp').classList.toggle('active', tab === 'emp');
-        document.getElementById('tabBtnAudit').classList.toggle('active', tab === 'audit');
-        document.getElementById('panelEmp').classList.toggle('hidden', tab !== 'emp');
-        document.getElementById('panelAudit').classList.toggle('hidden', tab !== 'audit');
-        document.getElementById('btnNewEmployee').classList.toggle('hidden', tab !== 'emp');
-        if (tab === 'audit' && !auditLoadedOnce) {
-          loadAuditLogs();
-        }
+
+        ['emp', 'field', 'trend', 'audit'].forEach(t => {
+          const cap = t.charAt(0).toUpperCase() + t.slice(1);
+          const btn = document.getElementById('tabBtn' + cap);
+          const panel = document.getElementById('panel' + cap);
+          if (btn) btn.classList.toggle('active', t === tab);
+          if (panel) panel.classList.toggle('hidden', t !== tab);
+        });
+
+        document.getElementById('btnNewEmployee').classList.toggle('hidden', !(isAdminUser && tab === 'emp'));
+        document.getElementById('btnNewFieldWorker').classList.toggle('hidden', !(tab === 'field' || tab === 'trend'));
+
+        if (tab === 'field' && !fieldLoadedOnce) loadFieldWorkers();
+        if (tab === 'trend' && !trendLoadedOnce) loadHeadcountTrend();
+        if (tab === 'audit' && !auditLoadedOnce && isAdminUser) loadAuditLogs();
       };
 
       window.refreshCurrentTab = function () {
-        if (currentSubTab === 'audit') loadAuditLogs();
-        else loadEmployees();
+        if (currentSubTab === 'emp') loadEmployees();
+        else if (currentSubTab === 'field') loadFieldWorkers();
+        else if (currentSubTab === 'trend') loadHeadcountTrend();
+        else if (currentSubTab === 'audit') loadAuditLogs();
       };
 
-      // ==================== TAB 1: 직원 관리 ====================
+      // ==================== TAB 1: 사무실 · ERP 계정 관리 ====================
       function renderCheckboxGrid() {
         const box = document.getElementById('menuCheckboxGrid');
         box.innerHTML = EDITABLE_MENU_GROUPS.map(g => `
@@ -512,10 +906,12 @@
         const total = employees.length;
         const active = employees.filter(e => e.status === '재직').length;
         const admins = employees.filter(e => e.status === '재직' && e.role === '최고관리자').length;
+        const fieldHrDelegates = employees.filter(e => e.status === '재직' && e.role !== '최고관리자' && Array.isArray(e.allowedMenus) && e.allowedMenus.includes('field_hr')).length;
         const inactive = total - active;
         document.getElementById('kpiTotal').textContent = `${total}명`;
         document.getElementById('kpiActive').textContent = `${active}명`;
         document.getElementById('kpiAdmins').textContent = `${admins}명`;
+        document.getElementById('kpiFieldHrMeta').textContent = `현장인원 권한 위임 ${fieldHrDelegates}명`;
         document.getElementById('kpiInactive').textContent = `${inactive}명`;
       }
 
@@ -541,6 +937,7 @@
         const roleBadge = (r) => {
           if (r === '최고관리자') return 'bg-indigo-100 text-indigo-800';
           if (r === '생산담당') return 'bg-teal-100 text-teal-800';
+          if (r === '총무/인사') return 'bg-amber-100 text-amber-800';
           if (r === '영업담당') return 'bg-sky-100 text-sky-800';
           if (r === '품질담당') return 'bg-rose-100 text-rose-800';
           return 'bg-slate-100 text-slate-700';
@@ -556,13 +953,16 @@
           const isAll = emp.role === '최고관리자' || (Array.isArray(emp.allowedMenus) && emp.allowedMenus.includes('ALL'));
           let menuHtml = '';
           if (isAll) {
-            menuHtml = `<span class="px-2 py-0.5 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-800 font-black text-[11px]">👑 전체 메뉴 수정 + 직원·이력 관리</span>`;
+            menuHtml = `<span class="px-2 py-0.5 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-800 font-black text-[11px]">👑 전체 메뉴 수정 + 계정·이력</span>`;
           } else {
             const mList = (Array.isArray(emp.allowedMenus) ? emp.allowedMenus : []).filter(id => ALL_EDITABLE_IDS.includes(id));
             if (mList.length === 0) {
-              menuHtml = `<span class="px-2 py-0.5 rounded-lg bg-slate-100 text-slate-500 font-bold text-[11px]">👀 전 화면 조회 전용</span>`;
+              menuHtml = `<span class="px-2 py-0.5 rounded-lg bg-slate-100 text-slate-500 font-bold text-[11px]">👀 조회 전용</span>`;
             } else {
-              const chips = mList.slice(0, 5).map(id => `<span class="px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold text-[10px]">${esc(MENU_TITLE_MAP[id] || id)}</span>`).join(' ');
+              const chips = mList.slice(0, 5).map(id => {
+                const isHr = id === 'field_hr';
+                return `<span class="px-1.5 py-0.5 rounded ${isHr ? 'bg-amber-50 border-amber-300 text-amber-900' : 'bg-emerald-50 border-emerald-200 text-emerald-800'} border font-bold text-[10px]">${esc(MENU_TITLE_MAP[id] || id)}</span>`;
+              }).join(' ');
               const extra = mList.length > 5 ? `<span class="px-1.5 py-0.5 rounded bg-teal-50 text-teal-700 font-black text-[10px]">+${mList.length - 5}개</span>` : '';
               menuHtml = `<div class="flex flex-wrap gap-1">${chips}${extra}</div>`;
             }
@@ -574,8 +974,11 @@
               ${isMe ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-teal-100 text-teal-800 text-[10px] font-black">나</span>' : ''}
             </td>
             <td class="py-2.5 px-3 font-bold text-slate-800 whitespace-nowrap">${esc(emp.name)}</td>
-            <td class="py-2.5 px-3 text-center font-bold text-slate-600 whitespace-nowrap">${esc(emp.dept || '-')}</td>
-            <td class="py-2.5 px-3 text-center font-bold text-slate-600 whitespace-nowrap">${esc(emp.title || '-')}</td>
+            <td class="py-2.5 px-3 text-center font-bold text-slate-600 whitespace-nowrap">${esc(emp.dept || '-')} · ${esc(emp.title || '-')}</td>
+            <td class="py-2.5 px-3 text-center font-bold text-slate-500 whitespace-nowrap tabular">
+              <div>${esc(emp.joinDate || '-')}</div>
+              ${emp.leaveDate ? `<div class="text-[10px] text-rose-600">퇴사 ${esc(emp.leaveDate)}</div>` : ''}
+            </td>
             <td class="py-2.5 px-3 text-center whitespace-nowrap">
               <span class="px-2 py-0.5 rounded-full font-black text-[11px] ${roleBadge(emp.role)}">${esc(emp.role)}</span>
             </td>
@@ -596,13 +999,15 @@
 
       window.openEmpModal = function (empNo) {
         const existing = empNo ? employees.find(e => e.empNo === empNo) : null;
-        document.getElementById('empModalTitle').textContent = existing ? `직원 수정 — ${existing.name} (${existing.empNo})` : '신규 직원 등록';
+        document.getElementById('empModalTitle').textContent = existing ? `사무실 계정 수정 — ${existing.name} (${existing.empNo})` : '신규 사무실 계정 등록';
         document.getElementById('fmOrigEmpNo').value = existing ? existing.empNo : '';
         document.getElementById('fmEmpNo').value = existing ? existing.empNo : '';
         document.getElementById('fmName').value = existing ? existing.name : '';
         document.getElementById('fmDept').value = existing ? existing.dept : '';
         document.getElementById('fmTitle').value = existing ? existing.title : '';
         document.getElementById('fmStatus').value = existing ? existing.status : '재직';
+        document.getElementById('fmJoinDate').value = existing ? (existing.joinDate || '') : todayYmd();
+        document.getElementById('fmLeaveDate').value = existing ? (existing.leaveDate || '') : '';
         document.getElementById('fmMemo').value = existing ? existing.memo : '';
         document.getElementById('fmPassword').value = '';
 
@@ -649,6 +1054,8 @@
         const role = document.getElementById('fmRole').value;
         const status = document.getElementById('fmStatus').value;
         const password = document.getElementById('fmPassword').value;
+        const joinDate = document.getElementById('fmJoinDate').value;
+        const leaveDate = document.getElementById('fmLeaveDate').value;
         const memo = document.getElementById('fmMemo').value.trim();
         const allowedMenus = role === '최고관리자' ? ['ALL'] : getCheckedMenus();
 
@@ -661,11 +1068,12 @@
         try {
           const res = await postJson({
             type: 'empSave',
-            record: { origEmpNo, empNo, name, dept, title, role, status, password, memo, allowedMenus }
+            record: { origEmpNo, empNo, name, dept, title, role, status, password, memo, allowedMenus, joinDate, leaveDate }
           });
           if (res && res.ok) {
             closeEmpModal();
             showToast(`${name} (${empNo}) 직원 정보를 저장했습니다.`);
+            trendLoadedOnce = false;
             loadEmployees();
           } else {
             showToast((res && res.error) || '저장에 실패했습니다.', true);
@@ -713,11 +1121,12 @@
       };
 
       window.deleteEmployee = async function (empNo, name) {
-        if (!confirm(`[${name} (${empNo})] 계정을 삭제할까요?\n퇴사 직원의 이력을 남기려면 삭제 대신 상태를 '퇴사'로 변경하는 것을 권장합니다.`)) return;
+        if (!confirm(`[${name} (${empNo})] 계정을 삭제할까요?\n퇴사 이력을 월별 추이에 남기려면 삭제 대신 퇴사일을 입력하고 상태를 '퇴사'로 변경하는 것을 권장합니다.`)) return;
         try {
           const res = await postJson({ type: 'empDelete', empNo });
           if (res && res.ok) {
             showToast(`[${name}] 계정을 삭제했습니다.`);
+            trendLoadedOnce = false;
             loadEmployees();
           } else {
             showToast((res && res.error) || '삭제에 실패했습니다.', true);
@@ -728,6 +1137,7 @@
       };
 
       window.loadEmployees = async function () {
+        if (!isAdminUser) return;
         document.getElementById('syncBadge').textContent = '불러오는 중...';
         try {
           const res = await postJson({ type: 'empList' });
@@ -735,13 +1145,10 @@
             employees = res.employees;
             renderKpis();
             renderTable();
-            document.getElementById('syncBadge').textContent = `시트 연동됨 (${employees.length}명)`;
-            document.getElementById('infoBanner').classList.add('hidden');
+            document.getElementById('syncBadge').textContent = `사무실 계정 ${employees.length}명 연동됨`;
+            setBanner('');
           } else {
-            const b = document.getElementById('infoBanner');
-            b.className = 'rounded-2xl border px-4 py-3 text-xs font-bold bg-amber-50 border-amber-300 text-amber-950';
-            b.textContent = (res && res.error) || '직원 목록을 불러오지 못했습니다. Code.gs 새 버전 배포 상태를 확인해 주세요.';
-            b.classList.remove('hidden');
+            setBanner(esc((res && res.error) || '직원 목록을 불러오지 못했습니다. Code.gs 새 버전 배포 상태를 확인해 주세요.'));
             document.getElementById('syncBadge').textContent = '연동 오류';
           }
         } catch (err) {
@@ -750,7 +1157,529 @@
         }
       };
 
-      // ==================== TAB 2: 변경이력 로그 조회 ====================
+      // ==================== TAB 2: 현장 인원 관리 (현장관리자·현장직원·서호개발·앤트산업) ====================
+      function renderFwGroupPills() {
+        const activeList = fieldWorkers.filter(w => w.status !== '퇴사');
+        const cntAll = activeList.length;
+        const cntDirect = activeList.filter(w => w.workerType !== '용역').length;
+        const cntMgr = activeList.filter(w => w.workerType === '현장관리자').length;
+        const cntSeoho = activeList.filter(w => w.workerType === '용역' && w.agency === '서호개발').length;
+        const cntAnt = activeList.filter(w => w.workerType === '용역' && w.agency === '앤트산업').length;
+
+        const pills = [
+          { key: 'all', label: '전체 현장', count: cntAll },
+          { key: 'direct', label: '👷 당사 현장직 (관리자+직원)', count: cntDirect },
+          { key: '현장관리자', label: '👑 현장관리자만', count: cntMgr },
+          { key: '서호개발', label: '🤝 용역 · 서호개발', count: cntSeoho },
+          { key: '앤트산업', label: '🤝 용역 · 앤트산업', count: cntAnt }
+        ];
+
+        const bar = document.getElementById('fwGroupFilterBar');
+        bar.innerHTML = pills.map(p => {
+          const isAct = fwGroupFilter === p.key;
+          return `<button type="button" onclick="setFwGroupFilter('${esc(p.key)}')" class="group-pill ${isAct ? 'active' : 'bg-slate-50 text-slate-700 hover:bg-slate-100'} px-3.5 py-1.5 rounded-xl border border-slate-200 text-xs font-extrabold transition inline-flex items-center gap-1.5">
+            <span>${esc(p.label)}</span>
+            <span class="px-1.5 rounded-full text-[10px] font-black ${isAct ? 'bg-white/25 text-white' : 'bg-slate-200/80 text-slate-600'} tabular">${p.count}</span>
+          </button>`;
+        }).join('');
+      }
+
+      function renderFwKpis() {
+        const active = fieldWorkers.filter(w => w.status !== '퇴사');
+        const left = fieldWorkers.filter(w => w.status === '퇴사');
+        const mgr = active.filter(w => w.workerType === '현장관리자').length;
+        const staff = active.filter(w => w.workerType === '현장직원').length;
+        const seohoAct = active.filter(w => w.workerType === '용역' && w.agency === '서호개발').length;
+        const seohoLeft = left.filter(w => w.workerType === '용역' && w.agency === '서호개발').length;
+        const antAct = active.filter(w => w.workerType === '용역' && w.agency === '앤트산업').length;
+        const antLeft = left.filter(w => w.workerType === '용역' && w.agency === '앤트산업').length;
+
+        document.getElementById('fwKpiTotal').textContent = `${active.length}명`;
+        document.getElementById('fwKpiSubTotal').textContent = `누적 등록 ${fieldWorkers.length}명 (퇴사/철수 ${left.length}명)`;
+        document.getElementById('fwKpiDirect').textContent = `${mgr + staff}명`;
+        document.getElementById('fwKpiDirectBreak').textContent = `현장관리자 ${mgr}명 · 현장직원 ${staff}명`;
+        document.getElementById('fwKpiSeoho').textContent = `${seohoAct}명`;
+        document.getElementById('fwKpiSeohoSub').textContent = `재직 기준 (누적 철수 ${seohoLeft}명)`;
+        document.getElementById('fwKpiAnt').textContent = `${antAct}명`;
+        document.getElementById('fwKpiAntSub').textContent = `재직 기준 (누적 철수 ${antLeft}명)`;
+      }
+
+      window.setFwGroupFilter = function (grp) {
+        fwGroupFilter = grp;
+        renderFwGroupPills();
+        renderFieldTable();
+      };
+
+      window.setFwStatusFilter = function (st) {
+        fwStatusFilter = st;
+        document.querySelectorAll('[data-fw-status]').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.fwStatus === st);
+        });
+        renderFieldTable();
+      };
+
+      window.renderFieldTable = function () {
+        const lineF = document.getElementById('fwLineFilter').value;
+        const q = (document.getElementById('fwSearchInput').value || '').trim().toLowerCase();
+
+        const list = fieldWorkers.filter(w => {
+          if (fwStatusFilter !== 'all' && w.status !== fwStatusFilter) return false;
+          if (fwGroupFilter === 'direct' && w.workerType === '용역') return false;
+          if (fwGroupFilter === '현장관리자' && w.workerType !== '현장관리자') return false;
+          if (fwGroupFilter === '서호개발' && !(w.workerType === '용역' && w.agency === '서호개발')) return false;
+          if (fwGroupFilter === '앤트산업' && !(w.workerType === '용역' && w.agency === '앤트산업')) return false;
+          if (lineF !== 'all' && w.line !== lineF) return false;
+          if (q) {
+            const hay = `${w.workerId} ${w.workerType} ${w.agency} ${w.name} ${w.shift} ${w.line} ${w.phone} ${w.memo}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        document.getElementById('fwFilteredMeta').textContent = `표시 ${list.length}명`;
+        const tbody = document.getElementById('fwTbody');
+        if (list.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="11" class="text-center py-10 text-slate-400 font-bold">조건에 맞는 현장 인원이 없습니다.<br/><span class="text-[11px] font-medium">우측 상단 [+ 현장·용역 인원 등록] 버튼으로 현장관리자·현장직원·서호개발·앤트산업 인원을 등록해 보세요.</span></td></tr>`;
+          return;
+        }
+
+        const typeBadge = (w) => {
+          if (w.workerType === '현장관리자') return '<span class="px-2 py-0.5 rounded-full bg-teal-600 text-white font-black text-[10px]">👑 현장관리자</span>';
+          if (w.workerType === '현장직원') return '<span class="px-2 py-0.5 rounded-full bg-teal-100 text-teal-800 font-black text-[10px]">👷 현장직원</span>';
+          return '<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-black text-[10px]">🤝 용역</span>';
+        };
+        const agencyBadge = (w) => {
+          if (w.agency === '서호개발') return '<span class="px-2 py-0.5 rounded-lg bg-indigo-100 text-indigo-800 font-black text-[11px]">서호개발</span>';
+          if (w.agency === '앤트산업') return '<span class="px-2 py-0.5 rounded-lg bg-amber-100 text-amber-800 font-black text-[11px]">앤트산업</span>';
+          return `<span class="font-bold text-slate-600">${esc(w.agency || '세원테크')}</span>`;
+        };
+        const stBadge = (s) => {
+          if (s === '재직') return 'bg-emerald-100 text-emerald-800';
+          if (s === '휴직') return 'bg-amber-100 text-amber-800';
+          return 'bg-slate-200 text-slate-600';
+        };
+
+        tbody.innerHTML = list.map(w => `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2.5 px-3 font-black text-slate-500 tabular whitespace-nowrap">${esc(w.workerId)}</td>
+            <td class="py-2.5 px-3 text-center whitespace-nowrap">${typeBadge(w)}</td>
+            <td class="py-2.5 px-3 text-center whitespace-nowrap">${agencyBadge(w)}</td>
+            <td class="py-2.5 px-3 font-black text-slate-900 whitespace-nowrap">${esc(w.name)}</td>
+            <td class="py-2.5 px-3 text-center whitespace-nowrap">
+              <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-extrabold text-[10px]">${esc(w.shift || '주간')}</span>
+              <span class="ml-1 font-bold text-slate-600">${esc(w.line || '공통')}</span>
+            </td>
+            <td class="py-2.5 px-3 text-center font-bold text-slate-700 tabular whitespace-nowrap">${esc(w.joinDate || '-')}</td>
+            <td class="py-2.5 px-3 text-center font-bold ${w.leaveDate ? 'text-rose-600' : 'text-slate-300'} tabular whitespace-nowrap">${esc(w.leaveDate || '-')}</td>
+            <td class="py-2.5 px-3 font-bold text-slate-600 tabular whitespace-nowrap">${esc(w.phone || '-')}</td>
+            <td class="py-2.5 px-3 text-center whitespace-nowrap">
+              <span class="px-2 py-0.5 rounded-full font-black text-[11px] ${stBadge(w.status)}">${esc(w.status)}</span>
+            </td>
+            <td class="py-2.5 px-3 font-medium text-slate-500 max-w-[180px] truncate" title="${esc(w.memo)}">${esc(w.memo || '-')}</td>
+            <td class="py-2.5 px-3 text-center whitespace-nowrap">
+              <div class="inline-flex items-center gap-1">
+                <button type="button" onclick="openFwModal('${esc(w.workerId)}')" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-[11px]">수정</button>
+                ${w.status !== '퇴사' ? `<button type="button" onclick="openFwModal('${esc(w.workerId)}', true)" class="px-2 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold text-[11px]">퇴사</button>` : ''}
+                <button type="button" onclick="deleteFieldWorker('${esc(w.workerId)}', '${esc(w.name)}')" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[11px]">삭제</button>
+              </div>
+            </td>
+          </tr>
+        `).join('');
+      };
+
+      window.selectFwPreset = function (workerType, agency) {
+        document.getElementById('fwWorkerType').value = workerType;
+        document.getElementById('fwAgency').value = agency;
+        const key = `${workerType}|${agency}`;
+        document.querySelectorAll('[data-fw-preset]').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.fwPreset === key);
+        });
+      };
+
+      window.openFwModal = function (workerId, quickRetire) {
+        const existing = workerId ? fieldWorkers.find(w => w.workerId === workerId) : null;
+        document.getElementById('fwModalTitle').textContent = existing
+          ? (quickRetire ? `📤 퇴사(철수) 처리 — ${existing.name} (${existing.workerId})` : `현장 인원 수정 — ${existing.name} (${existing.workerId})`)
+          : '🏭 현장 · 용역 인원 신규 등록';
+        document.getElementById('fwOrigId').value = existing ? existing.workerId : '';
+        document.getElementById('fwName').value = existing ? existing.name : '';
+        document.getElementById('fwJoinDate').value = existing ? (existing.joinDate || '') : todayYmd();
+        document.getElementById('fwLeaveDate').value = quickRetire ? todayYmd() : (existing ? (existing.leaveDate || '') : '');
+        document.getElementById('fwStatus').value = quickRetire ? '퇴사' : (existing ? existing.status : '재직');
+        document.getElementById('fwShift').value = existing ? (existing.shift || '주간') : '주간';
+        document.getElementById('fwLine').value = existing ? (existing.line || 'SKIRT') : 'SKIRT';
+        document.getElementById('fwPhone').value = existing ? (existing.phone || '') : '';
+        document.getElementById('fwMemo').value = existing ? (existing.memo || '') : '';
+
+        if (existing) {
+          selectFwPreset(existing.workerType || '현장직원', existing.workerType === '용역' ? (existing.agency || '서호개발') : '세원테크');
+        } else if (fwGroupFilter === '서호개발') {
+          selectFwPreset('용역', '서호개발');
+        } else if (fwGroupFilter === '앤트산업') {
+          selectFwPreset('용역', '앤트산업');
+        } else if (fwGroupFilter === '현장관리자') {
+          selectFwPreset('현장관리자', '세원테크');
+        } else {
+          selectFwPreset('현장직원', '세원테크');
+        }
+
+        const m = document.getElementById('fwModal');
+        m.classList.remove('hidden');
+        m.classList.add('flex');
+      };
+
+      window.closeFwModal = function () {
+        const m = document.getElementById('fwModal');
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+      };
+
+      window.submitFwForm = async function (e) {
+        e.preventDefault();
+        const origWorkerId = document.getElementById('fwOrigId').value.trim();
+        const workerType = document.getElementById('fwWorkerType').value;
+        const agency = document.getElementById('fwAgency').value;
+        const name = document.getElementById('fwName').value.trim();
+        const joinDate = document.getElementById('fwJoinDate').value;
+        const leaveDate = document.getElementById('fwLeaveDate').value;
+        const status = document.getElementById('fwStatus').value;
+        const shift = document.getElementById('fwShift').value;
+        const line = document.getElementById('fwLine').value;
+        const phone = document.getElementById('fwPhone').value.trim();
+        const memo = document.getElementById('fwMemo').value.trim();
+
+        if (!name || !joinDate) {
+          showToast('성명과 입사(투입)일은 필수입니다.', true);
+          return;
+        }
+
+        const btn = document.getElementById('btnSaveFw');
+        btn.disabled = true;
+        btn.textContent = '저장 중...';
+        try {
+          const res = await postJson({
+            type: 'fieldWorkerSave',
+            record: { origWorkerId, workerType, agency, name, joinDate, leaveDate, status, shift, line, phone, memo }
+          });
+          if (res && res.ok) {
+            closeFwModal();
+            showToast(`[${name}] 현장 인원 정보를 저장했습니다.`);
+            trendLoadedOnce = false;
+            loadFieldWorkers();
+          } else {
+            showToast((res && res.error) || '저장에 실패했습니다.', true);
+          }
+        } catch (err) {
+          showToast('저장 중 통신 오류가 발생했습니다.', true);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = '구글시트 저장';
+        }
+      };
+
+      window.deleteFieldWorker = async function (workerId, name) {
+        if (!confirm(`[${name} (${workerId})] 인원을 삭제할까요?\n월별 인원변동 추이 기록을 유지하려면 삭제 대신 [퇴사] 처리를 권장합니다.`)) return;
+        try {
+          const res = await postJson({ type: 'fieldWorkerDelete', workerId });
+          if (res && res.ok) {
+            showToast(`[${name}] 인원을 삭제했습니다.`);
+            trendLoadedOnce = false;
+            loadFieldWorkers();
+          } else {
+            showToast((res && res.error) || '삭제에 실패했습니다.', true);
+          }
+        } catch (err) {
+          showToast('삭제 중 통신 오류가 발생했습니다.', true);
+        }
+      };
+
+      window.loadFieldWorkers = async function () {
+        fieldLoadedOnce = true;
+        document.getElementById('syncBadge').textContent = '현장인원 조회 중...';
+        try {
+          const res = await postJson({ type: 'fieldWorkerList' });
+          if (res && res.ok && Array.isArray(res.workers)) {
+            fieldWorkers = res.workers;
+            renderFwKpis();
+            renderFwGroupPills();
+            renderFieldTable();
+            const actCnt = fieldWorkers.filter(w => w.status !== '퇴사').length;
+            document.getElementById('syncBadge').textContent = `현장 재직 ${actCnt}명 연동됨`;
+            setBanner('');
+          } else {
+            setBanner('⚠️ Google Apps Script에 <code>fieldWorkerList</code> API가 아직 배포되지 않았습니다. 최신 <b>Code.gs 새 버전 배포</b> 후 새로고침해 주세요.');
+            document.getElementById('fwTbody').innerHTML = `<tr><td colspan="11" class="text-center py-8 text-amber-700 font-bold">Code.gs 새 버전 배포 후 [🔄 새로고침]을 눌러 주세요.</td></tr>`;
+          }
+        } catch (err) {
+          showToast('현장 인원 조회 중 통신 오류가 발생했습니다.', true);
+        }
+      };
+
+      // ==================== TAB 3: 월별 인원변동 추이 (그래프) ====================
+      window.setTrendScope = function (scope) {
+        trendScope = scope;
+        document.getElementById('btnScopeAll').classList.toggle('active', scope === 'all');
+        document.getElementById('btnScopeSite').classList.toggle('active', scope === 'site');
+        document.getElementById('btnScopeAll').classList.toggle('text-slate-600', scope !== 'all');
+        document.getElementById('btnScopeSite').classList.toggle('text-slate-600', scope !== 'site');
+        renderTrendDashboard();
+      };
+
+      function renderTrendDashboard() {
+        if (!trendData || !Array.isArray(trendData.months)) return;
+        const s = trendData.summary || {};
+        const isAll = trendScope === 'all';
+        const months = trendData.months;
+
+        // 1) KPI 업데이트
+        document.getElementById('trKpiMainTitle').textContent = isAll ? '현재 전사 총원 (사무실+현장+용역)' : '현재 현장+용역 총원';
+        const curMain = isAll ? (s.grandTotal || 0) : (s.siteTotal || 0);
+        const delta = isAll ? (s.deltaGrand || 0) : (s.deltaSite || 0);
+        document.getElementById('trKpiTotal').textContent = `${curMain}명`;
+        const dEl = document.getElementById('trKpiDelta');
+        if (delta > 0) {
+          dEl.textContent = `전월 대비 ▲+${delta}명`;
+          dEl.className = 'text-xs font-black px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 tabular';
+        } else if (delta < 0) {
+          dEl.textContent = `전월 대비 ▼${delta}명`;
+          dEl.className = 'text-xs font-black px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 tabular';
+        } else {
+          dEl.textContent = '전월 동일';
+          dEl.className = 'text-xs font-black px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 tabular';
+        }
+
+        const pHires = isAll ? (s.periodHiresTotal || 0) : (s.periodHiresSite || 0);
+        const pLeaves = isAll ? (s.periodLeavesTotal || 0) : (s.periodLeavesSite || 0);
+        document.getElementById('trKpiPeriodFlow').textContent = `기간내 입사 +${pHires}명 · 퇴사 -${pLeaves}명`;
+
+        const directCnt = isAll ? ((s.office || 0) + (s.fieldTotal || 0)) : (s.fieldTotal || 0);
+        document.getElementById('trKpiDirect').textContent = `${directCnt}명`;
+        document.getElementById('trKpiDirectDetail').textContent = isAll
+          ? `사무실 ${s.office || 0} · 현장관리자 ${s.fieldMgr || 0} · 현장직원 ${s.fieldStaff || 0}`
+          : `현장관리자 ${s.fieldMgr || 0}명 · 현장직원 ${s.fieldStaff || 0}명`;
+
+        document.getElementById('trKpiSeoho').textContent = `${s.seoho || 0}명`;
+        document.getElementById('trKpiSeohoFlow').textContent = `기간내 투입 +${s.seohoHires || 0} · 철수 -${s.seohoLeaves || 0}`;
+        document.getElementById('trKpiAnt').textContent = `${s.ant || 0}명`;
+        document.getElementById('trKpiAntFlow').textContent = `기간내 투입 +${s.antHires || 0} · 철수 -${s.antLeaves || 0}`;
+        document.getElementById('trendRangeLabel').textContent = trendData.rangeLabel || '';
+
+        // 2) Chart 1: 월별 인원 추이 (누적 막대 + 총원 선)
+        const labels = months.map(m => m.label);
+        const datasets1 = [];
+        if (isAll) {
+          datasets1.push({
+            type: 'bar',
+            label: '사무실',
+            data: months.map(m => m.office),
+            backgroundColor: '#64748b',
+            stack: 'hc',
+            borderRadius: 3
+          });
+        }
+        datasets1.push(
+          {
+            type: 'bar',
+            label: '당사 현장직 (관리자 포함)',
+            data: months.map(m => m.fieldTotal),
+            backgroundColor: '#0d9488',
+            stack: 'hc',
+            borderRadius: 3
+          },
+          {
+            type: 'bar',
+            label: '용역 · 서호개발',
+            data: months.map(m => m.seoho),
+            backgroundColor: '#4f46e5',
+            stack: 'hc',
+            borderRadius: 3
+          },
+          {
+            type: 'bar',
+            label: '용역 · 앤트산업',
+            data: months.map(m => m.ant),
+            backgroundColor: '#f59e0b',
+            stack: 'hc',
+            borderRadius: 3
+          },
+          {
+            type: 'line',
+            label: isAll ? '전사 총원' : '현장+용역 총원',
+            data: months.map(m => isAll ? m.grandTotal : m.siteTotal),
+            borderColor: '#0f172a',
+            backgroundColor: '#0f172a',
+            borderWidth: 2.5,
+            pointRadius: 3.5,
+            tension: 0.2,
+            yAxisID: 'y'
+          }
+        );
+
+        const ctx1 = document.getElementById('trendHeadcountChart');
+        if (headcountChart) headcountChart.destroy();
+        if (typeof Chart !== 'undefined' && ctx1) {
+          headcountChart = new Chart(ctx1, {
+            data: { labels, datasets: datasets1 },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              interaction: { mode: 'index', intersect: false },
+              plugins: {
+                legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11, weight: 'bold' } } }
+              },
+              scales: {
+                x: { stacked: true, grid: { display: false } },
+                y: { stacked: true, beginAtZero: true, ticks: { precision: 0, callback: v => v + '명' } }
+              }
+            }
+          });
+        }
+
+        // 3) Chart 2: 월별 입사(투입) vs 퇴사(철수)
+        const ctx2 = document.getElementById('trendTurnoverChart');
+        if (turnoverChart) turnoverChart.destroy();
+        if (typeof Chart !== 'undefined' && ctx2) {
+          turnoverChart = new Chart(ctx2, {
+            type: 'bar',
+            data: {
+              labels,
+              datasets: [
+                {
+                  label: '입사 / 투입 (+)',
+                  data: months.map(m => m.isFuture ? null : (isAll ? m.hiresTotal : m.hiresSite)),
+                  backgroundColor: '#10b981',
+                  borderRadius: 4
+                },
+                {
+                  label: '퇴사 / 철수 (-)',
+                  data: months.map(m => m.isFuture ? null : (isAll ? m.leavesTotal : m.leavesSite)),
+                  backgroundColor: '#f43f5e',
+                  borderRadius: 4
+                }
+              ]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              interaction: { mode: 'index', intersect: false },
+              plugins: {
+                legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11, weight: 'bold' } } },
+                tooltip: {
+                  callbacks: {
+                    afterBody: (items) => {
+                      if (!items || !items.length) return '';
+                      const m = months[items[0].dataIndex];
+                      if (!m || m.isFuture) return '';
+                      return [
+                        `[세부 입사] 현장직 ${m.hiresField} · 서호개발 ${m.hiresSeoho} · 앤트산업 ${m.hiresAnt}${isAll ? ' · 사무실 ' + m.hiresOffice : ''}`,
+                        `[세부 퇴사] 현장직 ${m.leavesField} · 서호개발 ${m.leavesSeoho} · 앤트산업 ${m.leavesAnt}${isAll ? ' · 사무실 ' + m.leavesOffice : ''}`
+                      ];
+                    }
+                  }
+                }
+              },
+              scales: {
+                x: { grid: { display: false } },
+                y: { beginAtZero: true, ticks: { precision: 0, callback: v => v + '명' } }
+              }
+            }
+          });
+        }
+
+        // 4) 라인별 / 근무조별 현재 분포
+        const lineBody = document.getElementById('lineBreakdownTbody');
+        const lines = trendData.lineBreakdown || [];
+        lineBody.innerHTML = lines.length === 0
+          ? `<tr><td colspan="5" class="text-center py-6 text-slate-400 font-bold">등록된 현장 재직 인원이 없습니다.</td></tr>`
+          : lines.map(l => `
+            <tr class="hover:bg-slate-50">
+              <td class="py-2 px-3 font-black text-slate-800">${esc(l.line)}</td>
+              <td class="py-2 px-3 text-right font-bold text-teal-700 tabular">${l.field}명</td>
+              <td class="py-2 px-3 text-right font-bold text-indigo-700 tabular">${l.seoho}명</td>
+              <td class="py-2 px-3 text-right font-bold text-amber-700 tabular">${l.ant}명</td>
+              <td class="py-2 px-3 text-right font-black text-slate-900 tabular">${l.total}명</td>
+            </tr>
+          `).join('');
+
+        const shiftBox = document.getElementById('shiftBreakdownBox');
+        const shifts = trendData.shiftBreakdown || [];
+        const shiftMax = Math.max(1, ...shifts.map(x => x.count));
+        shiftBox.innerHTML = shifts.length === 0
+          ? `<div class="text-center py-6 text-slate-400 font-bold">등록된 현장 재직 인원이 없습니다.</div>`
+          : shifts.map(sh => {
+            const pct = Math.round((sh.count / shiftMax) * 100);
+            return `
+              <div class="space-y-1">
+                <div class="flex items-center justify-between font-bold">
+                  <span class="text-slate-700">${esc(sh.shift)}</span>
+                  <span class="font-black text-slate-900 tabular">${sh.count}명</span>
+                </div>
+                <div class="h-2 rounded-full bg-slate-100 overflow-hidden">
+                  <div class="h-full rounded-full bg-teal-600" style="width:${pct}%"></div>
+                </div>
+              </div>
+            `;
+          }).join('');
+
+        // 5) 월별 상세 표
+        document.getElementById('thTrendOffice').classList.toggle('hidden', !isAll);
+        const detBody = document.getElementById('trendDetailTbody');
+        let prevTot = null;
+        detBody.innerHTML = months.map(m => {
+          const tot = m.isFuture ? null : (isAll ? m.grandTotal : m.siteTotal);
+          let deltaHtml = '<span class="text-slate-300">-</span>';
+          if (tot !== null && prevTot !== null) {
+            const diff = tot - prevTot;
+            if (diff > 0) deltaHtml = `<span class="text-emerald-700 font-black">+${diff}</span>`;
+            else if (diff < 0) deltaHtml = `<span class="text-rose-600 font-black">${diff}</span>`;
+            else deltaHtml = `<span class="text-slate-400">0</span>`;
+          }
+          if (tot !== null) prevTot = tot;
+          const hVal = m.isFuture ? '-' : (isAll ? m.hiresTotal : m.hiresSite);
+          const lVal = m.isFuture ? '-' : (isAll ? m.leavesTotal : m.leavesSite);
+          return `
+            <tr class="${m.isFuture ? 'bg-slate-50 text-slate-400' : 'hover:bg-slate-50'}">
+              <td class="py-2 px-3 font-black text-slate-800">${esc(m.ym)}</td>
+              <td class="py-2 px-3 text-right font-bold text-slate-600 ${isAll ? '' : 'hidden'}">${m.isFuture ? '-' : m.office}</td>
+              <td class="py-2 px-3 text-right font-bold text-teal-800">${m.isFuture ? '-' : m.fieldMgr}</td>
+              <td class="py-2 px-3 text-right font-bold text-teal-700">${m.isFuture ? '-' : m.fieldStaff}</td>
+              <td class="py-2 px-3 text-right font-bold text-indigo-700">${m.isFuture ? '-' : m.seoho}</td>
+              <td class="py-2 px-3 text-right font-bold text-amber-700">${m.isFuture ? '-' : m.ant}</td>
+              <td class="py-2 px-3 text-right font-black text-slate-900">${tot === null ? '-' : tot + '명'}</td>
+              <td class="py-2 px-3 text-center">${deltaHtml}</td>
+              <td class="py-2 px-3 text-right font-extrabold text-emerald-700">${hVal === '-' ? '-' : (hVal > 0 ? '+' + hVal : '0')}</td>
+              <td class="py-2 px-3 text-right font-extrabold text-rose-600">${lVal === '-' ? '-' : (lVal > 0 ? '-' + lVal : '0')}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      window.loadHeadcountTrend = async function () {
+        trendLoadedOnce = true;
+        document.getElementById('syncBadge').textContent = '월별 추이 집계 중...';
+        const selVal = document.getElementById('trendPeriodSelect').value || 'recent12';
+        let mode = 'recent12';
+        let year = '';
+        if (selVal.startsWith('year:')) {
+          mode = 'year';
+          year = selVal.slice(5);
+        }
+        try {
+          const res = await postJson({ type: 'headcountTrend', mode, year });
+          if (res && res.ok && Array.isArray(res.months)) {
+            trendData = res;
+            renderTrendDashboard();
+            document.getElementById('syncBadge').textContent = `전사 총원 ${(res.summary && res.summary.grandTotal) || 0}명`;
+            setBanner('');
+          } else {
+            setBanner('⚠️ Google Apps Script에 <code>headcountTrend</code> API가 아직 배포되지 않았습니다. 최신 <b>Code.gs 새 버전 배포</b> 후 새로고침해 주세요.');
+          }
+        } catch (err) {
+          showToast('월별 인원추이 조회 중 오류가 발생했습니다.', true);
+        }
+      };
+
+      // ==================== TAB 4: 변경이력 로그 (최고관리자 전용) ====================
       window.resetAuditFilters = function () {
         document.getElementById('afDateFrom').value = '';
         document.getElementById('afDateTo').value = '';
@@ -762,6 +1691,7 @@
       };
 
       window.loadAuditLogs = async function () {
+        if (!isAdminUser) return;
         auditLoadedOnce = true;
         const tbody = document.getElementById('auditTbody');
         tbody.innerHTML = `<tr><td colspan="6" class="text-center py-8 text-slate-400 font-bold">변경이력 로그를 불러오는 중...</td></tr>`;
@@ -777,11 +1707,10 @@
             limit: 300
           });
           if (!res || !res.ok || !Array.isArray(res.logs)) {
-            tbody.innerHTML = `<tr><td colspan="6" class="text-center py-8 text-amber-700 font-bold">${esc((res && res.error) || '변경이력 API가 아직 배포되지 않았습니다. Code.gs 새 버전 배포 후 다시 조회해 주세요.')}</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="6" class="text-center py-8 text-amber-700 font-bold">${esc((res && res.error) || '변경이력 조회에 실패했습니다.')}</td></tr>`;
             return;
           }
 
-          // 드롭다운 옵션 보강 (기존 선택 유지)
           const wSel = document.getElementById('afWorker');
           const prevW = wSel.value;
           if (Array.isArray(res.workers)) {
@@ -835,8 +1764,15 @@
         }
       };
 
+      // 초기 로드
+      initRoleTabVisibility();
       renderCheckboxGrid();
-      loadEmployees();
+      if (isAdminUser) {
+        switchSubTab('emp');
+        loadEmployees();
+      } else {
+        switchSubTab('field');
+      }
     })();
   </script>
 </body>

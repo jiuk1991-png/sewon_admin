@@ -712,13 +712,14 @@
 
       const EDITABLE_MENU_GROUPS = [
         {
-          label: '생산관리 (4)',
+          label: '생산관리 (5)',
           color: 'text-teal-700',
           items: [
             { id: 'production', title: '생산현황판 (오더·계획·결재표)' },
             { id: 'closing', title: '일일 설비 마감·효율 (시간·수량 수정)' },
             { id: 'purchase_order', title: '구매 발주 관리 (발주서·단골품목)' },
-            { id: 'dev_history', title: '개발 · 견적 이력관리 (도면·견적·CAD)' }
+            { id: 'dev_history', title: '개발 · 견적 이력관리 (도면·견적·CAD)' },
+            { id: 'equipment_maint', title: '설비 · 비가동 · 수선비 관리 (고장·마스터)' }
           ]
         },
         {
@@ -754,7 +755,7 @@
 
       const ROLE_PRESETS = {
         '최고관리자': ['ALL'],
-        '생산담당': ['production', 'closing', 'purchase_order', 'dev_history', 'field_hr', 'archive'],
+        '생산담당': ['production', 'closing', 'purchase_order', 'dev_history', 'equipment_maint', 'field_hr', 'archive'],
         '총무/인사': ['field_hr', 'purchase_order', 'archive'],
         '영업담당': ['inventory', 'shipping', 'customers', 'archive'],
         '품질담당': ['quality', 'archive'],

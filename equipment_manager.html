@@ -1,0 +1,1591 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>설비 · 비가동 · 수선비 관리 (세원 ERP)</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230d9488'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-size='18' font-weight='900' fill='white' font-family='sans-serif'%3ES%3C/text%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="erp_auth.js"></script>
+  <script src="erp_pdf.js"></script>
+  <script>window.SEWON_AUTH && window.SEWON_AUTH.requirePage('equipment_maint');</script>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Segoe UI", Roboto, "Noto Sans KR", "Malgun Gothic", sans-serif;
+    }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .main-tab.active {
+      background-color: #0d9488 !important;
+      color: #ffffff !important;
+      border-color: #0d9488 !important;
+      box-shadow: 0 2px 8px rgba(13, 148, 136, 0.25);
+    }
+    .mode-btn.active {
+      background-color: #0f172a !important;
+      color: #ffffff !important;
+      border-color: #0f172a !important;
+    }
+    .dropzone-active {
+      border-color: #0d9488 !important;
+      background-color: #f0fdfa !important;
+    }
+    @page { size: A4 landscape; margin: 8mm; }
+    @media print {
+      body { background: #ffffff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .no-print { display: none !important; }
+      #panelRepairs { display: block !important; }
+      #repairPrintArea { box-shadow: none !important; border: none !important; padding: 0 !important; }
+      #repairTable th, #repairTable td { padding: 4px 5px !important; font-size: 10px !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen">
+  <div class="max-w-[1440px] mx-auto px-3 sm:px-5 py-4 space-y-4">
+
+    <!-- 상단 헤더 -->
+    <header class="no-print bg-slate-900 text-white rounded-2xl px-4 sm:px-6 py-4 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <h1 class="text-lg sm:text-xl font-black tracking-tight">🔧 설비 · 비가동 · 수선비 관리</h1>
+          <span id="syncBadge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-teal-600/90 text-white">불러오는 중...</span>
+        </div>
+        <p class="text-xs text-slate-300 mt-1">
+          QR 작업일보 일일 마감 비가동 자동 분석 · 1시간(60분)↑ 설비고장 미등록 감지 · 수리이력/수선비(공급가액) · 설비마스터 통합 관리
+        </p>
+      </div>
+      <div class="flex items-center gap-2 flex-wrap">
+        <button type="button" onclick="loadEqDashboard()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-extrabold transition">
+          🔄 새로고침
+        </button>
+        <button type="button" data-edit-only onclick="openRepairModal()" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black shadow-sm transition">
+          + 고장 · 수리이력 등록
+        </button>
+        <button type="button" data-edit-only onclick="openEqModal()" class="px-3.5 py-2 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 text-xs font-black shadow-sm transition">
+          + 신규 설비 등록
+        </button>
+      </div>
+    </header>
+
+    <!-- 상단 3개 서브탭 -->
+    <nav class="no-print flex flex-wrap items-center gap-2">
+      <button type="button" id="btnTabDowntime" onclick="switchEqTab('downtime')" class="main-tab active px-4 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs sm:text-sm font-black transition inline-flex items-center gap-1.5">
+        <span>📊 월별 비가동 분석</span>
+        <span id="unloggedTabBadge" class="hidden px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-black tabular">미등록 0</span>
+      </button>
+      <button type="button" id="btnTabRepairs" onclick="switchEqTab('repairs')" class="main-tab px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-black transition inline-flex items-center gap-1.5">
+        <span>🛠️ 고장 · 유지보수 · 수선비</span>
+        <span id="repairsTabBadge" class="px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-black tabular">0건</span>
+      </button>
+      <button type="button" id="btnTabMaster" onclick="switchEqTab('master')" class="main-tab px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-black transition inline-flex items-center gap-1.5">
+        <span>🏭 설비 마스터 (대장)</span>
+        <span id="masterTabBadge" class="px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-black tabular">0대</span>
+      </button>
+    </nav>
+
+    <!-- 안내 배너 -->
+    <div id="infoBanner" class="no-print hidden rounded-2xl border px-4 py-3 text-xs font-bold"></div>
+
+    <!-- ==================== TAB 1: 월별 / 연간 비가동 분석 ==================== -->
+    <div id="panelDowntime" class="no-print space-y-4">
+      <!-- 기간 · 라인 필터 바 -->
+      <section class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs">
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200 font-black">
+            <button type="button" id="btnModeMonth" onclick="setPeriodMode('month')" class="mode-btn active px-3 py-1 rounded-lg transition">월별 분석</button>
+            <button type="button" id="btnModeYear" onclick="setPeriodMode('year')" class="mode-btn px-3 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition">연간 누적</button>
+          </div>
+          <select id="dtMonthSelect" onchange="loadEqDashboard()" class="border border-slate-300 rounded-xl px-3 py-1.5 font-black bg-slate-50 text-slate-900"></select>
+          <select id="dtYearSelect" onchange="loadEqDashboard()" class="hidden border border-slate-300 rounded-xl px-3 py-1.5 font-black bg-slate-50 text-slate-900"></select>
+          <select id="dtLineFilter" onchange="renderDowntimeTab()" class="border border-slate-300 rounded-xl px-2.5 py-1.5 font-bold bg-slate-50">
+            <option value="all">전체 라인</option>
+            <option value="LVD">LVD</option>
+            <option value="SKIRT">SKIRT</option>
+            <option value="WING BUSH">WING BUSH</option>
+            <option value="TOP">TOP</option>
+            <option value="공통">공통/미지정</option>
+          </select>
+          <input id="dtSearchInput" type="text" oninput="renderDowntimeTab()" placeholder="설비명 검색"
+            class="border border-slate-300 rounded-xl px-3 py-1.5 font-bold w-40 focus:outline-none focus:border-teal-500" />
+        </div>
+        <div id="dtPeriodMeta" class="text-[11px] font-bold text-slate-500 tabular">근무마감 데이터 연동</div>
+      </section>
+
+      <!-- ⚠️ 1시간(60분) 이상 설비고장 비가동 → 수리이력 미등록 알림 -->
+      <section id="unloggedAlertBox" class="hidden rounded-2xl border-2 border-rose-300 bg-rose-50/75 p-4 shadow-sm space-y-2.5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <div class="text-sm font-black text-rose-900">⚠️ 설비점검/고장 1시간(60분) 이상 발생 · 수리이력 미등록 (<span id="unloggedCountTxt" class="tabular">0</span>건)</div>
+            <div class="text-[11px] font-bold text-rose-700 mt-0.5">일일 마감에 60분 이상 고장 비가동이 기록되었으나 아직 고장·수리이력이 등록되지 않은 건입니다. 버튼을 눌러 바로 기록하세요.</div>
+          </div>
+        </div>
+        <div id="unloggedListBox" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2"></div>
+      </section>
+
+      <!-- 비가동 핵심 KPI 4칸 -->
+      <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <div class="text-xs font-bold text-slate-500">총 비가동 시간 / 비가동률</div>
+          <div id="dtKpiTotalHr" class="text-2xl font-black text-slate-900 mt-1 tabular">0.0h</div>
+          <div id="dtKpiTotalSub" class="text-[11px] font-bold text-slate-400 mt-0.5 tabular">0분 · 비가동률 0.0%</div>
+        </div>
+        <div class="bg-white rounded-2xl border border-rose-200 p-4 shadow-sm">
+          <div class="text-xs font-bold text-rose-700">최다 비가동 설비 (1위)</div>
+          <div id="dtKpiTopMachine" class="text-xl font-black text-rose-800 mt-1 truncate">-</div>
+          <div id="dtKpiTopMachineSub" class="text-[11px] font-bold text-rose-600/80 mt-0.5 tabular">0.0h (주원인: -)</div>
+        </div>
+        <div class="bg-white rounded-2xl border border-amber-200 p-4 shadow-sm">
+          <div class="text-xs font-bold text-amber-800">최다 발생 비가동 사유</div>
+          <div id="dtKpiTopReason" class="text-xl font-black text-amber-700 mt-1 truncate">-</div>
+          <div id="dtKpiTopReasonSub" class="text-[11px] font-bold text-amber-700/80 mt-0.5 tabular">0.0h (전체의 0%)</div>
+        </div>
+        <div class="bg-white rounded-2xl border border-indigo-200 p-4 shadow-sm">
+          <div class="text-xs font-bold text-indigo-700">설비점검 · 고장 비가동</div>
+          <div id="dtKpiBreakdown" class="text-2xl font-black text-indigo-900 mt-1 tabular">0.0h</div>
+          <div id="dtKpiBreakdownSub" class="text-[11px] font-bold text-indigo-600 mt-0.5 tabular">60분↑ 수리 미등록 0건</div>
+        </div>
+      </section>
+
+      <!-- 차트 2종: 설비별 비가동 TOP 10 (사유별 누적) + 5대 사유 비중 도넛 -->
+      <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-black text-slate-900">🏭 설비별 비가동 TOP 10 (5대 사유별 누적 · 분)</h2>
+            <span class="text-[11px] font-bold text-slate-400">어느 설비가 어떤 이유로 많이 멈췄는지 한눈에 비교</span>
+          </div>
+          <div class="relative h-72">
+            <canvas id="dtMachineChart"></canvas>
+          </div>
+        </div>
+        <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-black text-slate-900">🍩 5대 비가동 사유별 비중</h2>
+            <span class="text-[11px] font-bold text-slate-400">전체 비가동 합계 기준</span>
+          </div>
+          <div class="relative h-52">
+            <canvas id="dtReasonChart"></canvas>
+          </div>
+          <div id="dtReasonLegendBox" class="grid grid-cols-2 sm:grid-cols-3 gap-1.5 text-[11px] pt-1"></div>
+        </div>
+      </section>
+
+      <!-- 설비 × 사유 상세 테이블 (행 클릭 시 일자별 상세 드릴다운) -->
+      <section class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2.5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+          <h2 class="text-sm font-black text-slate-900">📋 설비별 · 사유별 비가동 상세 집계표</h2>
+          <span class="text-[11px] font-bold text-slate-400">※ 설비 행을 클릭하면 해당 월의 일자·주야간별 상세 비가동 내역이 펼쳐집니다.</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs border-collapse min-w-[1040px]">
+            <thead>
+              <tr class="bg-slate-800 text-white">
+                <th class="py-2.5 px-2 text-center rounded-tl-xl w-11">순위</th>
+                <th class="py-2.5 px-3 text-left w-32">설비명</th>
+                <th class="py-2.5 px-2 text-center w-20">라인</th>
+                <th class="py-2.5 px-2 text-center w-16">마감</th>
+                <th class="py-2.5 px-2.5 text-right w-20">총경과(h)</th>
+                <th class="py-2.5 px-2 text-right text-sky-200">공구교체(분)</th>
+                <th class="py-2.5 px-2 text-right text-amber-200">치수수정(분)</th>
+                <th class="py-2.5 px-2 text-right text-rose-200 font-black">설비고장(분)</th>
+                <th class="py-2.5 px-2 text-right text-emerald-200">청소정리(분)</th>
+                <th class="py-2.5 px-2 text-right text-slate-300">기타(분)</th>
+                <th class="py-2.5 px-2.5 text-right font-black w-24">총비가동(h)</th>
+                <th class="py-2.5 px-2 text-right w-20">비가동률</th>
+                <th class="py-2.5 px-2.5 text-center rounded-tr-xl w-28">최다 원인</th>
+              </tr>
+            </thead>
+            <tbody id="dtTableBody" class="divide-y divide-slate-200 bg-white tabular">
+              <tr><td colspan="13" class="text-center py-10 text-slate-400 font-bold">비가동 데이터를 불러오는 중...</td></tr>
+            </tbody>
+            <tfoot id="dtTableFoot"></tfoot>
+          </table>
+        </div>
+      </section>
+    </div><!-- /#panelDowntime -->
+
+    <!-- ==================== TAB 2: 고장 · 유지보수 · 수선비 이력 ==================== -->
+    <div id="panelRepairs" class="hidden space-y-4">
+      <!-- 필터 & 보고서 출력 바 -->
+      <section class="no-print bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col xl:flex-row xl:items-center justify-between gap-3 text-xs">
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="repYearFilter" onchange="renderRepairsTab()" class="border border-slate-300 rounded-xl px-3 py-1.5 font-black bg-slate-50"></select>
+          <select id="repEqFilter" onchange="renderRepairsTab()" class="border border-slate-300 rounded-xl px-2.5 py-1.5 font-bold bg-slate-50 max-w-[150px]">
+            <option value="all">전체 설비</option>
+          </select>
+          <select id="repTypeFilter" onchange="renderRepairsTab()" class="border border-slate-300 rounded-xl px-2.5 py-1.5 font-bold bg-slate-50">
+            <option value="all">전체 보전구분</option>
+            <option value="돌발고장">돌발고장</option>
+            <option value="예방점검">예방점검</option>
+            <option value="부품교체">부품교체</option>
+            <option value="정기오버홀">정기오버홀</option>
+          </select>
+          <select id="repPartFilter" onchange="renderRepairsTab()" class="border border-slate-300 rounded-xl px-2.5 py-1.5 font-bold bg-slate-50">
+            <option value="all">전체 고장부위</option>
+            <option value="스핀들">스핀들</option>
+            <option value="척·유압">척·유압</option>
+            <option value="ATC·매거진">ATC·매거진</option>
+            <option value="서보·전기">서보·전기</option>
+            <option value="절삭유·냉각">절삭유·냉각</option>
+            <option value="베어링·구동">베어링·구동</option>
+            <option value="공압·배관">공압·배관</option>
+            <option value="기타">기타</option>
+          </select>
+          <select id="repMethodFilter" onchange="renderRepairsTab()" class="border border-slate-300 rounded-xl px-2.5 py-1.5 font-bold bg-slate-50">
+            <option value="all">자체+외주</option>
+            <option value="자체수리">자체수리</option>
+            <option value="외주수리">외주수리</option>
+          </select>
+          <input id="repSearchInput" type="text" oninput="renderRepairsTab()" placeholder="설비·증상·업체 검색"
+            class="border border-slate-300 rounded-xl px-3 py-1.5 font-bold w-40 focus:outline-none focus:border-teal-500" />
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button type="button" onclick="printRepairReport()" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-black transition">🖨️ A4 인쇄</button>
+          <button type="button" onclick="saveRepairPdfToNas()" class="px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-black transition">☁️ PDF NAS 저장</button>
+          <button type="button" onclick="exportRepairCsv()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black transition">📥 엑셀(CSV)</button>
+        </div>
+      </section>
+
+      <!-- 수선비 추이 + 설비별 수선비 TOP 차트 (화면 전용) -->
+      <section class="no-print grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="lg:col-span-6 bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2">
+          <h2 class="text-sm font-black text-slate-900">📈 월별 수선비 추이 (부품비 + 외주공임 · 공급가액)</h2>
+          <div class="relative h-60"><canvas id="repMonthlyChart"></canvas></div>
+        </div>
+        <div class="lg:col-span-6 bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2">
+          <h2 class="text-sm font-black text-slate-900">🏆 설비별 누적 수선비 TOP 8 (노후 설비 점검 참고)</h2>
+          <div class="relative h-60"><canvas id="repTopEqChart"></canvas></div>
+        </div>
+      </section>
+
+      <!-- A4 가로 인쇄 / PDF 자동저장 영역 -->
+      <section id="repairPrintArea" class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3 border-b-2 border-slate-900 pb-3">
+          <div>
+            <div class="text-[11px] font-extrabold text-teal-700 tracking-wider">SEWON TECH · 설비 보전 및 수선비 관리 대장</div>
+            <h2 id="repReportTitle" class="text-xl font-black text-slate-900 mt-0.5">2026년 설비 고장 · 유지보수 · 수선비 집계 보고서</h2>
+            <div class="text-xs font-bold text-slate-500 mt-0.5">금액기준: 공급가액 (부가세 별도) · 첨부파일 NAS 경로: \\192.168.0.248\공용\생산관리\설비보전</div>
+          </div>
+          <table class="border-collapse text-[11px] text-center shrink-0 self-end sm:self-auto">
+            <tr>
+              <th rowspan="2" class="border border-slate-400 bg-slate-100 px-2 py-1 font-black text-slate-700 w-7">결<br/>재</th>
+              <th class="border border-slate-400 bg-slate-50 px-3 py-1 font-extrabold text-slate-700 w-16">담당</th>
+              <th class="border border-slate-400 bg-slate-50 px-3 py-1 font-extrabold text-slate-700 w-16">검토</th>
+              <th class="border border-slate-400 bg-slate-50 px-3 py-1 font-extrabold text-slate-700 w-16">승인</th>
+            </tr>
+            <tr>
+              <td class="border border-slate-400 h-10"></td>
+              <td class="border border-slate-400 h-10"></td>
+              <td class="border border-slate-400 h-10"></td>
+            </tr>
+          </table>
+        </div>
+
+        <!-- 수선비 KPI 4칸 -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
+            <div class="text-[11px] font-bold text-slate-500">총 보전 · 수리 건수</div>
+            <div id="repKpiCount" class="text-xl font-black text-slate-900 mt-0.5 tabular">0건</div>
+            <div id="repKpiCountSub" class="text-[10px] font-bold text-slate-500 mt-0.5 tabular">돌발고장 0 · 예방/교체 0</div>
+          </div>
+          <div class="rounded-xl border border-amber-200 bg-amber-50/50 p-3">
+            <div class="text-[11px] font-bold text-amber-800">총 수선비 합계 (VAT별도)</div>
+            <div id="repKpiTotalCost" class="text-xl font-black text-amber-900 mt-0.5 tabular">0원</div>
+            <div id="repKpiCostBreak" class="text-[10px] font-bold text-amber-700 mt-0.5 tabular">부품비 0원 · 외주공임 0원</div>
+          </div>
+          <div class="rounded-xl border border-rose-200 bg-rose-50/50 p-3">
+            <div class="text-[11px] font-bold text-rose-700">최다 수선비 설비</div>
+            <div id="repKpiTopEq" class="text-lg font-black text-rose-900 mt-0.5 truncate">-</div>
+            <div id="repKpiTopEqSub" class="text-[10px] font-bold text-rose-700 mt-0.5 tabular">0원 (0건)</div>
+          </div>
+          <div class="rounded-xl border border-indigo-200 bg-indigo-50/50 p-3">
+            <div class="text-[11px] font-bold text-indigo-700">연계 고장 비가동</div>
+            <div id="repKpiDowntime" class="text-xl font-black text-indigo-900 mt-0.5 tabular">0.0h</div>
+            <div id="repKpiDowntimeSub" class="text-[10px] font-bold text-indigo-600 mt-0.5 tabular">총 0분</div>
+          </div>
+        </div>
+
+        <!-- 수리이력 테이블 -->
+        <div class="overflow-x-auto">
+          <table id="repairTable" class="w-full text-xs border-collapse min-w-[1060px]">
+            <thead>
+              <tr class="bg-slate-800 text-white">
+                <th class="py-2 px-2 text-center border border-slate-700 w-24">발생일</th>
+                <th class="py-2 px-2.5 text-left border border-slate-700 w-28">설비명</th>
+                <th class="py-2 px-2 text-center border border-slate-700 w-20">구분</th>
+                <th class="py-2 px-2 text-center border border-slate-700 w-24">고장부위</th>
+                <th class="py-2 px-2.5 text-left border border-slate-700">증상 및 조치내용</th>
+                <th class="py-2 px-2 text-center border border-slate-700 w-24">방식/업체</th>
+                <th class="py-2 px-2 text-right border border-slate-700 w-24">부품비</th>
+                <th class="py-2 px-2 text-right border border-slate-700 w-24">외주공임</th>
+                <th class="py-2 px-2 text-right border border-slate-700 w-28 font-black">수선비합계</th>
+                <th class="py-2 px-2 text-center border border-slate-700 w-16">비가동</th>
+                <th class="no-print py-2 px-2 text-center border border-slate-700 w-24">관리</th>
+              </tr>
+            </thead>
+            <tbody id="repTableBody" class="divide-y divide-slate-200 bg-white tabular">
+              <tr><td colspan="11" class="text-center py-10 text-slate-400 font-bold">수리 이력을 불러오는 중...</td></tr>
+            </tbody>
+            <tfoot id="repTableFoot"></tfoot>
+          </table>
+        </div>
+      </section>
+    </div><!-- /#panelRepairs -->
+
+    <!-- ==================== TAB 3: 설비 마스터 (보유 설비 대장) ==================== -->
+    <div id="panelMaster" class="no-print hidden space-y-4">
+      <!-- 마스터 KPI 4칸 -->
+      <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <div class="text-xs font-bold text-slate-500">총 등록 설비</div>
+          <div id="mKpiTotal" class="text-2xl font-black text-slate-900 mt-1 tabular">0대</div>
+          <div id="mKpiLines" class="text-[11px] font-bold text-slate-400 mt-0.5 tabular">LVD 0 · SKIRT 0 · WB 0 · TOP 0</div>
+        </div>
+        <div class="bg-white rounded-2xl border border-emerald-200 p-4 shadow-sm">
+          <div class="text-xs font-bold text-emerald-700">정상 가동중</div>
+          <div id="mKpiRun" class="text-2xl font-black text-emerald-700 mt-1 tabular">0대</div>
+          <div class="text-[11px] font-bold text-slate-400 mt-0.5">생산 투입 가능 설비</div>
+        </div>
+        <div class="bg-white rounded-2xl border border-rose-200 p-4 shadow-sm">
+          <div class="text-xs font-bold text-rose-700">수리중 · 유휴</div>
+          <div id="mKpiDown" class="text-2xl font-black text-rose-700 mt-1 tabular">0대</div>
+          <div id="mKpiDownSub" class="text-[11px] font-bold text-rose-500 mt-0.5 tabular">수리중 0 · 유휴 0 · 폐기 0</div>
+        </div>
+        <div class="bg-white rounded-2xl border border-amber-200 p-4 shadow-sm">
+          <div class="text-xs font-bold text-amber-800">전체 누적 수선비 (전 기간)</div>
+          <div id="mKpiAllCost" class="text-2xl font-black text-amber-800 mt-1 tabular">0원</div>
+          <div id="mKpiAllRepCnt" class="text-[11px] font-bold text-slate-400 mt-0.5 tabular">누적 보전 0건 (VAT별도)</div>
+        </div>
+      </section>
+
+      <!-- 필터 + QR 키오스크 일괄 등록 -->
+      <section class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 text-xs">
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="mLineFilter" onchange="renderMasterTab()" class="border border-slate-300 rounded-xl px-2.5 py-1.5 font-bold bg-slate-50">
+              <option value="all">전체 라인</option>
+              <option value="LVD">LVD</option>
+              <option value="SKIRT">SKIRT</option>
+              <option value="WING BUSH">WING BUSH</option>
+              <option value="TOP">TOP</option>
+              <option value="공통">공통</option>
+            </select>
+            <select id="mStatusFilter" onchange="renderMasterTab()" class="border border-slate-300 rounded-xl px-2.5 py-1.5 font-bold bg-slate-50">
+              <option value="all">전체 상태</option>
+              <option value="가동중">가동중</option>
+              <option value="수리중">수리중</option>
+              <option value="유휴">유휴</option>
+              <option value="폐기">폐기</option>
+            </select>
+            <input id="mSearchInput" type="text" oninput="renderMasterTab()" placeholder="설비코드 · 설비명 · 제조사 검색"
+              class="border border-slate-300 rounded-xl px-3 py-1.5 font-bold w-56 focus:outline-none focus:border-teal-500" />
+            <span id="mCountMeta" class="text-[11px] font-bold text-slate-400 tabular"></span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2" data-edit-only>
+            <button type="button" id="btnSeedKiosk" onclick="seedKioskEquipments()" class="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black shadow-2xs transition">
+              ⚡ QR 키오스크 설비 47대 일괄 가져오기
+            </button>
+            <button type="button" onclick="openEqModal()" class="px-3.5 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-black shadow-2xs transition">
+              + 신규 설비 등록
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs border-collapse min-w-[1080px]">
+            <thead>
+              <tr class="bg-slate-800 text-white">
+                <th class="py-2.5 px-2.5 text-left rounded-tl-xl w-20">코드</th>
+                <th class="py-2.5 px-2.5 text-left w-28">설비명</th>
+                <th class="py-2.5 px-2 text-center w-24">키오스크매핑</th>
+                <th class="py-2.5 px-2 text-center w-20">설비구분</th>
+                <th class="py-2.5 px-2 text-center w-20">라인</th>
+                <th class="py-2.5 px-2.5 text-left">제조사 / 모델명</th>
+                <th class="py-2.5 px-2 text-center w-16">도입</th>
+                <th class="py-2.5 px-2 text-center w-18">상태</th>
+                <th class="py-2.5 px-2 text-right w-24">조회기간 비가동</th>
+                <th class="py-2.5 px-2 text-center w-20">누적 보전</th>
+                <th class="py-2.5 px-2.5 text-right w-28">누적 수선비</th>
+                <th class="py-2.5 px-2 text-center rounded-tr-xl w-32">관리</th>
+              </tr>
+            </thead>
+            <tbody id="mTableBody" class="divide-y divide-slate-200 bg-white tabular">
+              <tr><td colspan="12" class="text-center py-10 text-slate-400 font-bold">설비 마스터를 불러오는 중...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div><!-- /#panelMaster -->
+  </div>
+
+  <!-- ==================== 모달 1: 설비 마스터 등록 / 수정 ==================== -->
+  <div id="eqModal" class="no-print hidden fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-lg overflow-hidden my-auto">
+      <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between">
+        <h3 id="eqModalTitle" class="text-sm font-black">🏭 신규 설비 등록</h3>
+        <button type="button" onclick="closeEqModal()" class="text-slate-400 hover:text-white text-xl font-black leading-none">&times;</button>
+      </div>
+      <form onsubmit="submitEqForm(event)" class="p-5 space-y-3 text-xs max-h-[85vh] overflow-y-auto">
+        <input type="hidden" id="emOrigCode" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">설비명 *</label>
+            <input id="emName" type="text" required placeholder="예: MCT23호기 / WB_MCT3호기"
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 font-black focus:outline-none focus:border-teal-500" />
+          </div>
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">키오스크 마감 매핑명 (선택)</label>
+            <input id="emKioskMap" type="text" placeholder="비워두면 설비명과 동일 (예: WB_MCT통합)"
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold focus:outline-none focus:border-teal-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">설비구분</label>
+            <select id="emCategory" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold bg-slate-50">
+              <option value="MCT">MCT</option>
+              <option value="자동">자동</option>
+              <option value="핀홀전용기">핀홀전용기</option>
+              <option value="면삭">면삭</option>
+              <option value="선삭">선삭</option>
+              <option value="내경연마">내경연마</option>
+              <option value="단면면삭">단면면삭</option>
+              <option value="마킹">마킹</option>
+              <option value="기타">기타</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">담당라인</label>
+            <select id="emLine" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold bg-slate-50">
+              <option value="LVD">LVD</option>
+              <option value="SKIRT">SKIRT</option>
+              <option value="WING BUSH">WING BUSH</option>
+              <option value="TOP">TOP</option>
+              <option value="공통">공통</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">가동상태</label>
+            <select id="emStatus" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-extrabold bg-slate-50">
+              <option value="가동중">가동중</option>
+              <option value="수리중">수리중</option>
+              <option value="유휴">유휴</option>
+              <option value="폐기">폐기</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="sm:col-span-2">
+            <label class="block font-extrabold text-slate-700 mb-1">제조사 / 모델명</label>
+            <input id="emMakerModel" type="text" placeholder="예: 화천 VESTA-1000 / 두산 DNM-5700"
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold focus:outline-none focus:border-teal-500" />
+          </div>
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">도입연도</label>
+            <input id="emInstallYear" type="text" placeholder="예: 2021"
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold tabular focus:outline-none focus:border-teal-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">취득가액 (원, 선택)</label>
+            <input id="emAcqCost" type="number" min="0" step="1" placeholder="예: 85000000"
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold tabular focus:outline-none focus:border-teal-500" />
+          </div>
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">관리담당자</label>
+            <input id="emManager" type="text" placeholder="예: 이현장 주임"
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold focus:outline-none focus:border-teal-500" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block font-extrabold text-slate-700 mb-1">비고</label>
+          <input id="emMemo" type="text" placeholder="설비 특이사항 · 스핀들 사양 등"
+            class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold focus:outline-none focus:border-teal-500" />
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" onclick="closeEqModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold">취소</button>
+          <button type="submit" id="btnSaveEq" class="px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-black shadow-sm">설비 저장</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== 모달 2: 고장 · 유지보수 · 수선비 등록 / 수정 ==================== -->
+  <div id="repairModal" class="no-print hidden fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-xl overflow-hidden my-auto">
+      <div class="px-5 py-3.5 bg-amber-800 text-white flex items-center justify-between">
+        <h3 id="repModalTitle" class="text-sm font-black">🛠️ 고장 · 유지보수 · 수선비 등록</h3>
+        <button type="button" onclick="closeRepairModal()" class="text-amber-200 hover:text-white text-xl font-black leading-none">&times;</button>
+      </div>
+      <form onsubmit="submitRepairForm(event)" class="p-5 space-y-3 text-xs max-h-[85vh] overflow-y-auto">
+        <input type="hidden" id="rmRepId" />
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">설비명 *</label>
+            <input id="rmEqName" list="eqNamePresets" type="text" required placeholder="예: MCT23호기"
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 font-black focus:outline-none focus:border-amber-500" />
+          </div>
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">발생일 *</label>
+            <input id="rmOccurDate" type="date" required
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold focus:outline-none focus:border-amber-500" />
+          </div>
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">수리 완료일 (미완료 시 공란)</label>
+            <input id="rmDoneDate" type="date"
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold focus:outline-none focus:border-amber-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">보전 구분 *</label>
+            <select id="rmMaintType" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-extrabold bg-slate-50">
+              <option value="돌발고장">돌발고장</option>
+              <option value="예방점검">예방점검</option>
+              <option value="부품교체">부품교체</option>
+              <option value="정기오버홀">정기오버홀</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">고장 부위 *</label>
+            <select id="rmFaultPart" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-extrabold bg-slate-50">
+              <option value="스핀들">스핀들</option>
+              <option value="척·유압">척·유압</option>
+              <option value="ATC·매거진">ATC·매거진</option>
+              <option value="서보·전기">서보·전기</option>
+              <option value="절삭유·냉각">절삭유·냉각</option>
+              <option value="베어링·구동">베어링·구동</option>
+              <option value="공압·배관">공압·배관</option>
+              <option value="기타">기타</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">연계 비가동 (분)</label>
+            <input id="rmDowntimeMin" type="number" min="0" step="1" placeholder="예: 120"
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 font-black tabular focus:outline-none focus:border-amber-500" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block font-extrabold text-slate-700 mb-1">고장 / 점검 증상 *</label>
+          <input id="rmSymptom" type="text" required placeholder="예: 스핀들 과열 알람 발생 및 진동 증가"
+            class="w-full border border-slate-300 rounded-xl px-3 py-2 font-black focus:outline-none focus:border-amber-500" />
+        </div>
+
+        <div>
+          <label class="block font-extrabold text-slate-700 mb-1">조치 내용</label>
+          <textarea id="rmAction" rows="2" placeholder="예: 스핀들 베어링 교체 및 런인 테스트 완료"
+            class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold focus:outline-none focus:border-amber-500 resize-none"></textarea>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">처리 방식</label>
+            <select id="rmMethod" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-extrabold bg-slate-50">
+              <option value="자체수리">자체수리</option>
+              <option value="외주수리">외주수리</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">수리 / 부품 업체 (선택)</label>
+            <input id="rmVendor" type="text" placeholder="예: 화천AS / 한국베어링"
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold focus:outline-none focus:border-amber-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">부품비 (원 · VAT별도)</label>
+            <input id="rmPartsCost" type="number" min="0" step="1" value="0" oninput="updateRepairCostCalc()"
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 font-black tabular focus:outline-none focus:border-amber-500" />
+          </div>
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">외주 공임비 (원 · VAT별도)</label>
+            <input id="rmLaborCost" type="number" min="0" step="1" value="0" oninput="updateRepairCostCalc()"
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 font-black tabular focus:outline-none focus:border-amber-500" />
+          </div>
+        </div>
+
+        <div class="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 flex items-center justify-between">
+          <span class="font-extrabold text-amber-900">💰 수선비 합계 (공급가액 · VAT별도)</span>
+          <span id="rmTotalCostPreview" class="text-sm font-black text-amber-950 tabular">0원</span>
+        </div>
+
+        <!-- 첨부파일 (수리 사진 / 견적서 / 거래명세서 → NAS 생산관리/설비보전/YYYY/설비명) -->
+        <div class="space-y-1.5">
+          <label class="block font-extrabold text-slate-700">증빙 첨부 (수리 사진 · 견적서 · 명세서 → NAS 설비보전 폴더 자동저장)</label>
+          <div id="rmExistingAtts" class="space-y-1"></div>
+          <div id="rmDropzone" onclick="document.getElementById('rmFileInput').click()" class="border-2 border-dashed border-slate-300 hover:border-amber-500 rounded-xl p-3.5 text-center cursor-pointer bg-slate-50 transition">
+            <div class="text-xs font-black text-slate-700">📎 사진(JPG/PNG) · PDF 견적서/명세서 끌어다 놓거나 클릭 (파일당 15MB 이하)</div>
+            <input id="rmFileInput" type="file" multiple class="hidden" onchange="onRmFilesSelected(this.files)" />
+          </div>
+          <div id="rmNewFilesList" class="space-y-1"></div>
+        </div>
+
+        <label class="flex items-center gap-2 rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 cursor-pointer font-bold text-slate-700">
+          <input id="rmSyncStatus" type="checkbox" checked class="w-4 h-4 accent-teal-600 rounded" />
+          <span>설비마스터 가동상태 자동 반영 (완료일 없으면 <b>수리중</b> / 입력 시 <b>가동중</b>)</span>
+        </label>
+
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" onclick="closeRepairModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold">취소</button>
+          <button type="submit" id="btnSaveRepair" class="px-5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-black shadow-sm">수리 이력 저장</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <datalist id="eqNamePresets"></datalist>
+  <div id="toast" class="no-print fixed bottom-5 right-5 z-50 hidden bg-slate-900 text-white px-4 py-2.5 rounded-xl text-xs font-extrabold shadow-lg"></div>
+
+  <script>
+    (function () {
+      const GOOGLE_SHEET_URL = 'https://script.google.com/macros/s/AKfycbxuJ_5DnbLc4sFoU_wkjVOLKZY1jpf5_fq_CnoszyJKvMjQBHWpZQiIRxFYJlhtHm1LBw/exec';
+      const MAX_FILE_BYTES = 15 * 1024 * 1024;
+      const REASON_META = [
+        { key: 'dtR1', label: '공구교체/세팅', color: '#0284c7', bg: 'bg-sky-100 text-sky-800' },
+        { key: 'dtR2', label: '치수수정', color: '#d97706', bg: 'bg-amber-100 text-amber-800' },
+        { key: 'dtR3', label: '설비점검/고장', color: '#e11d48', bg: 'bg-rose-100 text-rose-800' },
+        { key: 'dtR4', label: '청소/정리', color: '#059669', bg: 'bg-emerald-100 text-emerald-800' },
+        { key: 'dtR5', label: '기타', color: '#64748b', bg: 'bg-slate-100 text-slate-700' }
+      ];
+
+      let activeTab = 'downtime';
+      let periodMode = 'month';
+      let availableMonths = [];
+      let equipments = [];
+      let repairs = [];
+      let downtimeByMachine = [];
+      let downtimeTotals = { elapsedHr: 0, dtR1: 0, dtR2: 0, dtR3: 0, dtR4: 0, dtR5: 0, dtTotalMin: 0, dtTotalHr: 0, dtRatePct: 0 };
+      let unloggedBreakdowns = [];
+      let expandedMachine = '';
+
+      let dtMachineChart = null;
+      let dtReasonChart = null;
+      let repMonthlyChart = null;
+      let repTopEqChart = null;
+
+      let rmKeepAttachments = [];
+      let rmSelectedNewFiles = [];
+
+      function esc(v) {
+        return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+
+      function todayYmd() {
+        const d = new Date();
+        const p = n => String(n).padStart(2, '0');
+        return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+      }
+
+      function showToast(msg, isErr) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.className = 'no-print fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl text-xs font-extrabold shadow-lg text-white ' +
+          (isErr ? 'bg-rose-600' : 'bg-slate-900');
+        el.classList.remove('hidden');
+        clearTimeout(el._t);
+        el._t = setTimeout(() => el.classList.add('hidden'), 3400);
+      }
+
+      async function postJson(payload) {
+        const token = window.SEWON_AUTH ? window.SEWON_AUTH.getToken() : '';
+        const res = await fetch(GOOGLE_SHEET_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          redirect: 'follow',
+          body: JSON.stringify(Object.assign({ token }, payload))
+        });
+        return await res.json();
+      }
+
+      function inferLineForMachine(machineName) {
+        const eq = equipments.find(e => e.name === machineName || e.kioskMap === machineName);
+        if (eq && eq.line) return eq.line;
+        const m = String(machineName || '');
+        if (/^(MCT(19|20|23|24)|자동[12])/.test(m)) return 'LVD';
+        if (/^(MCT(9|14)|면삭|밀링면삭|핀홀)/.test(m)) return 'SKIRT';
+        if (/^(WB|마킹|포장)/.test(m)) return 'WING BUSH';
+        if (/선삭/.test(m)) return 'TOP';
+        return '공통';
+      }
+
+      function getTopReasonOfRow(row) {
+        let best = null;
+        REASON_META.forEach(rm => {
+          const v = Number(row[rm.key]) || 0;
+          if (!best || v > best.val) best = { meta: rm, val: v };
+        });
+        return best && best.val > 0 ? best : null;
+      }
+
+      // ==================== 상단 3탭 전환 ====================
+      window.switchEqTab = function (tab) {
+        activeTab = ['downtime', 'repairs', 'master'].includes(tab) ? tab : 'downtime';
+        document.getElementById('btnTabDowntime').classList.toggle('active', activeTab === 'downtime');
+        document.getElementById('btnTabRepairs').classList.toggle('active', activeTab === 'repairs');
+        document.getElementById('btnTabMaster').classList.toggle('active', activeTab === 'master');
+        document.getElementById('panelDowntime').classList.toggle('hidden', activeTab !== 'downtime');
+        document.getElementById('panelRepairs').classList.toggle('hidden', activeTab !== 'repairs');
+        document.getElementById('panelMaster').classList.toggle('hidden', activeTab !== 'master');
+        if (activeTab === 'downtime') renderDowntimeTab();
+        else if (activeTab === 'repairs') renderRepairsTab();
+        else renderMasterTab();
+      };
+
+      window.setPeriodMode = function (mode) {
+        periodMode = mode === 'year' ? 'year' : 'month';
+        document.getElementById('btnModeMonth').classList.toggle('active', periodMode === 'month');
+        document.getElementById('btnModeYear').classList.toggle('active', periodMode === 'year');
+        document.getElementById('dtMonthSelect').classList.toggle('hidden', periodMode !== 'month');
+        document.getElementById('dtYearSelect').classList.toggle('hidden', periodMode !== 'year');
+        loadEqDashboard();
+      };
+
+      // ==================== TAB 1: 비가동 분석 렌더링 ====================
+      window.toggleMachineDrill = function (machine) {
+        expandedMachine = expandedMachine === machine ? '' : machine;
+        renderDowntimeTableOnly();
+      };
+
+      function getFilteredDowntimeRows() {
+        const lineF = document.getElementById('dtLineFilter').value;
+        const q = (document.getElementById('dtSearchInput').value || '').trim().toLowerCase();
+        return downtimeByMachine.filter(r => {
+          const ln = inferLineForMachine(r.machine);
+          if (lineF !== 'all' && ln !== lineF) return false;
+          if (q && !String(r.machine || '').toLowerCase().includes(q)) return false;
+          return true;
+        });
+      }
+
+      window.renderDowntimeTab = function () {
+        const rows = getFilteredDowntimeRows();
+        const canEdit = !window.SEWON_AUTH || window.SEWON_AUTH.canEdit('equipment_maint');
+
+        // 미등록 60분↑ 설비고장 알림 패널
+        const unBox = document.getElementById('unloggedAlertBox');
+        const unBadge = document.getElementById('unloggedTabBadge');
+        if (unloggedBreakdowns.length > 0) {
+          unBox.classList.remove('hidden');
+          unBadge.classList.remove('hidden');
+          unBadge.textContent = `미등록 ${unloggedBreakdowns.length}`;
+          document.getElementById('unloggedCountTxt').textContent = unloggedBreakdowns.length;
+          document.getElementById('unloggedListBox').innerHTML = unloggedBreakdowns.map(u => `
+            <div class="rounded-xl bg-white border border-rose-200 px-3 py-2 flex items-center justify-between gap-2 text-xs">
+              <div class="min-w-0">
+                <div class="font-black text-slate-900 truncate">${esc(u.machine)} <span class="text-rose-700 tabular">(${u.dtR3}분 / ${(u.dtR3 / 60).toFixed(1)}h)</span></div>
+                <div class="text-[11px] font-bold text-slate-500 tabular">${esc(u.dateStr)} · ${esc(u.shift || '-')} ${esc(u.team || '')}</div>
+              </div>
+              ${canEdit ? `<button type="button" onclick="openRepairFromUnlogged('${esc(u.dateStr)}','${esc(u.machine)}',${Number(u.dtR3) || 0})" class="px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-black text-[11px] shrink-0 transition">🛠️ 수리등록</button>` : ''}
+            </div>
+          `).join('');
+        } else {
+          unBox.classList.add('hidden');
+          unBadge.classList.add('hidden');
+        }
+
+        // 필터 기준 합계 재계산
+        const sum = { elapsedHr: 0, dtR1: 0, dtR2: 0, dtR3: 0, dtR4: 0, dtR5: 0, dtTotalMin: 0 };
+        rows.forEach(r => {
+          sum.elapsedHr += Number(r.elapsedHr) || 0;
+          sum.dtR1 += Number(r.dtR1) || 0;
+          sum.dtR2 += Number(r.dtR2) || 0;
+          sum.dtR3 += Number(r.dtR3) || 0;
+          sum.dtR4 += Number(r.dtR4) || 0;
+          sum.dtR5 += Number(r.dtR5) || 0;
+          sum.dtTotalMin += Number(r.dtTotalMin) || 0;
+        });
+        const totalHr = sum.dtTotalMin / 60;
+        const ratePct = sum.elapsedHr > 0 ? ((totalHr / sum.elapsedHr) * 100) : 0;
+
+        document.getElementById('dtKpiTotalHr').textContent = `${totalHr.toFixed(1)}h`;
+        document.getElementById('dtKpiTotalSub').textContent = `${sum.dtTotalMin.toLocaleString()}분 · 평균 비가동률 ${ratePct.toFixed(1)}%`;
+
+        const topM = rows[0];
+        if (topM && topM.dtTotalMin > 0) {
+          const topR = getTopReasonOfRow(topM);
+          document.getElementById('dtKpiTopMachine').textContent = topM.machine;
+          document.getElementById('dtKpiTopMachineSub').textContent = `${topM.dtTotalHr.toFixed(1)}h (${topM.dtTotalMin.toLocaleString()}분 · 주원인: ${topR ? topR.meta.label : '-'})`;
+        } else {
+          document.getElementById('dtKpiTopMachine').textContent = '-';
+          document.getElementById('dtKpiTopMachineSub').textContent = '비가동 기록 없음';
+        }
+
+        const topReason = getTopReasonOfRow(sum);
+        if (topReason && sum.dtTotalMin > 0) {
+          const pct = Math.round((topReason.val / sum.dtTotalMin) * 100);
+          document.getElementById('dtKpiTopReason').textContent = topReason.meta.label;
+          document.getElementById('dtKpiTopReasonSub').textContent = `${(topReason.val / 60).toFixed(1)}h (${topReason.val.toLocaleString()}분 · 전체의 ${pct}%)`;
+        } else {
+          document.getElementById('dtKpiTopReason').textContent = '-';
+          document.getElementById('dtKpiTopReasonSub').textContent = '0.0h';
+        }
+
+        document.getElementById('dtKpiBreakdown').textContent = `${(sum.dtR3 / 60).toFixed(1)}h`;
+        document.getElementById('dtKpiBreakdownSub').textContent = `${sum.dtR3.toLocaleString()}분 · 60분↑ 미등록 ${unloggedBreakdowns.length}건`;
+
+        renderDowntimeCharts(rows, sum);
+        renderDowntimeTableOnly();
+      };
+
+      function renderDowntimeCharts(rows, sum) {
+        if (typeof Chart === 'undefined') return;
+        const top10 = rows.filter(r => r.dtTotalMin > 0).slice(0, 10);
+        const mCtx = document.getElementById('dtMachineChart').getContext('2d');
+        if (dtMachineChart) dtMachineChart.destroy();
+        dtMachineChart = new Chart(mCtx, {
+          type: 'bar',
+          data: {
+            labels: top10.length ? top10.map(r => r.machine) : ['데이터 없음'],
+            datasets: REASON_META.map(rm => ({
+              label: rm.label,
+              data: top10.length ? top10.map(r => Number(r[rm.key]) || 0) : [0],
+              backgroundColor: rm.color,
+              borderRadius: 4
+            }))
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { position: 'bottom', labels: { boxWidth: 11, font: { size: 11, weight: 'bold' } } },
+              tooltip: { callbacks: { label: (ctx) => `${ctx.dataset.label}: ${Number(ctx.raw).toLocaleString()}분 (${(ctx.raw / 60).toFixed(1)}h)` } }
+            },
+            scales: {
+              x: { stacked: true, ticks: { font: { size: 11, weight: 'bold' } } },
+              y: { stacked: true, beginAtZero: true, title: { display: true, text: '분 (min)', font: { size: 10, weight: 'bold' } } }
+            }
+          }
+        });
+
+        const rCtx = document.getElementById('dtReasonChart').getContext('2d');
+        if (dtReasonChart) dtReasonChart.destroy();
+        const rVals = REASON_META.map(rm => Number(sum[rm.key]) || 0);
+        dtReasonChart = new Chart(rCtx, {
+          type: 'doughnut',
+          data: {
+            labels: REASON_META.map(rm => rm.label),
+            datasets: [{
+              data: rVals.some(v => v > 0) ? rVals : [1],
+              backgroundColor: rVals.some(v => v > 0) ? REASON_META.map(rm => rm.color) : ['#e2e8f0'],
+              borderWidth: 2,
+              borderColor: '#ffffff'
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '58%',
+            plugins: {
+              legend: { display: false },
+              tooltip: { enabled: rVals.some(v => v > 0), callbacks: { label: (ctx) => `${ctx.label}: ${Number(ctx.raw).toLocaleString()}분 (${(ctx.raw / 60).toFixed(1)}h)` } }
+            }
+          }
+        });
+
+        const totalMin = sum.dtTotalMin || 0;
+        document.getElementById('dtReasonLegendBox').innerHTML = REASON_META.map(rm => {
+          const v = Number(sum[rm.key]) || 0;
+          const pct = totalMin > 0 ? Math.round((v / totalMin) * 100) : 0;
+          return `<div class="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${rm.color}"></span>
+            <div class="min-w-0">
+              <div class="font-black text-slate-700 truncate text-[10px]">${esc(rm.label)}</div>
+              <div class="text-[10px] font-bold text-slate-500 tabular">${(v / 60).toFixed(1)}h (${pct}%)</div>
+            </div>
+          </div>`;
+        }).join('');
+      }
+
+      function renderDowntimeTableOnly() {
+        const rows = getFilteredDowntimeRows();
+        const canEdit = !window.SEWON_AUTH || window.SEWON_AUTH.canEdit('equipment_maint');
+        const tbody = document.getElementById('dtTableBody');
+        const tfoot = document.getElementById('dtTableFoot');
+        if (rows.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="13" class="text-center py-10 text-slate-400 font-bold">선택한 기간에 근무마감 비가동 데이터가 없습니다.</td></tr>`;
+          tfoot.innerHTML = '';
+          return;
+        }
+
+        let sEl = 0, sR1 = 0, sR2 = 0, sR3 = 0, sR4 = 0, sR5 = 0, sTot = 0, sSh = 0;
+        tbody.innerHTML = rows.map((r, idx) => {
+          sEl += r.elapsedHr; sR1 += r.dtR1; sR2 += r.dtR2; sR3 += r.dtR3; sR4 += r.dtR4; sR5 += r.dtR5; sTot += r.dtTotalMin; sSh += r.shiftCount;
+          const ln = inferLineForMachine(r.machine);
+          const topR = getTopReasonOfRow(r);
+          const isOpen = expandedMachine === r.machine;
+          const drillHtml = !isOpen ? '' : `
+            <tr class="bg-slate-50/90">
+              <td colspan="13" class="p-3 border-b border-slate-200">
+                <div class="text-[11px] font-black text-slate-700 mb-2">📅 [${esc(r.machine)}] 일자 · 주야간별 비가동 발생 상세 (${(r.days || []).length}건)</div>
+                ${(r.days || []).length === 0
+                  ? '<div class="text-[11px] text-slate-400 font-bold">비가동이 기록된 교대가 없습니다.</div>'
+                  : `<div class="overflow-x-auto"><table class="w-full text-[11px] border-collapse bg-white rounded-xl overflow-hidden border border-slate-200">
+                      <thead><tr class="bg-slate-100 text-slate-700">
+                        <th class="py-1.5 px-2 text-left">작업일</th><th class="py-1.5 px-2 text-center">주야/조</th>
+                        <th class="py-1.5 px-2 text-right">공구교체</th><th class="py-1.5 px-2 text-right">치수수정</th>
+                        <th class="py-1.5 px-2 text-right text-rose-700">설비고장</th><th class="py-1.5 px-2 text-right">청소정리</th>
+                        <th class="py-1.5 px-2 text-right">기타</th><th class="py-1.5 px-2 text-right font-black">합계(분)</th>
+                        <th class="py-1.5 px-2 text-center">조치</th>
+                      </tr></thead>
+                      <tbody class="divide-y divide-slate-100">${r.days.map(d => `
+                        <tr class="${d.dtR3 >= 60 ? 'bg-rose-50/60' : ''}">
+                          <td class="py-1.5 px-2 font-black text-slate-800">${esc(d.dateStr)}</td>
+                          <td class="py-1.5 px-2 text-center font-bold text-slate-600">${esc(d.shift)} ${esc(d.team)}</td>
+                          <td class="py-1.5 px-2 text-right">${d.dtR1 || '-'}</td>
+                          <td class="py-1.5 px-2 text-right">${d.dtR2 || '-'}</td>
+                          <td class="py-1.5 px-2 text-right font-black ${d.dtR3 >= 60 ? 'text-rose-700' : 'text-slate-700'}">${d.dtR3 || '-'}</td>
+                          <td class="py-1.5 px-2 text-right">${d.dtR4 || '-'}</td>
+                          <td class="py-1.5 px-2 text-right">${d.dtR5 || '-'}</td>
+                          <td class="py-1.5 px-2 text-right font-black text-slate-900">${d.dtTotalMin}분</td>
+                          <td class="py-1.5 px-2 text-center">
+                            ${canEdit && d.dtR3 > 0 ? `<button type="button" onclick="event.stopPropagation();openRepairFromUnlogged('${esc(d.dateStr)}','${esc(r.machine)}',${Number(d.dtR3) || 0})" class="px-2 py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-amber-900 font-black text-[10px]">🛠️ 수리등록</button>` : '-'}
+                          </td>
+                        </tr>`).join('')}
+                      </tbody></table></div>`
+                }
+              </td>
+            </tr>`;
+
+          return `
+            <tr onclick="toggleMachineDrill('${esc(r.machine)}')" class="hover:bg-teal-50/40 cursor-pointer transition ${isOpen ? 'bg-teal-50/60' : ''}">
+              <td class="py-2.5 px-2 text-center font-black ${idx < 3 && r.dtTotalMin > 0 ? 'text-rose-600' : 'text-slate-400'}">${idx + 1}</td>
+              <td class="py-2.5 px-3 font-black text-slate-900 whitespace-nowrap">${isOpen ? '▾ ' : '▸ '}${esc(r.machine)}</td>
+              <td class="py-2.5 px-2 text-center"><span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-extrabold text-[10px]">${esc(ln)}</span></td>
+              <td class="py-2.5 px-2 text-center font-bold text-slate-500">${r.shiftCount}</td>
+              <td class="py-2.5 px-2.5 text-right font-bold text-slate-600">${r.elapsedHr.toFixed(1)}</td>
+              <td class="py-2.5 px-2 text-right ${r.dtR1 ? 'font-bold text-sky-700' : 'text-slate-300'}">${r.dtR1 ? r.dtR1.toLocaleString() : '-'}</td>
+              <td class="py-2.5 px-2 text-right ${r.dtR2 ? 'font-bold text-amber-700' : 'text-slate-300'}">${r.dtR2 ? r.dtR2.toLocaleString() : '-'}</td>
+              <td class="py-2.5 px-2 text-right ${r.dtR3 ? 'font-black text-rose-700' : 'text-slate-300'}">${r.dtR3 ? r.dtR3.toLocaleString() : '-'}</td>
+              <td class="py-2.5 px-2 text-right ${r.dtR4 ? 'font-bold text-emerald-700' : 'text-slate-300'}">${r.dtR4 ? r.dtR4.toLocaleString() : '-'}</td>
+              <td class="py-2.5 px-2 text-right ${r.dtR5 ? 'font-bold text-slate-600' : 'text-slate-300'}">${r.dtR5 ? r.dtR5.toLocaleString() : '-'}</td>
+              <td class="py-2.5 px-2.5 text-right font-black text-slate-900">${r.dtTotalHr.toFixed(1)}h</td>
+              <td class="py-2.5 px-2 text-right font-black ${r.dtRatePct >= 15 ? 'text-rose-600' : 'text-slate-700'}">${r.dtRatePct.toFixed(1)}%</td>
+              <td class="py-2.5 px-2.5 text-center">${topR ? `<span class="px-2 py-0.5 rounded-full font-black text-[10px] ${topR.meta.bg}">${esc(topR.meta.label)}</span>` : '<span class="text-slate-300">-</span>'}</td>
+            </tr>${drillHtml}`;
+        }).join('');
+
+        const sHr = sTot / 60;
+        const sRate = sEl > 0 ? ((sHr / sEl) * 100) : 0;
+        tfoot.innerHTML = `
+          <tr class="bg-slate-900 text-white font-black tabular">
+            <td colspan="3" class="py-2.5 px-3 text-center">합 계 (${rows.length}대 설비)</td>
+            <td class="py-2.5 px-2 text-center">${sSh}</td>
+            <td class="py-2.5 px-2.5 text-right">${sEl.toFixed(1)}</td>
+            <td class="py-2.5 px-2 text-right text-sky-300">${sR1.toLocaleString()}</td>
+            <td class="py-2.5 px-2 text-right text-amber-300">${sR2.toLocaleString()}</td>
+            <td class="py-2.5 px-2 text-right text-rose-300">${sR3.toLocaleString()}</td>
+            <td class="py-2.5 px-2 text-right text-emerald-300">${sR4.toLocaleString()}</td>
+            <td class="py-2.5 px-2 text-right text-slate-300">${sR5.toLocaleString()}</td>
+            <td class="py-2.5 px-2.5 text-right text-teal-300">${sHr.toFixed(1)}h</td>
+            <td class="py-2.5 px-2 text-right">${sRate.toFixed(1)}%</td>
+            <td class="py-2.5 px-2 text-center">-</td>
+          </tr>`;
+      }
+
+      // ==================== TAB 2: 고장 · 유지보수 · 수선비 렌더링 ====================
+      function getFilteredRepairs() {
+        const yF = document.getElementById('repYearFilter').value || 'all';
+        const eqF = document.getElementById('repEqFilter').value || 'all';
+        const tF = document.getElementById('repTypeFilter').value || 'all';
+        const pF = document.getElementById('repPartFilter').value || 'all';
+        const mF = document.getElementById('repMethodFilter').value || 'all';
+        const q = (document.getElementById('repSearchInput').value || '').trim().toLowerCase();
+
+        return repairs.filter(r => {
+          if (yF !== 'all' && !String(r.occurDate || '').startsWith(yF)) return false;
+          if (eqF !== 'all' && r.eqName !== eqF) return false;
+          if (tF !== 'all' && r.maintType !== tF) return false;
+          if (pF !== 'all' && r.faultPart !== pF) return false;
+          if (mF !== 'all' && r.method !== mF) return false;
+          if (q) {
+            const hay = `${r.repId} ${r.eqName} ${r.maintType} ${r.faultPart} ${r.symptom} ${r.action} ${r.vendor}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+      }
+
+      window.renderRepairsTab = function () {
+        const list = getFilteredRepairs();
+        const yF = document.getElementById('repYearFilter').value || 'all';
+        const yLabel = yF === 'all' ? '전체 누적' : `${yF}년`;
+        document.getElementById('repReportTitle').textContent = `${yLabel} 설비 고장 · 유지보수 · 수선비 집계 보고서`;
+
+        const breakdownCnt = list.filter(r => r.maintType === '돌발고장').length;
+        const partsSum = list.reduce((s, r) => s + (Number(r.partsCost) || 0), 0);
+        const laborSum = list.reduce((s, r) => s + (Number(r.laborCost) || 0), 0);
+        const totalSum = list.reduce((s, r) => s + (Number(r.totalCost) || 0), 0);
+        const dtSumMin = list.reduce((s, r) => s + (Number(r.downtimeMin) || 0), 0);
+
+        const costByEq = {};
+        list.forEach(r => {
+          if (!costByEq[r.eqName]) costByEq[r.eqName] = { eq: r.eqName, cost: 0, count: 0 };
+          costByEq[r.eqName].cost += Number(r.totalCost) || 0;
+          costByEq[r.eqName].count += 1;
+        });
+        const topEqArr = Object.values(costByEq).sort((a, b) => b.cost - a.cost || b.count - a.count);
+
+        document.getElementById('repKpiCount').textContent = `${list.length}건`;
+        document.getElementById('repKpiCountSub').textContent = `돌발고장 ${breakdownCnt}건 · 예방/교체 ${list.length - breakdownCnt}건`;
+        document.getElementById('repKpiTotalCost').textContent = `${totalSum.toLocaleString()}원`;
+        document.getElementById('repKpiCostBreak').textContent = `부품비 ${partsSum.toLocaleString()}원 · 외주공임 ${laborSum.toLocaleString()}원`;
+        if (topEqArr.length > 0) {
+          document.getElementById('repKpiTopEq').textContent = topEqArr[0].eq;
+          document.getElementById('repKpiTopEqSub').textContent = `${topEqArr[0].cost.toLocaleString()}원 (${topEqArr[0].count}건)`;
+        } else {
+          document.getElementById('repKpiTopEq').textContent = '-';
+          document.getElementById('repKpiTopEqSub').textContent = '0원 (0건)';
+        }
+        document.getElementById('repKpiDowntime').textContent = `${(dtSumMin / 60).toFixed(1)}h`;
+        document.getElementById('repKpiDowntimeSub').textContent = `총 ${dtSumMin.toLocaleString()}분`;
+
+        // 차트 2종 (월별 수선비 추이 & 설비별 수선비 TOP 8)
+        if (typeof Chart !== 'undefined') {
+          const monthMap = {};
+          const curY = yF === 'all' ? todayYmd().slice(0, 4) : yF;
+          if (yF !== 'all') {
+            for (let m = 1; m <= 12; m++) monthMap[`${curY}-${String(m).padStart(2, '0')}`] = { parts: 0, labor: 0 };
+          }
+          list.forEach(r => {
+            const ym = String(r.occurDate || '').slice(0, 7);
+            if (!/^\d{4}-\d{2}$/.test(ym)) return;
+            if (!monthMap[ym]) monthMap[ym] = { parts: 0, labor: 0 };
+            monthMap[ym].parts += Number(r.partsCost) || 0;
+            monthMap[ym].labor += Number(r.laborCost) || 0;
+          });
+          const mKeys = Object.keys(monthMap).sort();
+          const mcCtx = document.getElementById('repMonthlyChart').getContext('2d');
+          if (repMonthlyChart) repMonthlyChart.destroy();
+          repMonthlyChart = new Chart(mcCtx, {
+            type: 'bar',
+            data: {
+              labels: mKeys.map(k => k.slice(2)),
+              datasets: [
+                { label: '부품비(원)', data: mKeys.map(k => monthMap[k].parts), backgroundColor: '#0284c7', borderRadius: 4 },
+                { label: '외주공임(원)', data: mKeys.map(k => monthMap[k].labor), backgroundColor: '#d97706', borderRadius: 4 }
+              ]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: { legend: { position: 'bottom', labels: { boxWidth: 11, font: { size: 11, weight: 'bold' } } } },
+              scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true } }
+            }
+          });
+
+          const top8 = topEqArr.slice(0, 8);
+          const teCtx = document.getElementById('repTopEqChart').getContext('2d');
+          if (repTopEqChart) repTopEqChart.destroy();
+          repTopEqChart = new Chart(teCtx, {
+            type: 'bar',
+            data: {
+              labels: top8.length ? top8.map(x => x.eq) : ['데이터 없음'],
+              datasets: [{ label: '누적 수선비(원)', data: top8.length ? top8.map(x => x.cost) : [0], backgroundColor: '#0d9488', borderRadius: 5 }]
+            },
+            options: {
+              indexAxis: 'y',
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: { legend: { display: false } },
+              scales: { x: { beginAtZero: true } }
+            }
+          });
+        }
+
+        // 테이블
+        const canEdit = !window.SEWON_AUTH || window.SEWON_AUTH.canEdit('equipment_maint');
+        const tbody = document.getElementById('repTableBody');
+        const tfoot = document.getElementById('repTableFoot');
+        if (list.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="11" class="text-center py-10 text-slate-400 font-bold">조건에 맞는 고장 · 수리 이력이 없습니다.</td></tr>`;
+          tfoot.innerHTML = '';
+          return;
+        }
+        const typeBadge = (t) => {
+          if (t === '돌발고장') return 'bg-rose-100 text-rose-800';
+          if (t === '예방점검') return 'bg-sky-100 text-sky-800';
+          if (t === '부품교체') return 'bg-amber-100 text-amber-800';
+          return 'bg-purple-100 text-purple-800';
+        };
+        tbody.innerHTML = list.map(r => {
+          const atts = Array.isArray(r.attachments) ? r.attachments : [];
+          const attLinks = atts.length ? `<div class="flex flex-wrap gap-1 mt-1 no-print">${atts.map(a =>
+            `<a href="${esc(a.viewUrl)}" target="_blank" rel="noopener noreferrer" class="px-1.5 py-0.5 rounded bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-800 font-bold text-[10px]">📎 ${esc(a.fileName)}</a>`
+          ).join('')}</div>` : '';
+          return `
+            <tr class="hover:bg-slate-50">
+              <td class="py-2 px-2 text-center border border-slate-200 font-bold text-slate-700 whitespace-nowrap">
+                <div>${esc(r.occurDate || '-')}</div>
+                ${r.doneDate ? `<div class="text-[10px] text-emerald-700">완료 ${esc(r.doneDate.slice(5))}</div>` : '<div class="text-[10px] text-rose-600 font-black">진행중</div>'}
+              </td>
+              <td class="py-2 px-2.5 border border-slate-200 font-black text-slate-900 whitespace-nowrap">${esc(r.eqName)}</td>
+              <td class="py-2 px-2 text-center border border-slate-200 whitespace-nowrap"><span class="px-1.5 py-0.5 rounded-full font-black text-[10px] ${typeBadge(r.maintType)}">${esc(r.maintType)}</span></td>
+              <td class="py-2 px-2 text-center border border-slate-200 font-bold text-slate-700 whitespace-nowrap">${esc(r.faultPart)}</td>
+              <td class="py-2 px-2.5 border border-slate-200">
+                <div class="font-black text-slate-900">${esc(r.symptom)}</div>
+                ${r.action ? `<div class="text-[11px] font-medium text-slate-600 mt-0.5">→ ${esc(r.action)}</div>` : ''}
+                ${attLinks}
+              </td>
+              <td class="py-2 px-2 text-center border border-slate-200 whitespace-nowrap">
+                <div class="font-extrabold ${r.method === '외주수리' ? 'text-amber-700' : 'text-teal-700'}">${esc(r.method)}</div>
+                ${r.vendor ? `<div class="text-[10px] text-slate-500 truncate max-w-[90px]" title="${esc(r.vendor)}">${esc(r.vendor)}</div>` : ''}
+              </td>
+              <td class="py-2 px-2 text-right border border-slate-200 font-bold text-slate-700">${r.partsCost ? r.partsCost.toLocaleString() : '-'}</td>
+              <td class="py-2 px-2 text-right border border-slate-200 font-bold text-slate-700">${r.laborCost ? r.laborCost.toLocaleString() : '-'}</td>
+              <td class="py-2 px-2 text-right border border-slate-200 font-black text-amber-900 bg-amber-50/40">${r.totalCost.toLocaleString()}</td>
+              <td class="py-2 px-2 text-center border border-slate-200 font-bold text-indigo-700">${r.downtimeMin ? r.downtimeMin + '분' : '-'}</td>
+              <td class="no-print py-2 px-2 text-center border border-slate-200 whitespace-nowrap">
+                ${canEdit ? `<div class="inline-flex gap-1">
+                  <button type="button" onclick="openRepairModal('${esc(r.repId)}')" class="px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[10px]">수정</button>
+                  <button type="button" onclick="deleteRepair('${esc(r.repId)}')" class="px-2 py-0.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[10px]">삭제</button>
+                </div>` : '<span class="text-slate-300">-</span>'}
+              </td>
+            </tr>`;
+        }).join('');
+
+        tfoot.innerHTML = `
+          <tr class="bg-slate-900 text-white font-black tabular">
+            <td colspan="6" class="py-2.5 px-3 text-center border border-slate-800">합 계 (${list.length}건 · 공급가액 / 부가세 별도)</td>
+            <td class="py-2.5 px-2 text-right border border-slate-800 text-sky-300">${partsSum.toLocaleString()}</td>
+            <td class="py-2.5 px-2 text-right border border-slate-800 text-amber-300">${laborSum.toLocaleString()}</td>
+            <td class="py-2.5 px-2 text-right border border-slate-800 text-teal-300">${totalSum.toLocaleString()}</td>
+            <td class="py-2.5 px-2 text-center border border-slate-800 text-indigo-200">${(dtSumMin / 60).toFixed(1)}h</td>
+            <td class="no-print py-2.5 px-2 border border-slate-800"></td>
+          </tr>`;
+      };
+
+      // ==================== TAB 3: 설비 마스터 대장 렌더링 ====================
+      window.renderMasterTab = function () {
+        const lineF = document.getElementById('mLineFilter').value;
+        const stF = document.getElementById('mStatusFilter').value;
+        const q = (document.getElementById('mSearchInput').value || '').trim().toLowerCase();
+        const canEdit = !window.SEWON_AUTH || window.SEWON_AUTH.canEdit('equipment_maint');
+
+        // KPI
+        const cLvd = equipments.filter(e => e.line === 'LVD').length;
+        const cSk = equipments.filter(e => e.line === 'SKIRT').length;
+        const cWb = equipments.filter(e => e.line === 'WING BUSH').length;
+        const cTop = equipments.filter(e => e.line === 'TOP').length;
+        const cRun = equipments.filter(e => e.status === '가동중').length;
+        const cRep = equipments.filter(e => e.status === '수리중').length;
+        const cIdle = equipments.filter(e => e.status === '유휴').length;
+        const cDis = equipments.filter(e => e.status === '폐기').length;
+        const allCost = repairs.reduce((s, r) => s + (Number(r.totalCost) || 0), 0);
+
+        document.getElementById('mKpiTotal').textContent = `${equipments.length}대`;
+        document.getElementById('mKpiLines').textContent = `LVD ${cLvd} · SKIRT ${cSk} · WB ${cWb} · TOP ${cTop}`;
+        document.getElementById('mKpiRun').textContent = `${cRun}대`;
+        document.getElementById('mKpiDown').textContent = `${cRep + cIdle}대`;
+        document.getElementById('mKpiDownSub').textContent = `수리중 ${cRep} · 유휴 ${cIdle} · 폐기 ${cDis}`;
+        document.getElementById('mKpiAllCost').textContent = `${allCost.toLocaleString()}원`;
+        document.getElementById('mKpiAllRepCnt').textContent = `누적 보전 ${repairs.length}건 (VAT별도)`;
+
+        const dtMap = {};
+        downtimeByMachine.forEach(d => { dtMap[d.machine] = d; });
+        const repStats = {};
+        repairs.forEach(r => {
+          if (!repStats[r.eqName]) repStats[r.eqName] = { cnt: 0, cost: 0 };
+          repStats[r.eqName].cnt += 1;
+          repStats[r.eqName].cost += Number(r.totalCost) || 0;
+        });
+
+        const list = equipments.filter(e => {
+          if (lineF !== 'all' && e.line !== lineF) return false;
+          if (stF !== 'all' && e.status !== stF) return false;
+          if (q) {
+            const hay = `${e.eqCode} ${e.name} ${e.kioskMap} ${e.category} ${e.line} ${e.makerModel} ${e.manager} ${e.memo}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+        document.getElementById('mCountMeta').textContent = `표시 ${list.length}대`;
+
+        const tbody = document.getElementById('mTableBody');
+        if (list.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="12" class="text-center py-10 text-slate-400 font-bold">등록된 설비가 없습니다.<br/><span class="text-[11px] font-medium">우측 상단 <b>[⚡ QR 키오스크 설비 47대 일괄 가져오기]</b> 버튼으로 바로 초기 세팅할 수 있습니다.</span></td></tr>`;
+          return;
+        }
+        const stCls = (s) => {
+          if (s === '가동중') return 'bg-emerald-100 text-emerald-800';
+          if (s === '수리중') return 'bg-rose-100 text-rose-800';
+          if (s === '유휴') return 'bg-amber-100 text-amber-800';
+          return 'bg-slate-200 text-slate-600';
+        };
+        tbody.innerHTML = list.map(e => {
+          const dt = dtMap[e.kioskMap] || dtMap[e.name];
+          const rs = repStats[e.name] || { cnt: 0, cost: 0 };
+          const isMappedDiff = e.kioskMap && e.kioskMap !== e.name;
+          return `
+            <tr class="hover:bg-slate-50">
+              <td class="py-2.5 px-2.5 font-black text-slate-500 whitespace-nowrap">${esc(e.eqCode)}</td>
+              <td class="py-2.5 px-2.5 font-black text-slate-900 whitespace-nowrap">${esc(e.name)}</td>
+              <td class="py-2.5 px-2 text-center whitespace-nowrap">
+                ${isMappedDiff ? `<span class="px-1.5 py-0.5 rounded bg-indigo-50 border border-indigo-200 text-indigo-800 font-extrabold text-[10px]">${esc(e.kioskMap)}</span>` : '<span class="text-slate-400 text-[10px]">동일</span>'}
+              </td>
+              <td class="py-2.5 px-2 text-center font-bold text-slate-700">${esc(e.category)}</td>
+              <td class="py-2.5 px-2 text-center"><span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-extrabold text-[10px]">${esc(e.line)}</span></td>
+              <td class="py-2.5 px-2.5 font-bold text-slate-700">${esc(e.makerModel || '-')}</td>
+              <td class="py-2.5 px-2 text-center font-bold text-slate-500">${esc(e.installYear || '-')}</td>
+              <td class="py-2.5 px-2 text-center"><span class="px-2 py-0.5 rounded-full font-black text-[10px] ${stCls(e.status)}">${esc(e.status)}</span></td>
+              <td class="py-2.5 px-2 text-right font-bold ${dt && dt.dtTotalHr > 0 ? 'text-indigo-700' : 'text-slate-300'}">${dt && dt.dtTotalHr > 0 ? dt.dtTotalHr.toFixed(1) + 'h' : '-'}</td>
+              <td class="py-2.5 px-2 text-center font-black ${rs.cnt > 0 ? 'text-rose-700' : 'text-slate-300'}">${rs.cnt > 0 ? rs.cnt + '건' : '-'}</td>
+              <td class="py-2.5 px-2.5 text-right font-black ${rs.cost > 0 ? 'text-amber-800' : 'text-slate-300'}">${rs.cost > 0 ? rs.cost.toLocaleString() + '원' : '-'}</td>
+              <td class="py-2.5 px-2 text-center whitespace-nowrap">
+                ${canEdit ? `<div class="inline-flex gap-1">
+                  <button type="button" onclick="openRepairForEq('${esc(e.name)}')" class="px-1.5 py-0.5 rounded bg-amber-50 hover:bg-amber-100 text-amber-800 font-black text-[10px]">수리</button>
+                  <button type="button" onclick="openEqModal('${esc(e.eqCode)}')" class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[10px]">수정</button>
+                  <button type="button" onclick="deleteEq('${esc(e.eqCode)}','${esc(e.name)}')" class="px-1.5 py-0.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[10px]">삭제</button>
+                </div>` : '<span class="text-slate-300">-</span>'}
+              </td>
+            </tr>`;
+        }).join('');
+      };
+
+      // ==================== 설비 마스터 CRUD ====================
+      window.openEqModal = function (eqCode) {
+        const ex = eqCode ? equipments.find(e => e.eqCode === eqCode) : null;
+        document.getElementById('eqModalTitle').textContent = ex ? `🏭 설비 수정 (${ex.eqCode})` : '🏭 신규 설비 등록';
+        document.getElementById('emOrigCode').value = ex ? ex.eqCode : '';
+        document.getElementById('emName').value = ex ? ex.name : '';
+        document.getElementById('emKioskMap').value = ex && ex.kioskMap !== ex.name ? ex.kioskMap : '';
+        document.getElementById('emCategory').value = ex ? (ex.category || 'MCT') : 'MCT';
+        document.getElementById('emLine').value = ex ? (ex.line || 'LVD') : 'LVD';
+        document.getElementById('emStatus').value = ex ? (ex.status || '가동중') : '가동중';
+        document.getElementById('emMakerModel').value = ex ? (ex.makerModel || '') : '';
+        document.getElementById('emInstallYear').value = ex ? (ex.installYear || '') : '';
+        document.getElementById('emAcqCost').value = ex && ex.acqCost ? ex.acqCost : '';
+        document.getElementById('emManager').value = ex ? (ex.manager || '') : '';
+        document.getElementById('emMemo').value = ex ? (ex.memo || '') : '';
+        const m = document.getElementById('eqModal');
+        m.classList.remove('hidden'); m.classList.add('flex');
+      };
+      window.closeEqModal = function () {
+        const m = document.getElementById('eqModal');
+        m.classList.add('hidden'); m.classList.remove('flex');
+      };
+      window.submitEqForm = async function (e) {
+        e.preventDefault();
+        const btn = document.getElementById('btnSaveEq');
+        btn.disabled = true; btn.textContent = '저장 중...';
+        try {
+          const res = await postJson({
+            type: 'eqMasterSave',
+            record: {
+              origEqCode: document.getElementById('emOrigCode').value.trim(),
+              name: document.getElementById('emName').value.trim(),
+              kioskMap: document.getElementById('emKioskMap').value.trim(),
+              category: document.getElementById('emCategory').value,
+              line: document.getElementById('emLine').value,
+              status: document.getElementById('emStatus').value,
+              makerModel: document.getElementById('emMakerModel').value.trim(),
+              installYear: document.getElementById('emInstallYear').value.trim(),
+              acqCost: document.getElementById('emAcqCost').value,
+              manager: document.getElementById('emManager').value.trim(),
+              memo: document.getElementById('emMemo').value.trim()
+            }
+          });
+          if (res && res.ok) {
+            closeEqModal();
+            showToast('설비 마스터를 저장했습니다!');
+            await loadEqDashboard();
+          } else {
+            showToast((res && res.error) || '저장에 실패했습니다.', true);
+          }
+        } catch (err) {
+          showToast('통신 오류가 발생했습니다.', true);
+        } finally {
+          btn.disabled = false; btn.textContent = '설비 저장';
+        }
+      };
+      window.deleteEq = async function (eqCode, name) {
+        if (!confirm(`[${name} (${eqCode})] 설비를 마스터에서 삭제할까요?\n(기존 수리 이력과 근무마감 데이터는 삭제되지 않습니다.)`)) return;
+        try {
+          const res = await postJson({ type: 'eqMasterDelete', eqCode });
+          if (res && res.ok) { showToast('설비를 삭제했습니다.'); await loadEqDashboard(); }
+          else showToast((res && res.error) || '삭제 실패', true);
+        } catch (err) { showToast('통신 오류', true); }
+      };
+      window.seedKioskEquipments = async function () {
+        if (!confirm('QR 작업일보 키오스크에 등록된 표준 설비 47대(MCT·자동·핀홀·면삭·윙부싱·TOP)를 일괄 등록할까요?\n이미 등록된 설비는 중복 없이 자동으로 건너뜁니다.')) return;
+        const btn = document.getElementById('btnSeedKiosk');
+        btn.disabled = true; btn.textContent = '일괄 등록 중...';
+        try {
+          const res = await postJson({ type: 'eqMasterSeedKiosk' });
+          if (res && res.ok) {
+            showToast(`⚡ QR 키오스크 설비 ${res.addedCount || 0}대를 일괄 등록했습니다!`);
+            await loadEqDashboard();
+          } else {
+            showToast((res && res.error) || '일괄 등록 실패', true);
+          }
+        } catch (err) { showToast('통신 오류', true); }
+        finally { btn.disabled = false; btn.textContent = '⚡ QR 키오스크 설비 47대 일괄 가져오기'; }
+      };
+
+      // ==================== 고장 · 수리 · 수선비 CRUD ====================
+      window.updateRepairCostCalc = function () {
+        const p = Number(document.getElementById('rmPartsCost').value) || 0;
+        const l = Number(document.getElementById('rmLaborCost').value) || 0;
+        document.getElementById('rmTotalCostPreview').textContent = `${(p + l).toLocaleString()}원`;
+      };
+
+      function renderRmFiles() {
+        document.getElementById('rmExistingAtts').innerHTML = rmKeepAttachments.map((a, idx) => `
+          <div class="flex items-center justify-between px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-[11px]">
+            <span class="truncate font-bold text-slate-700">📎 ${esc(a.fileName)}</span>
+            <button type="button" onclick="removeRmKeep(${idx})" class="text-rose-600 font-black">제거</button>
+          </div>`).join('');
+        document.getElementById('rmNewFilesList').innerHTML = rmSelectedNewFiles.map((f, idx) => `
+          <div class="flex items-center justify-between px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-[11px]">
+            <span class="truncate font-bold text-amber-900">${esc(f.name)} ${f.size > MAX_FILE_BYTES ? '(15MB 초과 제외)' : ''}</span>
+            <button type="button" onclick="removeRmNew(${idx})" class="text-rose-600 font-black">×</button>
+          </div>`).join('');
+      }
+      window.removeRmKeep = (idx) => { rmKeepAttachments.splice(idx, 1); renderRmFiles(); };
+      window.removeRmNew = (idx) => { rmSelectedNewFiles.splice(idx, 1); renderRmFiles(); };
+      window.onRmFilesSelected = (fl) => { Array.from(fl || []).forEach(f => rmSelectedNewFiles.push(f)); renderRmFiles(); };
+      const rmDz = document.getElementById('rmDropzone');
+      ['dragenter', 'dragover'].forEach(ev => rmDz.addEventListener(ev, e => { e.preventDefault(); rmDz.classList.add('dropzone-active'); }));
+      ['dragleave', 'drop'].forEach(ev => rmDz.addEventListener(ev, e => { e.preventDefault(); rmDz.classList.remove('dropzone-active'); }));
+      rmDz.addEventListener('drop', e => { if (e.dataTransfer && e.dataTransfer.files) window.onRmFilesSelected(e.dataTransfer.files); });
+
+      window.openRepairModal = function (repId, preset) {
+        const ex = repId ? repairs.find(r => r.repId === repId) : null;
+        const pre = preset || {};
+        document.getElementById('repModalTitle').textContent = ex ? `🛠️ 수리 이력 수정 (${ex.repId})` : '🛠️ 고장 · 유지보수 · 수선비 등록';
+        document.getElementById('rmRepId').value = ex ? ex.repId : '';
+        document.getElementById('rmEqName').value = ex ? ex.eqName : (pre.eqName || '');
+        document.getElementById('rmOccurDate').value = ex ? (ex.occurDate || todayYmd()) : (pre.occurDate || todayYmd());
+        document.getElementById('rmDoneDate').value = ex ? (ex.doneDate || '') : (pre.doneDate || todayYmd());
+        document.getElementById('rmMaintType').value = ex ? (ex.maintType || '돌발고장') : (pre.maintType || '돌발고장');
+        document.getElementById('rmFaultPart').value = ex ? (ex.faultPart || '스핀들') : '스핀들';
+        document.getElementById('rmDowntimeMin').value = ex ? (ex.downtimeMin || 0) : (pre.downtimeMin || 0);
+        document.getElementById('rmSymptom').value = ex ? (ex.symptom || '') : '';
+        document.getElementById('rmAction').value = ex ? (ex.action || '') : '';
+        document.getElementById('rmMethod').value = ex ? (ex.method || '자체수리') : '자체수리';
+        document.getElementById('rmVendor').value = ex ? (ex.vendor || '') : '';
+        document.getElementById('rmPartsCost').value = ex ? (ex.partsCost || 0) : 0;
+        document.getElementById('rmLaborCost').value = ex ? (ex.laborCost || 0) : 0;
+        document.getElementById('rmSyncStatus').checked = !ex;
+        document.getElementById('rmFileInput').value = '';
+        rmKeepAttachments = ex && Array.isArray(ex.attachments) ? ex.attachments.slice() : [];
+        rmSelectedNewFiles = [];
+        renderRmFiles();
+        updateRepairCostCalc();
+        const m = document.getElementById('repairModal');
+        m.classList.remove('hidden'); m.classList.add('flex');
+        if (pre.eqName) setTimeout(() => document.getElementById('rmSymptom').focus(), 40);
+      };
+
+      window.openRepairFromUnlogged = function (dateStr, machine, dtMin) {
+        openRepairModal('', { occurDate: dateStr, doneDate: dateStr, eqName: machine, downtimeMin: dtMin, maintType: '돌발고장' });
+      };
+      window.openRepairForEq = function (eqName) {
+        openRepairModal('', { eqName });
+      };
+      window.closeRepairModal = function () {
+        const m = document.getElementById('repairModal');
+        m.classList.add('hidden'); m.classList.remove('flex');
+      };
+
+      function readBase64(file) {
+        return new Promise((resolve, reject) => {
+          const r = new FileReader();
+          r.onload = () => resolve(String(r.result || '').replace(/^data:[^;]+;base64,/, ''));
+          r.onerror = () => reject(new Error('파일 읽기 오류'));
+          r.readAsDataURL(file);
+        });
+      }
+
+      window.submitRepairForm = async function (e) {
+        e.preventDefault();
+        const btn = document.getElementById('btnSaveRepair');
+        btn.disabled = true; btn.textContent = '저장 중...';
+        try {
+          const validFiles = rmSelectedNewFiles.filter(f => f.size <= MAX_FILE_BYTES);
+          const encodedFiles = [];
+          for (let i = 0; i < validFiles.length; i++) {
+            encodedFiles.push({
+              fileName: validFiles[i].name,
+              mimeType: validFiles[i].type || 'application/octet-stream',
+              base64Data: await readBase64(validFiles[i])
+            });
+          }
+          const res = await postJson({
+            type: 'eqRepairSave',
+            record: {
+              repId: document.getElementById('rmRepId').value.trim(),
+              eqName: document.getElementById('rmEqName').value.trim(),
+              occurDate: document.getElementById('rmOccurDate').value,
+              doneDate: document.getElementById('rmDoneDate').value,
+              maintType: document.getElementById('rmMaintType').value,
+              faultPart: document.getElementById('rmFaultPart').value,
+              downtimeMin: document.getElementById('rmDowntimeMin').value,
+              symptom: document.getElementById('rmSymptom').value.trim(),
+              action: document.getElementById('rmAction').value.trim(),
+              method: document.getElementById('rmMethod').value,
+              vendor: document.getElementById('rmVendor').value.trim(),
+              partsCost: document.getElementById('rmPartsCost').value,
+              laborCost: document.getElementById('rmLaborCost').value,
+              keepAttachments: rmKeepAttachments,
+              newFiles: encodedFiles,
+              syncEqStatus: document.getElementById('rmSyncStatus').checked
+            }
+          });
+          if (res && res.ok) {
+            closeRepairModal();
+            showToast(`수리 이력을 저장했습니다! (수선비 ${Number(res.totalCost || 0).toLocaleString()}원)`);
+            await loadEqDashboard();
+          } else {
+            showToast((res && res.error) || '저장에 실패했습니다.', true);
+          }
+        } catch (err) {
+          showToast('저장 중 오류가 발생했습니다.', true);
+        } finally {
+          btn.disabled = false; btn.textContent = '수리 이력 저장';
+        }
+      };
+
+      window.deleteRepair = async function (repId) {
+        if (!confirm('이 고장 · 수리 이력을 삭제할까요?')) return;
+        try {
+          const res = await postJson({ type: 'eqRepairDelete', repId });
+          if (res && res.ok) { showToast('수리 이력을 삭제했습니다.'); await loadEqDashboard(); }
+          else showToast((res && res.error) || '삭제 실패', true);
+        } catch (err) { showToast('통신 오류', true); }
+      };
+
+      // ==================== 보고서 인쇄 / PDF NAS / CSV ====================
+      window.printRepairReport = function () {
+        if (activeTab !== 'repairs') switchEqTab('repairs');
+        window.print();
+      };
+      window.saveRepairPdfToNas = async function () {
+        if (!window.SEWON_PDF) { showToast('PDF 모듈이 로드되지 않았습니다.', true); return; }
+        const yF = document.getElementById('repYearFilter').value || 'all';
+        const yLabel = yF === 'all' ? '전체누적' : `${yF}년`;
+        await window.SEWON_PDF.saveElementAsPdf({
+          element: document.getElementById('repairPrintArea'),
+          fileName: `${yLabel}_설비_고장_수선비_보고서.pdf`,
+          orientation: 'landscape',
+          margin: 6,
+          category: '생산관리',
+          subFolder: '설비보전/연간수선비보고서',
+          useConfigRoute: false,
+          sourceMenu: 'equipment_maint',
+          sourceLabel: '설비 수선비 보고서',
+          memo: `${yLabel} 설비 고장·유지보수·수선비 집계 (공급가액)`
+        });
+      };
+      window.exportRepairCsv = function () {
+        const list = getFilteredRepairs();
+        if (!list.length) { showToast('내보낼 수리 이력이 없습니다.', true); return; }
+        const hdr = ['이력ID', '발생일', '완료일', '설비명', '보전구분', '고장부위', '증상', '조치내용', '처리방식', '수리업체', '부품비', '외주공임', '수선비합계(VAT별도)', '연계비가동(분)'];
+        const csvEsc = v => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+        const lines = [hdr.map(csvEsc).join(',')];
+        list.forEach(r => lines.push([
+          r.repId, r.occurDate, r.doneDate, r.eqName, r.maintType, r.faultPart,
+          r.symptom, r.action, r.method, r.vendor, r.partsCost, r.laborCost, r.totalCost, r.downtimeMin
+        ].map(csvEsc).join(',')));
+        const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        const yF = document.getElementById('repYearFilter').value || 'all';
+        a.href = url; a.download = `세원테크_${yF === 'all' ? '전체' : yF + '년'}_설비수선비.csv`;
+        document.body.appendChild(a); a.click();
+        setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 500);
+      };
+
+      // ==================== 필터 옵션 동기화 & 데이터 로드 ====================
+      function syncSelectors(activeYm, activeY) {
+        const curYm = todayYmd().slice(0, 7);
+        const curY = curYm.slice(0, 4);
+        const mList = availableMonths.length ? availableMonths : [curYm];
+        const mSel = document.getElementById('dtMonthSelect');
+        mSel.innerHTML = mList.map(ym => `<option value="${ym}">${ym.replace('-', '년 ')}월</option>`).join('');
+        mSel.value = mList.includes(activeYm) ? activeYm : mList[0];
+
+        const ySet = new Set([curY]);
+        mList.forEach(ym => ySet.add(ym.slice(0, 4)));
+        repairs.forEach(r => { const y = String(r.occurDate || '').slice(0, 4); if (/^\d{4}$/.test(y)) ySet.add(y); });
+        const yArr = Array.from(ySet).sort((a, b) => b.localeCompare(a));
+
+        const dySel = document.getElementById('dtYearSelect');
+        dySel.innerHTML = yArr.map(y => `<option value="${y}">${y}년 전체</option>`).join('');
+        dySel.value = yArr.includes(activeY) ? activeY : yArr[0];
+
+        const rySel = document.getElementById('repYearFilter');
+        const prevRy = rySel.value || curY;
+        rySel.innerHTML = yArr.map(y => `<option value="${y}">${y}년</option>`).join('') + '<option value="all">전체 누적</option>';
+        rySel.value = (prevRy === 'all' || yArr.includes(prevRy)) ? prevRy : yArr[0];
+
+        const eqNames = new Set();
+        equipments.forEach(e => eqNames.add(e.name));
+        downtimeByMachine.forEach(d => eqNames.add(d.machine));
+        repairs.forEach(r => eqNames.add(r.eqName));
+        const sortedEq = Array.from(eqNames).filter(Boolean).sort();
+        const reSel = document.getElementById('repEqFilter');
+        const prevRe = reSel.value || 'all';
+        reSel.innerHTML = '<option value="all">전체 설비</option>' + sortedEq.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+        reSel.value = (prevRe === 'all' || sortedEq.includes(prevRe)) ? prevRe : 'all';
+
+        document.getElementById('eqNamePresets').innerHTML = sortedEq.map(n => `<option value="${esc(n)}"></option>`).join('');
+      }
+
+      window.loadEqDashboard = async function () {
+        document.getElementById('syncBadge').textContent = '불러오는 중...';
+        const selYm = document.getElementById('dtMonthSelect').value || '';
+        const selY = document.getElementById('dtYearSelect').value || '';
+        try {
+          const res = await postJson({
+            type: 'eqDashboard',
+            periodMode,
+            yearMonth: selYm,
+            year: selY
+          });
+          if (!res || !res.ok || !Array.isArray(res.equipments)) {
+            document.getElementById('syncBadge').textContent = 'Code.gs 배포 필요';
+            const b = document.getElementById('infoBanner');
+            b.className = 'no-print rounded-2xl border px-4 py-3 text-xs font-bold bg-amber-50 border-amber-300 text-amber-950';
+            b.innerHTML = '⚠️ Google Apps Script에 <code>eqDashboard</code> API가 아직 배포되지 않았습니다. 최신 <b>Code.gs 새 버전 배포</b> 후 새로고침하시면 설비·비가동·수선비 데이터가 자동 연동됩니다.';
+            b.classList.remove('hidden');
+            return;
+          }
+          availableMonths = res.availableMonths || [];
+          equipments = res.equipments || [];
+          repairs = res.repairs || [];
+          downtimeByMachine = res.downtimeByMachine || [];
+          downtimeTotals = res.downtimeTotals || downtimeTotals;
+          unloggedBreakdowns = res.unloggedBreakdowns || [];
+
+          syncSelectors(res.activeYearMonth, res.activeYear);
+          document.getElementById('infoBanner').classList.add('hidden');
+          document.getElementById('syncBadge').textContent = `연동됨 (설비 ${equipments.length} · 보전 ${repairs.length})`;
+          document.getElementById('repairsTabBadge').textContent = `${repairs.length}건`;
+          document.getElementById('masterTabBadge').textContent = `${equipments.length}대`;
+          document.getElementById('dtPeriodMeta').textContent = periodMode === 'year'
+            ? `${res.activeYear}년 전체 근무마감 집계 (${res.updatedAt || ''})`
+            : `${(res.activeYearMonth || '').replace('-', '년 ')}월 근무마감 집계 (${res.updatedAt || ''})`;
+
+          renderDowntimeTab();
+          renderRepairsTab();
+          renderMasterTab();
+        } catch (err) {
+          document.getElementById('syncBadge').textContent = '연결 오류';
+          showToast('설비 데이터 조회 중 오류가 발생했습니다.', true);
+        }
+      };
+
+      loadEqDashboard();
+    })();
+  </script>
+</body>
+</html>

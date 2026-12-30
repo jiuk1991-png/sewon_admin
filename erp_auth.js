@@ -19,7 +19,8 @@
     'customers',
     'archive',
     'field_hr',
-    'dev_history'
+    'dev_history',
+    'equipment_maint'
   ];
 
   function getSession() {

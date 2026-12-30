@@ -18,7 +18,8 @@
     'item_master',
     'customers',
     'archive',
-    'field_hr'
+    'field_hr',
+    'dev_history'
   ];
 
   function getSession() {

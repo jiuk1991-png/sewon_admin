@@ -1,0 +1,1172 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>개발 · 견적 이력관리 (세원 ERP)</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230d9488'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-size='18' font-weight='900' fill='white' font-family='sans-serif'%3ES%3C/text%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="erp_auth.js"></script>
+  <script>window.SEWON_AUTH && window.SEWON_AUTH.requirePage('dev_history');</script>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Segoe UI", Roboto, "Noto Sans KR", "Malgun Gothic", sans-serif;
+    }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .stage-pill.active {
+      background-color: #0f172a;
+      color: #ffffff;
+      border-color: #0f172a;
+    }
+    .cat-btn.active {
+      background-color: #0d9488;
+      color: #ffffff;
+      border-color: #0d9488;
+    }
+    .proj-card.active {
+      border-color: #0d9488;
+      background-color: #f0fdfa;
+      box-shadow: 0 2px 10px rgba(13, 148, 136, 0.14);
+    }
+    .dropzone-active {
+      border-color: #0d9488 !important;
+      background-color: #f0fdfa !important;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen">
+  <div class="max-w-[1440px] mx-auto px-3 sm:px-5 py-4 space-y-4">
+
+    <!-- 상단 헤더 -->
+    <header class="bg-slate-900 text-white rounded-2xl px-4 sm:px-6 py-4 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <h1 class="text-lg sm:text-xl font-black tracking-tight">📐 개발 · 견적 이력관리</h1>
+          <span id="syncBadge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-teal-600/90 text-white">불러오는 중...</span>
+        </div>
+        <p class="text-xs text-slate-300 mt-1">
+          견적접수 → 도면·CAD·메일·견적서 타임라인 누적 · 첨부파일은 NAS <b>개발실적/연도/품번_품명</b> 폴더에 자동 동기화됩니다.
+        </p>
+      </div>
+      <div class="flex items-center gap-2 flex-wrap">
+        <button type="button" onclick="loadDevData()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-extrabold transition">
+          🔄 새로고침
+        </button>
+        <button type="button" data-edit-only onclick="openProjectModal()" class="px-4 py-2 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 text-xs sm:text-sm font-black shadow-sm transition">
+          + 신규 개발 · 견적 등록
+        </button>
+      </div>
+    </header>
+
+    <!-- 안내 배너 -->
+    <div id="infoBanner" class="hidden rounded-2xl border px-4 py-3 text-xs font-bold"></div>
+
+    <!-- KPI 4칸 (클릭 시 단계별 즉시 필터) -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <button type="button" onclick="setStageFilter('all')" class="text-left bg-white hover:bg-slate-50 rounded-2xl border border-slate-200 p-4 shadow-sm transition">
+        <div class="text-xs font-bold text-slate-500">전체 개발 · 견적</div>
+        <div id="kpiAll" class="text-2xl font-black text-slate-900 mt-1 tabular">0건</div>
+        <div id="kpiConvRate" class="text-[11px] font-bold text-slate-400 mt-0.5 tabular">샘플·양산 전환율 0%</div>
+      </button>
+      <button type="button" onclick="setStageFilter('quoting')" class="text-left bg-white hover:bg-amber-50/40 rounded-2xl border border-slate-200 hover:border-amber-300 p-4 shadow-sm transition">
+        <div class="text-xs font-bold text-slate-500">견적 · 도면 검토중</div>
+        <div id="kpiQuoting" class="text-2xl font-black text-amber-600 mt-1 tabular">0건</div>
+        <div id="kpiQuotingSub" class="text-[11px] font-bold text-slate-400 mt-0.5 tabular">접수 0 · 검토 0 · 제출 0</div>
+      </button>
+      <button type="button" onclick="setStageFilter('active_dev')" class="text-left bg-white hover:bg-teal-50/40 rounded-2xl border border-slate-200 hover:border-teal-300 p-4 shadow-sm transition">
+        <div class="text-xs font-bold text-slate-500">샘플 · 양산 확정</div>
+        <div id="kpiSampleProd" class="text-2xl font-black text-teal-700 mt-1 tabular">0건</div>
+        <div id="kpiSampleProdSub" class="text-[11px] font-bold text-teal-700/80 mt-0.5 tabular">샘플·시제품 0 · 양산이관 0</div>
+      </button>
+      <button type="button" onclick="setStageFilter('closed')" class="text-left bg-white hover:bg-rose-50/40 rounded-2xl border border-slate-200 hover:border-rose-300 p-4 shadow-sm transition">
+        <div class="text-xs font-bold text-slate-500">보류 · 미채택</div>
+        <div id="kpiClosed" class="text-2xl font-black text-slate-600 mt-1 tabular">0건</div>
+        <div id="kpiClosedSub" class="text-[11px] font-bold text-slate-400 mt-0.5 tabular">보류 0 · 미채택 0</div>
+      </button>
+    </section>
+
+    <!-- 메인 2단 마스터-디테일 영역 -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+
+      <!-- 좌측 (5 cols): 개발 · 견적 품목 목록 -->
+      <div class="lg:col-span-5 min-w-0 bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+        <!-- 단계 필터 알약 -->
+        <div id="stageFilterBar" class="flex flex-wrap items-center gap-1.5 text-[11px]"></div>
+
+        <!-- 고객사 필터 + 검색 -->
+        <div class="flex flex-col sm:flex-row gap-2 text-xs pt-1 border-t border-slate-100 min-w-0">
+          <select id="customerFilter" onchange="renderProjectList()" class="border border-slate-300 rounded-xl px-2.5 py-1.5 font-bold bg-slate-50 sm:w-32 shrink-0">
+            <option value="all">전체 고객사</option>
+          </select>
+          <input id="projSearchInput" type="text" oninput="renderProjectList()" placeholder="품번 · 품명 · 고객사 · 담당자 검색"
+            class="flex-1 min-w-0 w-full border border-slate-300 rounded-xl px-3 py-1.5 font-bold focus:outline-none focus:border-teal-500" />
+        </div>
+
+        <div class="flex items-center justify-between text-[11px] font-bold text-slate-400">
+          <span id="projListCount" class="tabular">표시 0건</span>
+          <span>품목을 클릭하면 우측에 이력 타임라인이 표시됩니다</span>
+        </div>
+
+        <!-- 프로젝트 카드 리스트 -->
+        <div id="projectListBox" class="space-y-2 max-h-[680px] overflow-y-auto pr-0.5">
+          <div class="text-center py-12 text-slate-400 text-xs font-bold">개발·견적 목록을 불러오는 중...</div>
+        </div>
+      </div>
+
+      <!-- 우측 (7 cols): 선택한 품목의 상세 정보 + 시간순 이력 타임라인 -->
+      <div class="lg:col-span-7 min-w-0 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm min-h-[540px]">
+        <div id="detailEmptyState" class="flex flex-col items-center justify-center text-center py-20 space-y-3">
+          <div class="w-14 h-14 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center text-2xl">📐</div>
+          <div class="text-sm font-black text-slate-700">좌측에서 개발 · 견적 품목을 선택해 주세요</div>
+          <div class="text-xs font-bold text-slate-400 max-w-sm leading-relaxed">
+            품목을 선택하면 메일접수·도면(Rev)·CAD·견적서·샘플사진 이력이 시간순으로 표시되며, 새 첨부파일을 올릴 수 있습니다.
+          </div>
+          <button type="button" data-edit-only onclick="openProjectModal()" class="mt-2 px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-black shadow-sm transition">
+            + 첫 개발 · 견적 품목 등록하기
+          </button>
+        </div>
+
+        <div id="detailContent" class="hidden space-y-4">
+          <!-- 품목 헤더 정보 -->
+          <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 space-y-3">
+            <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5">
+              <div class="space-y-1 min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span id="detStageBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-black"></span>
+                  <span id="detDevId" class="text-[11px] font-black text-slate-400 tabular"></span>
+                  <span id="detCustomer" class="px-2 py-0.5 rounded-lg bg-white border border-slate-200 text-[11px] font-extrabold text-slate-700"></span>
+                  <span id="detGroup" class="px-2 py-0.5 rounded-lg bg-teal-50 border border-teal-200 text-[11px] font-extrabold text-teal-800"></span>
+                </div>
+                <h2 id="detTitle" class="text-lg font-black text-slate-900 break-words"></h2>
+                <div id="detMetaLine" class="text-xs font-bold text-slate-500 flex flex-wrap gap-x-3 gap-y-1"></div>
+              </div>
+              <div class="flex items-center gap-1.5 flex-wrap shrink-0" data-edit-only>
+                <button type="button" onclick="openEntryModal()" class="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-black shadow-sm transition">
+                  + 이력 / 파일 추가
+                </button>
+                <button type="button" onclick="openTransferModal()" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-sm transition" title="양산 확정 시 품목마스터에 바로 등록">
+                  🚀 양산이관
+                </button>
+                <button type="button" onclick="openProjectModal(selectedDevId)" class="px-2.5 py-2 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-xs font-extrabold transition">
+                  수정
+                </button>
+                <button type="button" onclick="deleteSelectedProject()" class="px-2.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-extrabold transition">
+                  삭제
+                </button>
+              </div>
+            </div>
+
+            <div id="detMemoBox" class="hidden rounded-xl bg-white border border-slate-200 px-3 py-2 text-xs font-medium text-slate-600"></div>
+
+            <!-- NAS 폴더 경로 + 빠른 복사 -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl bg-indigo-50/70 border border-indigo-200 px-3 py-2 text-[11px]">
+              <div class="font-bold text-indigo-950 truncate">
+                📂 NAS 자동연동 폴더: <code id="detNasUnc" class="font-mono font-black text-indigo-800"></code>
+              </div>
+              <button type="button" onclick="copySelectedNasFolder()" class="self-start sm:self-auto px-2.5 py-1 rounded-lg bg-white hover:bg-indigo-100 border border-indigo-300 text-indigo-800 font-black shrink-0 transition">
+                📋 NAS 폴더 경로복사
+              </button>
+            </div>
+
+            <!-- 빠른 진행단계 변경 바 (견적제출 후 보류 / 미채택 1클릭 처리 포함) -->
+            <div data-edit-only class="pt-2 border-t border-slate-200/80 space-y-1.5">
+              <div class="text-[11px] font-black text-slate-500">진행단계 빠른 전환 (클릭 시 즉시 반영 · 보류/미채택 사유 기록 가능):</div>
+              <div id="detStageQuickBar" class="flex flex-wrap items-center gap-1.5 text-[11px]"></div>
+            </div>
+          </div>
+
+          <!-- 타임라인 구분 필터 -->
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div id="entryCatFilterBar" class="flex flex-wrap items-center gap-1 text-[11px]"></div>
+            <span id="detEntryCount" class="text-[11px] font-bold text-slate-400 tabular shrink-0">이력 0건</span>
+          </div>
+
+          <!-- 이력 타임라인 목록 -->
+          <div id="timelineBox" class="space-y-3"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ==================== 모달 1: 신규 개발 · 견적 프로젝트 등록 / 수정 ==================== -->
+  <div id="projectModal" class="hidden fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-lg overflow-hidden my-auto">
+      <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between">
+        <h3 id="projModalTitle" class="text-sm font-black">📐 신규 개발 · 견적 등록</h3>
+        <button type="button" onclick="closeProjectModal()" class="text-slate-400 hover:text-white text-xl font-black leading-none">&times;</button>
+      </div>
+      <form onsubmit="submitProjectForm(event)" class="p-5 space-y-3.5 text-xs max-h-[85vh] overflow-y-auto">
+        <input type="hidden" id="pmDevId" />
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">고객사 *</label>
+            <input id="pmCustomer" list="customerPresets" type="text" required placeholder="예: (주)세원금속"
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 font-black focus:outline-none focus:border-teal-500" />
+          </div>
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">접수(등록)일 *</label>
+            <input id="pmRegDate" type="date" required oninput="updatePmFolderPreview()"
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold focus:outline-none focus:border-teal-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">품번 *</label>
+            <input id="pmPartNo" type="text" required placeholder="예: P6300A01" oninput="updatePmFolderPreview()"
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 font-black focus:outline-none focus:border-teal-500" />
+          </div>
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">품명 *</label>
+            <input id="pmPartName" type="text" required placeholder="예: 신규 하우징 / LVD" oninput="updatePmFolderPreview()"
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold focus:outline-none focus:border-teal-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">제품군</label>
+            <select id="pmGroup" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold bg-slate-50">
+              <option value="SKIRT">SKIRT</option>
+              <option value="LVD">LVD</option>
+              <option value="WING BUSH">WING BUSH</option>
+              <option value="TOP">TOP</option>
+              <option value="가공외주">가공외주</option>
+              <option value="신규아이템">신규아이템</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">진행단계</label>
+            <select id="pmStage" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-extrabold bg-slate-50">
+              <option value="견적접수">견적접수</option>
+              <option value="도면·공정검토">도면·공정검토</option>
+              <option value="견적제출">견적제출</option>
+              <option value="샘플·시제품">샘플·시제품</option>
+              <option value="양산이관">양산이관</option>
+              <option value="보류">보류</option>
+              <option value="미채택">미채택</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">예상(제출) 단가(원)</label>
+            <input id="pmEstPrice" type="number" min="0" step="1" placeholder="예: 4200"
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold tabular focus:outline-none focus:border-teal-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">담당자</label>
+            <input id="pmOwner" type="text" placeholder="예: 김민석 차장"
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold focus:outline-none focus:border-teal-500" />
+          </div>
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">비고 / 특이사항</label>
+            <input id="pmMemo" type="text" placeholder="예: 월 예상 물량 2,000EA"
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold focus:outline-none focus:border-teal-500" />
+          </div>
+        </div>
+
+        <div class="rounded-xl bg-indigo-50 border border-indigo-200 px-3 py-2 text-[11px] font-bold text-indigo-950">
+          📁 자동 생성 NAS 폴더 (B안): <code id="pmNasPreview" class="font-mono font-black text-indigo-800">개발실적/2026/품번_품명</code>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" onclick="closeProjectModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold">취소</button>
+          <button type="submit" id="btnSaveProject" class="px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-black shadow-sm">구글시트 저장</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== 모달 2: 이력 + 다중 첨부파일(PDF/사진/CAD/엑셀) 등록 / 수정 ==================== -->
+  <div id="entryModal" class="hidden fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-xl overflow-hidden my-auto">
+      <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between">
+        <h3 id="entryModalTitle" class="text-sm font-black">📎 이력 · 첨부파일 추가</h3>
+        <button type="button" onclick="closeEntryModal()" class="text-slate-400 hover:text-white text-xl font-black leading-none">&times;</button>
+      </div>
+      <form onsubmit="submitEntryForm(event)" class="p-5 space-y-3.5 text-xs max-h-[85vh] overflow-y-auto">
+        <input type="hidden" id="emEntryId" />
+        <input type="hidden" id="emCategory" value="메일접수" />
+
+        <div>
+          <label class="block font-extrabold text-slate-700 mb-1.5">이력 구분 (8종) *</label>
+          <div id="emCatPicker" class="grid grid-cols-2 sm:grid-cols-4 gap-1.5"></div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">일자 *</label>
+            <input id="emDate" type="date" required
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold focus:outline-none focus:border-teal-500" />
+          </div>
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">리비전 (Rev, 선택)</label>
+            <input id="emRev" type="text" placeholder="예: Rev.1 / 1차견적"
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold focus:outline-none focus:border-teal-500" />
+          </div>
+          <div class="flex items-end">
+            <div class="text-[10px] font-bold text-slate-400 leading-tight pb-1">도면/CAD 변경 시 Rev.1, Rev.2 등을 적으면 이력 추적이 쉽습니다.</div>
+          </div>
+        </div>
+
+        <div>
+          <label class="block font-extrabold text-slate-700 mb-1">제목 *</label>
+          <input id="emTitle" type="text" required placeholder="예: 세원금속 견적 의뢰 메일 접수 / 2D·3D CAD 도면 수령"
+            class="w-full border border-slate-300 rounded-xl px-3 py-2 font-black focus:outline-none focus:border-teal-500" />
+        </div>
+
+        <div>
+          <label class="block font-extrabold text-slate-700 mb-1">상세 내용 (메일 핵심 내용 · 협의사항 · 단가 메모 등)</label>
+          <textarea id="emContent" rows="3" placeholder="메일 접수 내용, 공차 특이사항, 제출 단가, 보류 사유 등을 자유롭게 기록하세요"
+            class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold focus:outline-none focus:border-teal-500 resize-none"></textarea>
+        </div>
+
+        <!-- 기존 첨부파일 목록 (수정 시) -->
+        <div id="emExistingFilesWrap" class="hidden space-y-1.5">
+          <div class="font-extrabold text-slate-700">기존 등록된 첨부파일</div>
+          <div id="emExistingFilesList" class="space-y-1"></div>
+        </div>
+
+        <!-- 새 파일 드래그앤드롭 -->
+        <div class="space-y-2">
+          <label class="block font-extrabold text-slate-700">첨부파일 등록 (PDF · 사진 · CAD · 엑셀 · 한글 등)</label>
+          <div id="emDropzone" onclick="document.getElementById('emFileInput').click()" class="border-2 border-dashed border-slate-300 hover:border-teal-500 rounded-2xl p-5 text-center cursor-pointer bg-slate-50 transition space-y-1.5">
+            <div class="text-2xl">📎</div>
+            <div class="text-xs font-black text-slate-800">PDF · 사진(JPG/PNG) · CAD(.dwg/.dxf/.stp/.step/.igs) · 엑셀을 끌어다 놓거나 클릭</div>
+            <div class="text-[11px] font-bold text-slate-500">파일당 최대 15MB · 여러 개 동시 등록 가능 (NAS 개발실적 폴더 자동 저장)</div>
+            <input id="emFileInput" type="file" multiple class="hidden" onchange="onEmFilesSelected(this.files)" />
+          </div>
+          <div id="emNewFilesList" class="space-y-1 max-h-32 overflow-y-auto"></div>
+          <div class="text-[11px] font-bold text-indigo-800 bg-indigo-50 border border-indigo-200 rounded-xl px-3 py-2">
+            💡 <b>15MB 초과 대용량 3D CAD 파일</b>은 PC에서 NAS 폴더(<code>\\192.168.0.248\공용\개발실적\...</code>)에 직접 넣으시고, 이곳에는 이력 메모와 캡처 사진/PDF만 함께 남겨두세요!
+          </div>
+        </div>
+
+        <div id="emProgressBox" class="hidden rounded-xl bg-teal-50 border border-teal-200 px-3 py-2 text-teal-900 font-extrabold text-center"></div>
+
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" onclick="closeEntryModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold">취소</button>
+          <button type="submit" id="btnSaveEntry" class="px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-black shadow-sm">이력 저장</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== 모달 3: 양산 확정 → 품목마스터 원클릭 이관 ==================== -->
+  <div id="transferModal" class="hidden fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs items-center justify-center p-3 sm:p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-md overflow-hidden">
+      <div class="px-5 py-3.5 bg-emerald-900 text-white flex items-center justify-between">
+        <h3 class="text-sm font-black">🚀 양산 확정 → 품목마스터 자동 이관</h3>
+        <button type="button" onclick="closeTransferModal()" class="text-emerald-200 hover:text-white text-xl font-black leading-none">&times;</button>
+      </div>
+      <form onsubmit="submitTransferForm(event)" class="p-5 space-y-3 text-xs">
+        <div class="rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-emerald-950 font-bold">
+          확정된 개발 품목을 <b>품목마스터</b> 시트에 바로 등록하고, 이 개발 건의 단계를 <b>「양산이관」</b>으로 전환합니다.
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">품번 *</label>
+            <input id="tfPartNo" type="text" required class="w-full border border-slate-300 rounded-xl px-3 py-2 font-black" />
+          </div>
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">품명 *</label>
+            <input id="tfPartName" type="text" required class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">제품군</label>
+            <select id="tfGroup" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold bg-slate-50">
+              <option value="SKIRT">SKIRT</option>
+              <option value="LVD">LVD</option>
+              <option value="WING BUSH">WING BUSH</option>
+              <option value="TOP">TOP</option>
+              <option value="가공외주">가공외주</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">설비구분</label>
+            <select id="tfMachineType" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold bg-slate-50">
+              <option value="MCT">MCT</option>
+              <option value="자동">자동</option>
+              <option value="핀홀전용기">핀홀전용기</option>
+              <option value="면삭">면삭</option>
+              <option value="선삭">선삭</option>
+              <option value="마킹">마킹</option>
+              <option value="KEY.DR.SPOTFACE">KEY.DR.SPOTFACE</option>
+              <option value="내경연마">내경연마</option>
+              <option value="단면면삭">단면면삭</option>
+              <option value="포장">포장</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">확정 매출단가(원)</label>
+            <input id="tfUnitPrice" type="number" min="0" step="1" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold tabular" />
+          </div>
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">기준 UPH (시간당 목표)</label>
+            <input id="tfUph" type="number" min="0" step="0.1" placeholder="예: 120" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold tabular" />
+          </div>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" onclick="closeTransferModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold">취소</button>
+          <button type="submit" id="btnSubmitTransfer" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black shadow-sm">품목마스터 등록</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <datalist id="customerPresets">
+    <option value="(주)세원금속"></option>
+  </datalist>
+
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden bg-slate-900 text-white px-4 py-2.5 rounded-xl text-xs font-extrabold shadow-lg"></div>
+
+  <script>
+    (function () {
+      const GOOGLE_SHEET_URL = 'https://script.google.com/macros/s/AKfycbxuJ_5DnbLc4sFoU_wkjVOLKZY1jpf5_fq_CnoszyJKvMjQBHWpZQiIRxFYJlhtHm1LBw/exec';
+      const MAX_FILE_BYTES = 15 * 1024 * 1024;
+      const DEFAULT_NAS_BASE = '\\\\192.168.0.248\\공용';
+
+      const STAGES = [
+        { key: '견적접수', badge: 'bg-sky-100 text-sky-800 border-sky-200', btn: 'bg-sky-50 hover:bg-sky-100 text-sky-800 border-sky-200' },
+        { key: '도면·공정검토', badge: 'bg-indigo-100 text-indigo-800 border-indigo-200', btn: 'bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border-indigo-200' },
+        { key: '견적제출', badge: 'bg-amber-100 text-amber-800 border-amber-200', btn: 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-200' },
+        { key: '샘플·시제품', badge: 'bg-purple-100 text-purple-800 border-purple-200', btn: 'bg-purple-50 hover:bg-purple-100 text-purple-800 border-purple-200' },
+        { key: '양산이관', badge: 'bg-emerald-100 text-emerald-800 border-emerald-200', btn: 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-200' },
+        { key: '보류', badge: 'bg-orange-100 text-orange-800 border-orange-200', btn: 'bg-orange-50 hover:bg-orange-100 text-orange-800 border-orange-200' },
+        { key: '미채택', badge: 'bg-rose-100 text-rose-800 border-rose-200', btn: 'bg-rose-50 hover:bg-rose-100 text-rose-800 border-rose-200' }
+      ];
+      const STAGE_MAP = {};
+      STAGES.forEach(s => { STAGE_MAP[s.key] = s; });
+
+      const ENTRY_CATS = [
+        { key: '메일접수', icon: '📧', badge: 'bg-sky-100 text-sky-800' },
+        { key: '도면(Rev)', icon: '📐', badge: 'bg-indigo-100 text-indigo-800' },
+        { key: 'CAD/3D파일', icon: '🖥️', badge: 'bg-violet-100 text-violet-800' },
+        { key: '견적서', icon: '💰', badge: 'bg-amber-100 text-amber-800' },
+        { key: '공정/치공구', icon: '⚙️', badge: 'bg-teal-100 text-teal-800' },
+        { key: '샘플/사진', icon: '📸', badge: 'bg-emerald-100 text-emerald-800' },
+        { key: '검사성적서', icon: '📋', badge: 'bg-rose-100 text-rose-800' },
+        { key: '일반메모', icon: '📝', badge: 'bg-slate-100 text-slate-700' }
+      ];
+      const ENTRY_CAT_MAP = {};
+      ENTRY_CATS.forEach(c => { ENTRY_CAT_MAP[c.key] = c; });
+
+      let projects = [];
+      let logsByDevId = {};
+      let customers = ['(주)세원금속'];
+      let stageFilter = 'all';
+      let entryCatFilter = 'all';
+      let selectedDevId = '';
+      let emKeepAttachments = [];
+      let emSelectedNewFiles = [];
+
+      function esc(v) {
+        return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+
+      function todayYmd() {
+        const d = new Date();
+        const p = n => String(n).padStart(2, '0');
+        return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+      }
+
+      function fmtSize(kb) {
+        const n = Number(kb) || 0;
+        if (n >= 1024) return (n / 1024).toFixed(1) + ' MB';
+        return n.toLocaleString('ko-KR') + ' KB';
+      }
+
+      function getNasBase() {
+        try {
+          const s = (localStorage.getItem('sewon_nas_base_path') || '').trim();
+          if (s) return s.replace(/[\\/]+$/, '');
+        } catch (e) {}
+        return DEFAULT_NAS_BASE;
+      }
+
+      function toFullUnc(relPath) {
+        const clean = String(relPath || '').replace(/^[/\\]+|[/\\]+$/g, '').replace(/\//g, '\\');
+        return clean ? `${getNasBase()}\\${clean}` : getNasBase();
+      }
+
+      function showToast(msg, isErr) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.className = 'fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl text-xs font-extrabold shadow-lg text-white ' +
+          (isErr ? 'bg-rose-600' : 'bg-slate-900');
+        el.classList.remove('hidden');
+        clearTimeout(el._t);
+        el._t = setTimeout(() => el.classList.add('hidden'), 3400);
+      }
+
+      async function postJson(payload) {
+        const token = window.SEWON_AUTH ? window.SEWON_AUTH.getToken() : '';
+        const res = await fetch(GOOGLE_SHEET_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          redirect: 'follow',
+          body: JSON.stringify(Object.assign({}, payload, { token }))
+        });
+        return await res.json();
+      }
+
+      window.copyUncPath = async function (relPath) {
+        const unc = toFullUnc(relPath);
+        try {
+          await navigator.clipboard.writeText(unc);
+          showToast(`📋 NAS 경로 복사 완료! [Win+R] → [Ctrl+V] → [Enter] (${unc})`);
+        } catch (err) {
+          prompt('아래 NAS 경로를 복사(Ctrl+C)해 Win+R 또는 탐색기에 붙여넣으세요:', unc);
+        }
+      };
+
+      function isImageExt(ext) {
+        return ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp'].includes(String(ext || '').toLowerCase());
+      }
+      function isPdfExt(ext) {
+        return String(ext || '').toLowerCase() === 'pdf';
+      }
+      function isCadExt(ext) {
+        return ['dwg', 'dxf', 'stp', 'step', 'igs', 'iges', 'sldprt', 'sldasm', 'x_t', 'x_b', 'catpart', 'prt'].includes(String(ext || '').toLowerCase());
+      }
+      function isExcelExt(ext) {
+        return ['xlsx', 'xls', 'xlsm', 'csv'].includes(String(ext || '').toLowerCase());
+      }
+
+      function extBadge(ext) {
+        const e = String(ext || '').toLowerCase();
+        if (e === 'pdf') return '<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 font-black text-[10px]">PDF</span>';
+        if (isImageExt(e)) return '<span class="px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 font-black text-[10px]">IMG</span>';
+        if (isCadExt(e)) return '<span class="px-1.5 py-0.5 rounded bg-violet-100 text-violet-800 font-black text-[10px]">CAD</span>';
+        if (isExcelExt(e)) return '<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-black text-[10px]">XLS</span>';
+        if (['doc', 'docx', 'hwp', 'hwpx', 'ppt', 'pptx'].includes(e)) return '<span class="px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 font-black text-[10px]">DOC</span>';
+        return `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-black text-[10px]">${esc((e || 'FILE').toUpperCase().slice(0, 4))}</span>`;
+      }
+
+      // ==================== KPI · 필터 · 프로젝트 목록 ====================
+      function renderKpis() {
+        const total = projects.length;
+        const cRecv = projects.filter(p => p.stage === '견적접수').length;
+        const cRev = projects.filter(p => p.stage === '도면·공정검토').length;
+        const cSub = projects.filter(p => p.stage === '견적제출').length;
+        const cSample = projects.filter(p => p.stage === '샘플·시제품').length;
+        const cProd = projects.filter(p => p.stage === '양산이관').length;
+        const cHold = projects.filter(p => p.stage === '보류').length;
+        const cDrop = projects.filter(p => p.stage === '미채택').length;
+
+        const convPct = total > 0 ? Math.round(((cSample + cProd) / total) * 100) : 0;
+        document.getElementById('kpiAll').textContent = `${total}건`;
+        document.getElementById('kpiConvRate').textContent = `샘플·양산 전환율 ${convPct}%`;
+        document.getElementById('kpiQuoting').textContent = `${cRecv + cRev + cSub}건`;
+        document.getElementById('kpiQuotingSub').textContent = `접수 ${cRecv} · 검토 ${cRev} · 제출 ${cSub}`;
+        document.getElementById('kpiSampleProd').textContent = `${cSample + cProd}건`;
+        document.getElementById('kpiSampleProdSub').textContent = `샘플·시제품 ${cSample} · 양산이관 ${cProd}`;
+        document.getElementById('kpiClosed').textContent = `${cHold + cDrop}건`;
+        document.getElementById('kpiClosedSub').textContent = `보류 ${cHold} · 미채택 ${cDrop}`;
+      }
+
+      function renderStageFilterBar() {
+        const counts = { all: projects.length };
+        projects.forEach(p => { counts[p.stage] = (counts[p.stage] || 0) + 1; });
+        const pills = [{ key: 'all', label: '전체' }].concat(STAGES.map(s => ({ key: s.key, label: s.key })));
+        document.getElementById('stageFilterBar').innerHTML = pills.map(p => {
+          const act = stageFilter === p.key;
+          const cnt = counts[p.key] || 0;
+          return `<button type="button" onclick="setStageFilter('${esc(p.key)}')" class="stage-pill ${act ? 'active' : 'bg-slate-50 hover:bg-slate-100 text-slate-700'} px-2.5 py-1 rounded-xl border border-slate-200 font-extrabold transition inline-flex items-center gap-1">
+            <span>${esc(p.label)}</span>
+            <span class="text-[10px] opacity-75 tabular">${cnt}</span>
+          </button>`;
+        }).join('');
+      }
+
+      function syncCustomerDropdown() {
+        const sel = document.getElementById('customerFilter');
+        const prev = sel.value;
+        sel.innerHTML = '<option value="all">전체 고객사</option>' +
+          customers.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+        if (prev && customers.includes(prev)) sel.value = prev;
+        document.getElementById('customerPresets').innerHTML =
+          customers.map(c => `<option value="${esc(c)}"></option>`).join('');
+      }
+
+      window.setStageFilter = function (st) {
+        stageFilter = st;
+        renderStageFilterBar();
+        renderProjectList();
+      };
+
+      window.renderProjectList = function () {
+        const custF = document.getElementById('customerFilter').value;
+        const q = (document.getElementById('projSearchInput').value || '').trim().toLowerCase();
+
+        const list = projects.filter(p => {
+          if (stageFilter === 'quoting' && !['견적접수', '도면·공정검토', '견적제출'].includes(p.stage)) return false;
+          else if (stageFilter === 'active_dev' && !['샘플·시제품', '양산이관'].includes(p.stage)) return false;
+          else if (stageFilter === 'closed' && !['보류', '미채택'].includes(p.stage)) return false;
+          else if (!['all', 'quoting', 'active_dev', 'closed'].includes(stageFilter) && p.stage !== stageFilter) return false;
+
+          if (custF !== 'all' && p.customer !== custF) return false;
+          if (q) {
+            const hay = `${p.devId} ${p.partNo} ${p.partName} ${p.customer} ${p.owner} ${p.group} ${p.memo}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        document.getElementById('projListCount').textContent = `표시 ${list.length}건`;
+        const box = document.getElementById('projectListBox');
+        if (list.length === 0) {
+          box.innerHTML = `<div class="text-center py-12 text-slate-400 text-xs font-bold">조건에 맞는 개발·견적 품목이 없습니다.</div>`;
+          return;
+        }
+
+        box.innerHTML = list.map(p => {
+          const isAct = p.devId === selectedDevId;
+          const stCfg = STAGE_MAP[p.stage] || STAGE_MAP['견적접수'];
+          const logs = logsByDevId[p.devId] || [];
+          const fileCount = logs.reduce((s, l) => s + ((l.attachments && l.attachments.length) || 0), 0);
+          return `
+            <button type="button" onclick="selectProject('${esc(p.devId)}')" class="proj-card ${isAct ? 'active' : 'bg-white hover:bg-slate-50 border-slate-200'} w-full text-left rounded-2xl border p-3.5 transition space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span class="px-2 py-0.5 rounded-full border text-[10px] font-black shrink-0 ${stCfg.badge}">${esc(p.stage)}</span>
+                  <span class="text-[10px] font-black text-slate-400 tabular truncate">${esc(p.devId)}</span>
+                </div>
+                <span class="text-[10px] font-bold text-slate-400 tabular shrink-0">${esc(p.regDate || '-')}</span>
+              </div>
+              <div class="font-black text-slate-900 text-sm truncate">${esc(p.partNo || '(품번미정)')} <span class="font-bold text-slate-600 text-xs">${esc(p.partName)}</span></div>
+              <div class="flex items-center justify-between text-[11px] font-bold text-slate-500">
+                <span class="truncate">${esc(p.customer || '-')}${p.estPrice ? ' · ' + Number(p.estPrice).toLocaleString() + '원' : ''}</span>
+                <span class="shrink-0 text-teal-700 font-extrabold tabular">이력 ${logs.length} · 파일 ${fileCount}</span>
+              </div>
+            </button>
+          `;
+        }).join('');
+      };
+
+      // ==================== 우측 상세 + 타임라인 ====================
+      window.selectProject = function (devId) {
+        selectedDevId = devId;
+        entryCatFilter = 'all';
+        renderProjectList();
+        renderDetailPanel();
+      };
+
+      function renderDetailPanel() {
+        const p = projects.find(x => x.devId === selectedDevId);
+        if (!p) {
+          document.getElementById('detailEmptyState').classList.remove('hidden');
+          document.getElementById('detailContent').classList.add('hidden');
+          return;
+        }
+        document.getElementById('detailEmptyState').classList.add('hidden');
+        document.getElementById('detailContent').classList.remove('hidden');
+
+        const stCfg = STAGE_MAP[p.stage] || STAGE_MAP['견적접수'];
+        const badge = document.getElementById('detStageBadge');
+        badge.textContent = p.stage;
+        badge.className = 'px-2.5 py-0.5 rounded-full border text-[11px] font-black ' + stCfg.badge;
+
+        document.getElementById('detDevId').textContent = p.devId;
+        document.getElementById('detCustomer').textContent = p.customer || '고객사 미지정';
+        document.getElementById('detGroup').textContent = p.group || '신규아이템';
+        document.getElementById('detTitle').textContent = `${p.partNo ? '[' + p.partNo + '] ' : ''}${p.partName || ''}`;
+        document.getElementById('detMetaLine').innerHTML = `
+          <span>접수일: <b class="text-slate-800">${esc(p.regDate || '-')}</b></span>
+          <span>예상단가: <b class="text-slate-800">${p.estPrice ? Number(p.estPrice).toLocaleString() + '원' : '-'}</b></span>
+          <span>담당자: <b class="text-slate-800">${esc(p.owner || '-')}</b></span>
+          <span>최근수정: <b class="text-slate-700">${esc(p.updatedAt || '-')}</b></span>
+        `;
+
+        const memoBox = document.getElementById('detMemoBox');
+        if (p.memo) {
+          memoBox.textContent = '📝 ' + p.memo;
+          memoBox.classList.remove('hidden');
+        } else {
+          memoBox.classList.add('hidden');
+        }
+
+        document.getElementById('detNasUnc').textContent = toFullUnc(p.nasFolder || `개발실적/${(p.regDate || todayYmd()).slice(0, 4)}/${p.partNo}_${p.partName}`);
+
+        // 빠른 진행단계 전환 버튼 (보류/미채택 포함)
+        document.getElementById('detStageQuickBar').innerHTML = STAGES.map(s => {
+          const isCur = p.stage === s.key;
+          return `<button type="button" onclick="quickChangeStage('${esc(s.key)}')" class="px-2.5 py-1 rounded-xl border font-black transition ${
+            isCur ? 'bg-slate-900 text-white border-slate-900' : s.btn
+          }">${isCur ? '✓ ' : ''}${esc(s.key)}</button>`;
+        }).join('');
+
+        // 타임라인 구분 필터
+        const allLogs = logsByDevId[p.devId] || [];
+        const catCounts = { all: allLogs.length };
+        allLogs.forEach(l => { catCounts[l.category] = (catCounts[l.category] || 0) + 1; });
+        document.getElementById('entryCatFilterBar').innerHTML =
+          [{ key: 'all', icon: '', label: '전체' }].concat(ENTRY_CATS.map(c => ({ key: c.key, icon: c.icon, label: c.key }))).map(c => {
+            const act = entryCatFilter === c.key;
+            const cnt = catCounts[c.key] || 0;
+            return `<button type="button" onclick="setEntryCatFilter('${esc(c.key)}')" class="cat-btn ${act ? 'active' : 'bg-slate-50 hover:bg-slate-100 text-slate-700'} px-2 py-1 rounded-lg border border-slate-200 font-extrabold transition">
+              ${c.icon ? c.icon + ' ' : ''}${esc(c.label)}${cnt > 0 ? ' ' + cnt : ''}
+            </button>`;
+          }).join('');
+
+        const filteredLogs = allLogs.filter(l => entryCatFilter === 'all' || l.category === entryCatFilter);
+        document.getElementById('detEntryCount').textContent = `이력 ${filteredLogs.length}건`;
+
+        const tBox = document.getElementById('timelineBox');
+        if (filteredLogs.length === 0) {
+          tBox.innerHTML = `<div class="rounded-2xl border border-dashed border-slate-300 py-12 text-center text-xs font-bold text-slate-400">
+            아직 등록된 이력이 없습니다.<br/>
+            <span class="text-[11px] font-medium">상단 <b>[+ 이력 / 파일 추가]</b> 버튼으로 메일 접수 내용, 도면 PDF, CAD, 견적서, 샘플 사진을 등록해 보세요.</span>
+          </div>`;
+          return;
+        }
+
+        const canEdit = !window.SEWON_AUTH || window.SEWON_AUTH.canEdit('dev_history');
+
+        tBox.innerHTML = filteredLogs.map(l => {
+          const catCfg = ENTRY_CAT_MAP[l.category] || ENTRY_CAT_MAP['일반메모'];
+          const atts = Array.isArray(l.attachments) ? l.attachments : [];
+          const attHtml = atts.length === 0 ? '' : `
+            <div class="pt-2 border-t border-slate-100 space-y-2">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                ${atts.map(a => {
+                  const isImg = isImageExt(a.ext);
+                  const isPdf = isPdfExt(a.ext);
+                  const isOfficeOrCad = isCadExt(a.ext) || isExcelExt(a.ext) || ['doc', 'docx', 'hwp', 'hwpx', 'ppt', 'pptx'].includes(String(a.ext || '').toLowerCase());
+                  const relP = a.relPath || `${p.nasFolder}/${a.fileName}`;
+                  const thumbBlock = isImg
+                    ? `<a href="${esc(a.viewUrl)}" target="_blank" rel="noopener noreferrer" class="block mb-1.5 rounded-lg overflow-hidden border border-slate-200 bg-slate-100 h-28 flex items-center justify-center">
+                        <img src="${esc(a.thumbUrl || a.viewUrl)}" alt="${esc(a.fileName)}" loading="lazy" onerror="this.style.display='none'" class="w-full h-full object-cover" />
+                       </a>`
+                    : '';
+                  const actionsHtml = isOfficeOrCad
+                    ? `<a href="${esc(a.downloadUrl)}" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-black text-[10px]">⬇️ 원본 다운</a>
+                       <button type="button" onclick="copyUncPath('${esc(relP)}')" class="px-2 py-0.5 rounded bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-800 font-black text-[10px]">📋 NAS경로</button>
+                       <a href="${esc(a.viewUrl)}" target="_blank" rel="noopener noreferrer" class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-[10px]">웹</a>`
+                    : `<a href="${esc(a.viewUrl)}" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded bg-teal-50 hover:bg-teal-100 text-teal-800 font-black text-[10px]">${isPdf ? 'PDF 열람 ↗' : '크게보기 ↗'}</a>
+                       <a href="${esc(a.downloadUrl)}" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[10px]">다운</a>
+                       <button type="button" onclick="copyUncPath('${esc(relP)}')" class="px-1.5 py-0.5 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-800 font-bold text-[10px]">📋 경로</button>`;
+                  return `
+                    <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 flex flex-col justify-between gap-1.5">
+                      ${thumbBlock}
+                      <div class="flex items-start gap-1.5">
+                        ${extBadge(a.ext)}
+                        <div class="min-w-0 flex-1">
+                          <div class="text-[11px] font-black text-slate-800 break-all leading-snug">${esc(a.fileName)}</div>
+                          <div class="text-[10px] font-bold text-slate-400 tabular">${fmtSize(a.sizeKB)}</div>
+                        </div>
+                      </div>
+                      <div class="flex items-center gap-1 flex-wrap">${actionsHtml}</div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          `;
+
+          return `
+            <article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs space-y-2">
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="px-2 py-0.5 rounded-lg font-black text-[11px] ${catCfg.badge}">${catCfg.icon} ${esc(l.category)}</span>
+                  ${l.rev ? `<span class="px-2 py-0.5 rounded-lg bg-slate-900 text-white font-black text-[10px]">${esc(l.rev)}</span>` : ''}
+                  <span class="text-xs font-black text-slate-500 tabular">${esc(l.entryDate || '-')}</span>
+                </div>
+                ${canEdit ? `<div class="flex items-center gap-1 shrink-0">
+                  <button type="button" onclick="openEntryModal('${esc(l.entryId)}')" class="px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold">수정</button>
+                  <button type="button" onclick="deleteEntry('${esc(l.entryId)}', '${esc(l.title)}')" class="px-2 py-0.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-bold">삭제</button>
+                </div>` : ''}
+              </div>
+              <div class="text-sm font-black text-slate-900 break-words">${esc(l.title)}</div>
+              ${l.content ? `<div class="text-xs font-medium text-slate-600 whitespace-pre-line break-words leading-relaxed">${esc(l.content)}</div>` : ''}
+              ${attHtml}
+              <div class="text-[10px] font-bold text-slate-400 pt-1">작성: ${esc(l.author || '-')} · ${esc(l.createdAt || '')}</div>
+            </article>
+          `;
+        }).join('');
+      }
+
+      window.setEntryCatFilter = function (cat) {
+        entryCatFilter = cat;
+        renderDetailPanel();
+      };
+
+      window.copySelectedNasFolder = function () {
+        const p = projects.find(x => x.devId === selectedDevId);
+        if (!p) return;
+        copyUncPath(p.nasFolder || `개발실적/${(p.regDate || todayYmd()).slice(0, 4)}/${p.partNo}_${p.partName}`);
+      };
+
+      window.quickChangeStage = async function (nextStage) {
+        const p = projects.find(x => x.devId === selectedDevId);
+        if (!p || p.stage === nextStage) return;
+        let reason = '';
+        if (nextStage === '보류' || nextStage === '미채택') {
+          const inp = prompt(`[${p.partNo || p.partName}] 단계를 「${nextStage}」로 변경합니다.\n사유를 입력하면 타임라인에 자동 기록됩니다 (선택 입력):`, '');
+          if (inp === null) return;
+          reason = inp.trim();
+        }
+        try {
+          const res = await postJson({ type: 'devProjectStage', devId: p.devId, stage: nextStage, reason });
+          if (res && res.ok) {
+            showToast(`진행단계를 [${nextStage}](으)로 변경했습니다.`);
+            await loadDevData(p.devId);
+          } else {
+            showToast((res && res.error) || '단계 변경에 실패했습니다.', true);
+          }
+        } catch (err) {
+          showToast('통신 오류가 발생했습니다.', true);
+        }
+      };
+
+      // ==================== 프로젝트 등록/수정 모달 ====================
+      window.updatePmFolderPreview = function () {
+        const yyyy = (document.getElementById('pmRegDate').value || todayYmd()).slice(0, 4);
+        const pNo = (document.getElementById('pmPartNo').value || '품번').trim().replace(/[\\/:*?"<>|]+/g, '_');
+        const pNm = (document.getElementById('pmPartName').value || '품명').trim().replace(/[\\/:*?"<>|]+/g, '_');
+        document.getElementById('pmNasPreview').textContent = `개발실적/${yyyy}/${pNo}_${pNm}`;
+      };
+
+      window.openProjectModal = function (devId) {
+        const p = devId ? projects.find(x => x.devId === devId) : null;
+        const me = window.SEWON_AUTH ? window.SEWON_AUTH.getUser() : null;
+        document.getElementById('projModalTitle').textContent = p ? `📐 개발 · 견적 수정 (${p.devId})` : '📐 신규 개발 · 견적 등록';
+        document.getElementById('pmDevId').value = p ? p.devId : '';
+        document.getElementById('pmCustomer').value = p ? p.customer : '(주)세원금속';
+        document.getElementById('pmRegDate').value = p ? (p.regDate || todayYmd()) : todayYmd();
+        document.getElementById('pmPartNo').value = p ? p.partNo : '';
+        document.getElementById('pmPartName').value = p ? p.partName : '';
+        document.getElementById('pmGroup').value = p ? (p.group || '신규아이템') : 'SKIRT';
+        document.getElementById('pmStage').value = p ? (p.stage || '견적접수') : '견적접수';
+        document.getElementById('pmEstPrice').value = p && p.estPrice ? p.estPrice : '';
+        document.getElementById('pmOwner').value = p ? (p.owner || '') : (me ? `${me.name}${me.title ? ' ' + me.title : ''}` : '');
+        document.getElementById('pmMemo').value = p ? (p.memo || '') : '';
+        updatePmFolderPreview();
+
+        const m = document.getElementById('projectModal');
+        m.classList.remove('hidden');
+        m.classList.add('flex');
+      };
+
+      window.closeProjectModal = function () {
+        const m = document.getElementById('projectModal');
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+      };
+
+      window.submitProjectForm = async function (e) {
+        e.preventDefault();
+        const record = {
+          devId: document.getElementById('pmDevId').value.trim(),
+          customer: document.getElementById('pmCustomer').value.trim(),
+          regDate: document.getElementById('pmRegDate').value,
+          partNo: document.getElementById('pmPartNo').value.trim(),
+          partName: document.getElementById('pmPartName').value.trim(),
+          group: document.getElementById('pmGroup').value,
+          stage: document.getElementById('pmStage').value,
+          estPrice: document.getElementById('pmEstPrice').value,
+          owner: document.getElementById('pmOwner').value.trim(),
+          memo: document.getElementById('pmMemo').value.trim()
+        };
+        const btn = document.getElementById('btnSaveProject');
+        btn.disabled = true;
+        btn.textContent = '저장 중...';
+        try {
+          const res = await postJson({ type: 'devProjectSave', record });
+          if (res && res.ok) {
+            closeProjectModal();
+            showToast(`[${record.partNo || record.partName}] 저장 완료! (NAS 폴더 자동 생성)`);
+            await loadDevData(res.devId || record.devId);
+          } else {
+            showToast((res && res.error) || '저장에 실패했습니다.', true);
+          }
+        } catch (err) {
+          showToast('저장 중 통신 오류가 발생했습니다.', true);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = '구글시트 저장';
+        }
+      };
+
+      window.deleteSelectedProject = async function () {
+        const p = projects.find(x => x.devId === selectedDevId);
+        if (!p) return;
+        if (!confirm(`[${p.partNo} ${p.partName}] 개발 품목과 타임라인을 삭제할까요?\n(이미 NAS 폴더에 저장된 원본 파일은 삭제되지 않고 유지됩니다.)`)) return;
+        try {
+          const res = await postJson({ type: 'devProjectDelete', devId: p.devId });
+          if (res && res.ok) {
+            selectedDevId = '';
+            showToast('개발 품목을 삭제했습니다.');
+            await loadDevData();
+          } else {
+            showToast((res && res.error) || '삭제에 실패했습니다.', true);
+          }
+        } catch (err) {
+          showToast('삭제 중 통신 오류가 발생했습니다.', true);
+        }
+      };
+
+      // ==================== 이력 · 다중 첨부파일 모달 ====================
+      function selectEmCat(catKey) {
+        document.getElementById('emCategory').value = catKey;
+        document.getElementById('emCatPicker').innerHTML = ENTRY_CATS.map(c => {
+          const act = c.key === catKey;
+          return `<button type="button" onclick="window._pickEmCat('${esc(c.key)}')" class="px-2 py-1.5 rounded-xl border font-extrabold text-[11px] transition ${
+            act ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
+          }">${c.icon} ${esc(c.key)}</button>`;
+        }).join('');
+      }
+      window._pickEmCat = selectEmCat;
+
+      function renderEmFiles() {
+        const exWrap = document.getElementById('emExistingFilesWrap');
+        const exBox = document.getElementById('emExistingFilesList');
+        if (emKeepAttachments.length > 0) {
+          exWrap.classList.remove('hidden');
+          exBox.innerHTML = emKeepAttachments.map((a, idx) => `
+            <div class="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50">
+              <div class="truncate font-bold text-slate-700">${extBadge(a.ext)} <span class="ml-1">${esc(a.fileName)}</span> <span class="text-slate-400">(${fmtSize(a.sizeKB)})</span></div>
+              <button type="button" onclick="removeKeepAtt(${idx})" class="text-rose-600 font-black">제거</button>
+            </div>
+          `).join('');
+        } else {
+          exWrap.classList.add('hidden');
+          exBox.innerHTML = '';
+        }
+
+        const newBox = document.getElementById('emNewFilesList');
+        newBox.innerHTML = emSelectedNewFiles.map((f, idx) => {
+          const tooBig = f.size > MAX_FILE_BYTES;
+          return `<div class="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl border ${tooBig ? 'bg-rose-50 border-rose-300 text-rose-800' : 'bg-teal-50/60 border-teal-200 text-slate-800'}">
+            <div class="truncate font-bold">${esc(f.name)} <span class="text-slate-400">(${fmtSize(Math.max(1, Math.round(f.size / 1024)))})</span> ${tooBig ? '<b>— 15MB 초과(제외)</b>' : ''}</div>
+            <button type="button" onclick="removeNewEmFile(${idx})" class="text-slate-500 hover:text-rose-600 font-black">×</button>
+          </div>`;
+        }).join('');
+      }
+
+      window.removeKeepAtt = function (idx) { emKeepAttachments.splice(idx, 1); renderEmFiles(); };
+      window.removeNewEmFile = function (idx) { emSelectedNewFiles.splice(idx, 1); renderEmFiles(); };
+      window.onEmFilesSelected = function (fileList) {
+        Array.from(fileList || []).forEach(f => emSelectedNewFiles.push(f));
+        renderEmFiles();
+      };
+
+      const emDz = document.getElementById('emDropzone');
+      ['dragenter', 'dragover'].forEach(ev => emDz.addEventListener(ev, e => { e.preventDefault(); emDz.classList.add('dropzone-active'); }));
+      ['dragleave', 'drop'].forEach(ev => emDz.addEventListener(ev, e => { e.preventDefault(); emDz.classList.remove('dropzone-active'); }));
+      emDz.addEventListener('drop', e => {
+        if (e.dataTransfer && e.dataTransfer.files) window.onEmFilesSelected(e.dataTransfer.files);
+      });
+
+      window.openEntryModal = function (entryId) {
+        if (!selectedDevId) { showToast('먼저 개발 품목을 선택해 주세요.', true); return; }
+        const logs = logsByDevId[selectedDevId] || [];
+        const existing = entryId ? logs.find(l => l.entryId === entryId) : null;
+        document.getElementById('entryModalTitle').textContent = existing ? `📎 이력 수정 (${existing.entryId})` : '📎 이력 · 첨부파일 추가';
+        document.getElementById('emEntryId').value = existing ? existing.entryId : '';
+        document.getElementById('emDate').value = existing ? (existing.entryDate || todayYmd()) : todayYmd();
+        document.getElementById('emRev').value = existing ? (existing.rev || '') : '';
+        document.getElementById('emTitle').value = existing ? (existing.title || '') : '';
+        document.getElementById('emContent').value = existing ? (existing.content || '') : '';
+        document.getElementById('emFileInput').value = '';
+        document.getElementById('emProgressBox').classList.add('hidden');
+        selectEmCat(existing ? (existing.category || '메일접수') : '메일접수');
+        emKeepAttachments = existing && Array.isArray(existing.attachments) ? existing.attachments.slice() : [];
+        emSelectedNewFiles = [];
+        renderEmFiles();
+
+        const m = document.getElementById('entryModal');
+        m.classList.remove('hidden');
+        m.classList.add('flex');
+      };
+
+      window.closeEntryModal = function () {
+        const m = document.getElementById('entryModal');
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+      };
+
+      function readFileBase64(file) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || '').replace(/^data:[^;]+;base64,/, ''));
+          reader.onerror = () => reject(new Error('파일 읽기 오류'));
+          reader.readAsDataURL(file);
+        });
+      }
+
+      window.submitEntryForm = async function (e) {
+        e.preventDefault();
+        const validFiles = emSelectedNewFiles.filter(f => f.size <= MAX_FILE_BYTES);
+        const btn = document.getElementById('btnSaveEntry');
+        const prog = document.getElementById('emProgressBox');
+        btn.disabled = true;
+        btn.textContent = '저장 중...';
+        if (validFiles.length > 0) {
+          prog.classList.remove('hidden');
+          prog.textContent = `☁️ 첨부파일 ${validFiles.length}건 인코딩 및 NAS·Drive 업로드 중...`;
+        }
+
+        try {
+          const encodedFiles = [];
+          for (let i = 0; i < validFiles.length; i++) {
+            const f = validFiles[i];
+            encodedFiles.push({
+              fileName: f.name,
+              mimeType: f.type || 'application/octet-stream',
+              base64Data: await readFileBase64(f)
+            });
+          }
+          const res = await postJson({
+            type: 'devEntrySave',
+            record: {
+              devId: selectedDevId,
+              entryId: document.getElementById('emEntryId').value.trim(),
+              entryDate: document.getElementById('emDate').value,
+              category: document.getElementById('emCategory').value,
+              rev: document.getElementById('emRev').value.trim(),
+              title: document.getElementById('emTitle').value.trim(),
+              content: document.getElementById('emContent').value.trim(),
+              keepAttachments: emKeepAttachments,
+              newFiles: encodedFiles
+            }
+          });
+          if (res && res.ok) {
+            closeEntryModal();
+            showToast(`이력을 저장했습니다!${encodedFiles.length ? ` (첨부 ${encodedFiles.length}건 NAS 동기화)` : ''}`);
+            await loadDevData(selectedDevId);
+          } else {
+            showToast((res && res.error) || '이력 저장에 실패했습니다.', true);
+          }
+        } catch (err) {
+          showToast('이력 저장 중 오류가 발생했습니다.', true);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = '이력 저장';
+          prog.classList.add('hidden');
+        }
+      };
+
+      window.deleteEntry = async function (entryId, title) {
+        if (!confirm(`[${title}] 이력을 삭제할까요?\n(NAS 폴더에 업로드된 원본 파일은 그대로 유지됩니다.)`)) return;
+        try {
+          const res = await postJson({ type: 'devEntryDelete', entryId });
+          if (res && res.ok) {
+            showToast('이력을 삭제했습니다.');
+            await loadDevData(selectedDevId);
+          } else {
+            showToast((res && res.error) || '삭제에 실패했습니다.', true);
+          }
+        } catch (err) {
+          showToast('삭제 중 통신 오류가 발생했습니다.', true);
+        }
+      };
+
+      // ==================== 품목마스터 양산이관 모달 ====================
+      window.openTransferModal = function () {
+        const p = projects.find(x => x.devId === selectedDevId);
+        if (!p) return;
+        document.getElementById('tfPartNo').value = p.partNo || '';
+        document.getElementById('tfPartName').value = p.partName || '';
+        document.getElementById('tfGroup').value = ['SKIRT', 'LVD', 'WING BUSH', 'TOP', '가공외주'].includes(p.group) ? p.group : 'SKIRT';
+        document.getElementById('tfMachineType').value = 'MCT';
+        document.getElementById('tfUnitPrice').value = p.estPrice || '';
+        document.getElementById('tfUph').value = '';
+        const m = document.getElementById('transferModal');
+        m.classList.remove('hidden');
+        m.classList.add('flex');
+      };
+
+      window.closeTransferModal = function () {
+        const m = document.getElementById('transferModal');
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+      };
+
+      window.submitTransferForm = async function (e) {
+        e.preventDefault();
+        const btn = document.getElementById('btnSubmitTransfer');
+        btn.disabled = true;
+        btn.textContent = '등록 중...';
+        try {
+          const res = await postJson({
+            type: 'devTransferToItemMaster',
+            record: {
+              devId: selectedDevId,
+              partNo: document.getElementById('tfPartNo').value.trim(),
+              partName: document.getElementById('tfPartName').value.trim(),
+              group: document.getElementById('tfGroup').value,
+              machineType: document.getElementById('tfMachineType').value,
+              unitPrice: document.getElementById('tfUnitPrice').value,
+              uph: document.getElementById('tfUph').value
+            }
+          });
+          if (res && res.ok) {
+            closeTransferModal();
+            showToast(`🚀 [${res.partNo}] 품목마스터 등록 및 양산이관 완료!`);
+            await loadDevData(selectedDevId);
+          } else {
+            showToast((res && res.error) || '양산이관에 실패했습니다.', true);
+          }
+        } catch (err) {
+          showToast('통신 오류가 발생했습니다.', true);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = '품목마스터 등록';
+        }
+      };
+
+      // ==================== 전체 데이터 조회 ====================
+      window.loadDevData = async function (keepSelectedId) {
+        document.getElementById('syncBadge').textContent = '불러오는 중...';
+        try {
+          const res = await postJson({ type: 'devList' });
+          if (!res || !res.ok || !Array.isArray(res.projects)) {
+            document.getElementById('syncBadge').textContent = 'Code.gs 배포 필요';
+            const b = document.getElementById('infoBanner');
+            b.className = 'rounded-2xl border px-4 py-3 text-xs font-bold bg-amber-50 border-amber-300 text-amber-950';
+            b.innerHTML = '⚠️ Google Apps Script에 <code>devList</code> API가 아직 배포되지 않았습니다. 최신 <b>Code.gs 새 버전 배포</b> 후 새로고침하시면 개발·견적 이력이 자동 연동됩니다.';
+            b.classList.remove('hidden');
+            projects = [];
+            logsByDevId = {};
+            renderKpis();
+            renderStageFilterBar();
+            renderProjectList();
+            renderDetailPanel();
+            return;
+          }
+          projects = res.projects;
+          logsByDevId = res.logsByDevId || {};
+          if (Array.isArray(res.customers) && res.customers.length) customers = res.customers;
+
+          if (keepSelectedId && projects.some(p => p.devId === keepSelectedId)) {
+            selectedDevId = keepSelectedId;
+          } else if (!selectedDevId || !projects.some(p => p.devId === selectedDevId)) {
+            selectedDevId = projects.length > 0 ? projects[0].devId : '';
+          }
+
+          document.getElementById('infoBanner').classList.add('hidden');
+          document.getElementById('syncBadge').textContent = `시트·NAS 연동됨 (${projects.length}건)`;
+          syncCustomerDropdown();
+          renderKpis();
+          renderStageFilterBar();
+          renderProjectList();
+          renderDetailPanel();
+        } catch (err) {
+          document.getElementById('syncBadge').textContent = '연결 오류';
+          showToast('개발·견적 이력 조회 중 오류가 발생했습니다.', true);
+        }
+      };
+
+      loadDevData();
+    })();
+  </script>
+</body>
+</html>

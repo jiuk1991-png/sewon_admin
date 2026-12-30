@@ -7,12 +7,19 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230d9488'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-size='18' font-weight='900' fill='white' font-family='sans-serif'%3ES%3C/text%3E%3C/svg%3E" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="erp_auth.js"></script>
+  <script src="erp_pdf.js"></script>
   <script>window.SEWON_AUTH && window.SEWON_AUTH.requirePage('dev_history');</script>
   <style>
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Segoe UI", Roboto, "Noto Sans KR", "Malgun Gothic", sans-serif;
     }
     .tabular { font-variant-numeric: tabular-nums; }
+    .main-tab.active {
+      background-color: #0d9488 !important;
+      color: #ffffff !important;
+      border-color: #0d9488 !important;
+      box-shadow: 0 2px 8px rgba(13, 148, 136, 0.25);
+    }
     .stage-pill.active {
       background-color: #0f172a;
       color: #ffffff;
@@ -32,20 +39,30 @@
       border-color: #0d9488 !important;
       background-color: #f0fdfa !important;
     }
+    .print-only { display: none; }
+    @page { size: A4 landscape; margin: 8mm; }
+    @media print {
+      body { background: #ffffff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .no-print { display: none !important; }
+      .print-only { display: block !important; }
+      #panelAnnual { display: block !important; }
+      #annualPrintArea { box-shadow: none !important; border: none !important; padding: 0 !important; }
+      #annualTable th, #annualTable td { padding: 4px 6px !important; font-size: 10px !important; }
+    }
   </style>
 </head>
 <body class="bg-slate-100 text-slate-900 min-h-screen">
   <div class="max-w-[1440px] mx-auto px-3 sm:px-5 py-4 space-y-4">
 
     <!-- 상단 헤더 -->
-    <header class="bg-slate-900 text-white rounded-2xl px-4 sm:px-6 py-4 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+    <header class="no-print bg-slate-900 text-white rounded-2xl px-4 sm:px-6 py-4 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3">
       <div>
         <div class="flex items-center gap-2 flex-wrap">
           <h1 class="text-lg sm:text-xl font-black tracking-tight">📐 개발 · 견적 이력관리</h1>
           <span id="syncBadge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-teal-600/90 text-white">불러오는 중...</span>
         </div>
         <p class="text-xs text-slate-300 mt-1">
-          견적접수 → 도면·CAD·메일·견적서 타임라인 누적 · 첨부파일은 NAS <b>개발실적/견적 접수 및 제출/연도년/품번_품명</b> 폴더에 자동 동기화됩니다.
+          견적접수 → 도면·CAD·메일·견적서 → 샘플생산·개발비 및 연간 개발실적 집계 · NAS <b>개발실적/견적 접수 및 제출/연도년/품번_품명</b> 자동 동기화
         </p>
       </div>
       <div class="flex items-center gap-2 flex-wrap">
@@ -58,9 +75,22 @@
       </div>
     </header>
 
-    <!-- 안내 배너 -->
-    <div id="infoBanner" class="hidden rounded-2xl border px-4 py-3 text-xs font-bold"></div>
+    <!-- 상단 2개 서브탭 (품목별 상세 vs 연간 개발실적·개발비 집계표) -->
+    <nav class="no-print flex flex-wrap items-center gap-2">
+      <button type="button" id="btnTabProjects" onclick="switchMainTab('projects')" class="main-tab active px-4 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs sm:text-sm font-black transition inline-flex items-center gap-1.5">
+        <span>📐 품목별 개발 · 견적 이력</span>
+      </button>
+      <button type="button" id="btnTabAnnual" onclick="switchMainTab('annual')" class="main-tab px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-black transition inline-flex items-center gap-1.5">
+        <span>📊 연간 개발실적 · 개발비 집계표 (연말 보고용)</span>
+        <span id="annualTabBadge" class="px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-black tabular">0건</span>
+      </button>
+    </nav>
 
+    <!-- 안내 배너 -->
+    <div id="infoBanner" class="no-print hidden rounded-2xl border px-4 py-3 text-xs font-bold"></div>
+
+    <!-- ==================== TAB 1: 품목별 개발 · 견적 이력 ==================== -->
+    <div id="panelProjects" class="no-print space-y-4">
     <!-- KPI 4칸 (클릭 시 단계별 즉시 필터) -->
     <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
       <button type="button" onclick="setStageFilter('all')" class="text-left bg-white hover:bg-slate-50 rounded-2xl border border-slate-200 p-4 shadow-sm transition">
@@ -180,6 +210,47 @@
             </div>
           </div>
 
+          <!-- ==================== 샘플 생산 이력 & 개발비 내역 (공급가액/VAT별도) ==================== -->
+          <div id="sampleCostSection" class="grid grid-cols-1 xl:grid-cols-2 gap-3">
+            <!-- 좌: 샘플 생산 이력 -->
+            <div class="rounded-2xl border border-indigo-200 bg-indigo-50/35 p-3.5 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="text-xs font-black text-indigo-950 flex items-center gap-1.5 flex-wrap">
+                    <span>🏭 샘플 생산 이력</span>
+                    <span id="detSampleSummaryBadge" class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-[10px] font-black tabular">0회 · 0EA</span>
+                  </div>
+                  <div id="detSampleAmountSub" class="text-[11px] font-bold text-indigo-700 mt-0.5 tabular">누적 가공비: 0원 (VAT별도)</div>
+                </div>
+                <button type="button" data-edit-only onclick="openSampleModal()" class="px-2.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-black shrink-0 shadow-2xs transition">
+                  + 샘플 등록
+                </button>
+              </div>
+              <div id="detSampleListBox" class="space-y-1.5 max-h-48 overflow-y-auto pr-0.5 text-xs">
+                <div class="text-center py-4 text-[11px] font-bold text-slate-400">등록된 샘플 생산 이력이 없습니다.</div>
+              </div>
+            </div>
+
+            <!-- 우: 개발비 내역 (지그·치공구 등) -->
+            <div class="rounded-2xl border border-emerald-200 bg-emerald-50/35 p-3.5 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="text-xs font-black text-emerald-950 flex items-center gap-1.5 flex-wrap">
+                    <span>💵 개발비 내역 (지그·치공구)</span>
+                    <span id="detCostCountBadge" class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black tabular">0건</span>
+                  </div>
+                  <div id="detCostAmountSub" class="text-[11px] font-bold text-emerald-700 mt-0.5 tabular">누적 개발비: 0원 (VAT별도)</div>
+                </div>
+                <button type="button" data-edit-only onclick="openCostModal()" class="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-black shrink-0 shadow-2xs transition">
+                  + 개발비 등록
+                </button>
+              </div>
+              <div id="detCostListBox" class="space-y-1.5 max-h-48 overflow-y-auto pr-0.5 text-xs">
+                <div class="text-center py-4 text-[11px] font-bold text-slate-400">등록된 개발비 내역이 없습니다.</div>
+              </div>
+            </div>
+          </div>
+
           <!-- 타임라인 구분 필터 -->
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div id="entryCatFilterBar" class="flex flex-wrap items-center gap-1 text-[11px]"></div>
@@ -191,6 +262,129 @@
         </div>
       </div>
     </section>
+    </div><!-- /#panelProjects -->
+
+    <!-- ==================== TAB 2: 연간 개발실적 · 개발비 집계표 (연말 보고용) ==================== -->
+    <div id="panelAnnual" class="hidden space-y-4">
+      <!-- 필터 & 출력 제어 바 -->
+      <section class="no-print bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <div class="flex items-center gap-1.5">
+            <span class="font-black text-slate-700">집계 연도:</span>
+            <select id="annualYearSelect" onchange="renderAnnualReport()" class="border border-slate-300 rounded-xl px-3 py-1.5 font-black bg-slate-50 text-slate-900">
+              <option value="2026">2026년</option>
+              <option value="all">전체 누적</option>
+            </select>
+          </div>
+          <select id="annualCustomerFilter" onchange="renderAnnualReport()" class="border border-slate-300 rounded-xl px-2.5 py-1.5 font-bold bg-slate-50">
+            <option value="all">전체 고객사</option>
+          </select>
+          <input id="annualSearchInput" type="text" oninput="renderAnnualReport()" placeholder="품번 · 품명 · 고객사 검색"
+            class="border border-slate-300 rounded-xl px-3 py-1.5 font-bold w-48 focus:outline-none focus:border-teal-500" />
+          <span class="text-[11px] font-bold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-lg">
+            ※ 실제 샘플 생산일 · 개발비 발생일 기준 / 공급가액(VAT별도)
+          </span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <button type="button" onclick="printAnnualReport()" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-black transition">
+            🖨️ A4 보고서 인쇄
+          </button>
+          <button type="button" onclick="saveAnnualPdfToNas()" class="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-black shadow-2xs transition">
+            ☁️ PDF NAS 자동저장
+          </button>
+          <button type="button" onclick="exportAnnualCsv()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black shadow-2xs transition">
+            📥 엑셀(CSV)
+          </button>
+        </div>
+      </section>
+
+      <!-- A4 가로 출력/PDF 저장 영역 -->
+      <section id="annualPrintArea" class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-4">
+        <!-- 보고서 제목 + 결재란 -->
+        <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3 border-b-2 border-slate-900 pb-3">
+          <div>
+            <div class="text-[11px] font-extrabold text-teal-700 tracking-wider">SEWON TECH · 개발실적 연말 집계 보고서</div>
+            <h2 id="annualReportTitle" class="text-xl sm:text-2xl font-black text-slate-900 mt-0.5">2026년 개발실적 · 개발비 연간 집계표</h2>
+            <div id="annualReportSub" class="text-xs font-bold text-slate-500 mt-1">
+              집계기준: 실제 샘플 생산일 / 개발비 발생일 기준 · 금액기준: 공급가액 (부가세 별도)
+            </div>
+          </div>
+          <!-- 결재란 -->
+          <table class="border-collapse text-[11px] text-center shrink-0 self-end sm:self-auto">
+            <tr>
+              <th rowspan="2" class="border border-slate-400 bg-slate-100 px-2 py-1 font-black text-slate-700 w-7">결<br/>재</th>
+              <th class="border border-slate-400 bg-slate-50 px-3 py-1 font-extrabold text-slate-700 w-16">담당</th>
+              <th class="border border-slate-400 bg-slate-50 px-3 py-1 font-extrabold text-slate-700 w-16">검토</th>
+              <th class="border border-slate-400 bg-slate-50 px-3 py-1 font-extrabold text-slate-700 w-16">승인</th>
+            </tr>
+            <tr>
+              <td class="border border-slate-400 h-10"></td>
+              <td class="border border-slate-400 h-10"></td>
+              <td class="border border-slate-400 h-10"></td>
+            </tr>
+          </table>
+        </div>
+
+        <!-- 연간 요약 KPI 4칸 -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+            <div class="text-[11px] font-bold text-slate-500">개발 · 샘플 대응 품목</div>
+            <div id="annKpiItems" class="text-xl font-black text-slate-900 mt-0.5 tabular">0건</div>
+            <div id="annKpiItemsSub" class="text-[10px] font-bold text-slate-400 mt-0.5 tabular">고객사 0곳</div>
+          </div>
+          <div class="rounded-xl border border-indigo-200 bg-indigo-50/50 p-3.5">
+            <div class="text-[11px] font-bold text-indigo-700">총 샘플 대응횟수 / 수량</div>
+            <div id="annKpiSamples" class="text-xl font-black text-indigo-900 mt-0.5 tabular">0회</div>
+            <div id="annKpiSamplesQty" class="text-[10px] font-bold text-indigo-600 mt-0.5 tabular">총 0 EA 생산</div>
+          </div>
+          <div class="rounded-xl border border-amber-200 bg-amber-50/50 p-3.5">
+            <div class="text-[11px] font-bold text-amber-800">연간 샘플 가공비 (공급가액)</div>
+            <div id="annKpiProcAmt" class="text-xl font-black text-amber-900 mt-0.5 tabular">0원</div>
+            <div class="text-[10px] font-bold text-amber-700 mt-0.5">수량 × 회차별 적용단가 합계</div>
+          </div>
+          <div class="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3.5">
+            <div class="text-[11px] font-bold text-emerald-800">연간 개발비 / 총 매출기여</div>
+            <div id="annKpiDevCost" class="text-xl font-black text-emerald-900 mt-0.5 tabular">0원</div>
+            <div id="annKpiGrandTotal" class="text-[10px] font-black text-teal-800 mt-0.5 tabular">총합계 (가공비+개발비): 0원</div>
+          </div>
+        </div>
+
+        <!-- 고객사별 소계 요약 바 -->
+        <div id="annualCustomerSummary" class="flex flex-wrap items-center gap-2 text-[11px]"></div>
+
+        <!-- 연간 집계 메인 테이블 -->
+        <div class="overflow-x-auto">
+          <table id="annualTable" class="w-full text-xs border-collapse min-w-[980px]">
+            <thead>
+              <tr class="bg-slate-800 text-white">
+                <th class="py-2.5 px-2 text-center border border-slate-700 w-10">NO</th>
+                <th class="py-2.5 px-2.5 text-left border border-slate-700 w-28">고객사</th>
+                <th class="py-2.5 px-2 text-center border border-slate-700 w-20">제품군</th>
+                <th class="py-2.5 px-2.5 text-left border border-slate-700">품명</th>
+                <th class="py-2.5 px-2.5 text-left border border-slate-700 w-32">품번</th>
+                <th class="py-2.5 px-2 text-center border border-slate-700 w-20">진행단계</th>
+                <th class="py-2.5 px-2 text-center border border-slate-700 w-20">샘플횟수</th>
+                <th class="py-2.5 px-2.5 text-right border border-slate-700 w-24">샘플수량(EA)</th>
+                <th class="py-2.5 px-2.5 text-right border border-slate-700 w-24">적용단가(원)</th>
+                <th class="py-2.5 px-2.5 text-right border border-slate-700 w-28">가공비(원)</th>
+                <th class="py-2.5 px-2.5 text-right border border-slate-700 w-28">개발비(원)</th>
+                <th class="py-2.5 px-2.5 text-right border border-slate-700 w-32 font-black">합계(가공+개발)</th>
+                <th class="py-2.5 px-2 text-center border border-slate-700 w-24">JIG 현황</th>
+              </tr>
+            </thead>
+            <tbody id="annualTbody" class="divide-y divide-slate-200 bg-white tabular">
+              <tr><td colspan="13" class="text-center py-10 text-slate-400 font-bold">집계 데이터를 불러오는 중...</td></tr>
+            </tbody>
+            <tfoot id="annualTfoot"></tfoot>
+          </table>
+        </div>
+
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-[11px] font-bold text-slate-400 pt-1">
+          <span>※ 행을 클릭하면 해당 품목의 상세·샘플·개발비 화면으로 바로 이동합니다.</span>
+          <span id="annualPrintFooterMeta" class="tabular"></span>
+        </div>
+      </section>
+    </div><!-- /#panelAnnual -->
   </div>
 
   <!-- ==================== 모달 1: 신규 개발 · 견적 프로젝트 등록 / 수정 ==================== -->
@@ -477,11 +671,141 @@
     </div>
   </div>
 
+  <!-- ==================== 모달 5: 샘플 생산 이력 등록 / 수정 ==================== -->
+  <div id="sampleModal" class="no-print hidden fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs items-center justify-center p-3 sm:p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-md overflow-hidden">
+      <div class="px-5 py-3.5 bg-indigo-900 text-white flex items-center justify-between">
+        <h3 id="sampleModalTitle" class="text-sm font-black">🏭 샘플 생산 이력 등록</h3>
+        <button type="button" onclick="closeSampleModal()" class="text-indigo-200 hover:text-white text-xl font-black leading-none">&times;</button>
+      </div>
+      <form onsubmit="submitSampleForm(event)" class="p-5 space-y-3 text-xs">
+        <input type="hidden" id="smSampleId" />
+        <div id="smTargetInfo" class="rounded-xl bg-indigo-50 border border-indigo-200 p-2.5 text-indigo-950 font-bold"></div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">샘플 생산일자 *</label>
+            <input id="smDate" type="date" required
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold focus:outline-none focus:border-indigo-500" />
+          </div>
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">생산 수량 (EA) *</label>
+            <input id="smQty" type="number" min="1" step="1" required placeholder="예: 350" oninput="updateSampleCalc()"
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 font-black tabular focus:outline-none focus:border-indigo-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">적용 단가 (원 · 공급가액) *</label>
+            <input id="smUnitPrice" type="number" min="0" step="1" required placeholder="예: 3400" oninput="updateSampleCalc()"
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 font-black tabular focus:outline-none focus:border-indigo-500" />
+            <div class="text-[10px] font-bold text-slate-400 mt-0.5">제출단가 자동입력 · 무상샘플은 0원</div>
+          </div>
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">설변 (Rev, 선택)</label>
+            <input id="smRev" type="text" placeholder="예: REV.0 / REV.1"
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold focus:outline-none focus:border-indigo-500" />
+          </div>
+        </div>
+
+        <div class="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2.5 flex items-center justify-between">
+          <span class="font-extrabold text-amber-900">💰 산출 가공비 (공급가액 · VAT별도)</span>
+          <span id="smCalcAmount" class="text-sm font-black text-amber-950 tabular">0원</span>
+        </div>
+
+        <div>
+          <label class="block font-extrabold text-slate-700 mb-1">비고 (공정 · 납품 메모 등)</label>
+          <input id="smMemo" type="text" placeholder="예: 1차 T/O 샘플 · TOP 선삭"
+            class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold focus:outline-none focus:border-indigo-500" />
+        </div>
+
+        <label id="smAutoStageWrap" class="flex items-center gap-2 rounded-xl bg-purple-50 border border-purple-200 px-3 py-2 cursor-pointer font-extrabold text-purple-900">
+          <input id="smAutoStageSample" type="checkbox" checked class="w-4 h-4 accent-purple-600 rounded" />
+          <span>진행단계도 「샘플·시제품」으로 자동 전환</span>
+        </label>
+
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" onclick="closeSampleModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold">취소</button>
+          <button type="submit" id="btnSaveSample" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black shadow-sm">샘플 이력 저장</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== 모달 6: 개발비 내역 등록 / 수정 ==================== -->
+  <div id="costModal" class="no-print hidden fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs items-center justify-center p-3 sm:p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-md overflow-hidden">
+      <div class="px-5 py-3.5 bg-emerald-900 text-white flex items-center justify-between">
+        <h3 id="costModalTitle" class="text-sm font-black">💵 개발비 내역 등록 (공급가액)</h3>
+        <button type="button" onclick="closeCostModal()" class="text-emerald-200 hover:text-white text-xl font-black leading-none">&times;</button>
+      </div>
+      <form onsubmit="submitCostForm(event)" class="p-5 space-y-3 text-xs">
+        <input type="hidden" id="cmCostId" />
+        <div id="cmTargetInfo" class="rounded-xl bg-emerald-50 border border-emerald-200 p-2.5 text-emerald-950 font-bold"></div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">발생(청구)일자 *</label>
+            <input id="cmDate" type="date" required
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold focus:outline-none focus:border-emerald-500" />
+          </div>
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">개발비 구분 *</label>
+            <select id="cmType" onchange="onCostTypeChange()" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-extrabold bg-slate-50">
+              <option value="신규 개발비">신규 개발비</option>
+              <option value="설변 추가 개발비">설변 추가 개발비</option>
+              <option value="지그·치공구">지그·치공구</option>
+              <option value="특수공구·게이지">특수공구·게이지</option>
+              <option value="개발비 없음">개발비 없음 (기존 JIG)</option>
+              <option value="기타">기타</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">개발비 금액 (원 · VAT별도) *</label>
+            <input id="cmAmount" type="number" min="0" step="1" required placeholder="예: 3500000"
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 font-black tabular focus:outline-none focus:border-emerald-500" />
+          </div>
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">청구 · 입금 상태</label>
+            <select id="cmStatus" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-extrabold bg-slate-50">
+              <option value="청구예정">청구예정</option>
+              <option value="청구완료">청구완료</option>
+              <option value="입금완료">입금완료</option>
+              <option value="해당없음">해당없음</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">JIG 현황 (선택)</label>
+            <input id="cmJig" type="text" placeholder="예: 1EA / 기존 JIG 사용"
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold focus:outline-none focus:border-emerald-500" />
+          </div>
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">비고 (선택)</label>
+            <input id="cmMemo" type="text" placeholder="예: 지그비 50% 인하 적용"
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold focus:outline-none focus:border-emerald-500" />
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" onclick="closeCostModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold">취소</button>
+          <button type="submit" id="btnSaveCost" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black shadow-sm">개발비 저장</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <datalist id="customerPresets">
     <option value="(주)세원금속"></option>
   </datalist>
 
-  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden bg-slate-900 text-white px-4 py-2.5 rounded-xl text-xs font-extrabold shadow-lg"></div>
+  <div id="toast" class="no-print fixed bottom-5 right-5 z-50 hidden bg-slate-900 text-white px-4 py-2.5 rounded-xl text-xs font-extrabold shadow-lg"></div>
 
   <script>
     (function () {
@@ -516,7 +840,10 @@
 
       let projects = [];
       let logsByDevId = {};
+      let samplesByDevId = {};
+      let costsByDevId = {};
       let customers = ['(주)세원금속'];
+      let activeMainTab = 'projects';
       let stageFilter = 'all';
       let entryCatFilter = 'all';
       let selectedDevId = '';
@@ -687,7 +1014,16 @@
           const isAct = p.devId === selectedDevId;
           const stCfg = STAGE_MAP[p.stage] || STAGE_MAP['견적접수'];
           const logs = logsByDevId[p.devId] || [];
+          const smps = samplesByDevId[p.devId] || [];
+          const csts = costsByDevId[p.devId] || [];
           const fileCount = logs.reduce((s, l) => s + ((l.attachments && l.attachments.length) || 0), 0);
+          const costSum = csts.reduce((s, c) => s + (Number(c.amount) || 0), 0);
+          const extraChips = (smps.length || costSum > 0)
+            ? `<div class="flex items-center gap-1.5 flex-wrap pt-0.5 text-[10px] font-black">
+                 ${smps.length ? `<span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 tabular">샘플 ${smps.length}회</span>` : ''}
+                 ${costSum > 0 ? `<span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 tabular">개발비 ${Math.round(costSum / 10000).toLocaleString()}만</span>` : ''}
+               </div>`
+            : '';
           return `
             <button type="button" onclick="selectProject('${esc(p.devId)}')" class="proj-card ${isAct ? 'active' : 'bg-white hover:bg-slate-50 border-slate-200'} w-full text-left rounded-2xl border p-3.5 transition space-y-1.5">
               <div class="flex items-center justify-between gap-2">
@@ -702,6 +1038,7 @@
                 <span class="truncate">${esc(p.customer || '-')}${p.estPrice ? ' · ' + Number(p.estPrice).toLocaleString() + '원' : ''}</span>
                 <span class="shrink-0 text-teal-700 font-extrabold tabular">이력 ${logs.length} · 파일 ${fileCount}</span>
               </div>
+              ${extraChips}
             </button>
           `;
         }).join('');
@@ -758,6 +1095,9 @@
             isCur ? 'bg-slate-900 text-white border-slate-900' : s.btn
           }">${isCur ? '✓ ' : ''}${esc(s.key)}</button>`;
         }).join('');
+
+        // 샘플 생산 이력 · 개발비 내역 카드 렌더링
+        renderSampleAndCostCards(p);
 
         // 타임라인 구분 필터
         const allLogs = logsByDevId[p.devId] || [];
@@ -1284,6 +1624,484 @@
         }
       };
 
+      // ==================== 상단 서브탭 전환 ====================
+      window.switchMainTab = function (tab) {
+        activeMainTab = tab === 'annual' ? 'annual' : 'projects';
+        document.getElementById('btnTabProjects').classList.toggle('active', activeMainTab === 'projects');
+        document.getElementById('btnTabAnnual').classList.toggle('active', activeMainTab === 'annual');
+        document.getElementById('panelProjects').classList.toggle('hidden', activeMainTab !== 'projects');
+        document.getElementById('panelAnnual').classList.toggle('hidden', activeMainTab !== 'annual');
+        if (activeMainTab === 'annual') renderAnnualReport();
+      };
+
+      window.jumpToProjectFromAnnual = function (devId) {
+        selectedDevId = devId;
+        switchMainTab('projects');
+        renderProjectList();
+        renderDetailPanel();
+      };
+
+      // ==================== 품목 상세: 샘플 생산 이력 & 개발비 카드 ====================
+      function renderSampleAndCostCards(p) {
+        const canEdit = !window.SEWON_AUTH || window.SEWON_AUTH.canEdit('dev_history');
+        const smps = samplesByDevId[p.devId] || [];
+        const csts = costsByDevId[p.devId] || [];
+
+        const totalQty = smps.reduce((s, r) => s + (Number(r.qty) || 0), 0);
+        const totalProc = smps.reduce((s, r) => s + (Number(r.amount) || 0), 0);
+        document.getElementById('detSampleSummaryBadge').textContent = `${smps.length}회 · ${totalQty.toLocaleString()}EA`;
+        document.getElementById('detSampleAmountSub').textContent = `누적 가공비: ${totalProc.toLocaleString()}원 (VAT별도)`;
+
+        const sBox = document.getElementById('detSampleListBox');
+        if (smps.length === 0) {
+          sBox.innerHTML = `<div class="text-center py-4 text-[11px] font-bold text-slate-400">등록된 샘플 생산 이력이 없습니다.<br/><span class="text-[10px] font-medium">샘플/시제품 단계에서 [+ 샘플 등록]으로 생산일·수량·단가를 기록하세요.</span></div>`;
+        } else {
+          sBox.innerHTML = smps.map((r, idx) => {
+            const seqNo = smps.length - idx;
+            return `
+              <div class="rounded-xl bg-white border border-indigo-100 px-2.5 py-2 flex items-start justify-between gap-2">
+                <div class="min-w-0 space-y-0.5">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800 font-black text-[10px] tabular">${seqNo}차</span>
+                    <span class="font-black text-slate-800 tabular">${esc(r.prodDate || '-')}</span>
+                    <span class="font-black text-indigo-700 tabular">${Number(r.qty || 0).toLocaleString()}EA</span>
+                    ${r.rev ? `<span class="px-1.5 py-0.5 rounded bg-slate-800 text-white font-black text-[9px]">${esc(r.rev)}</span>` : ''}
+                  </div>
+                  <div class="text-[11px] font-bold text-slate-500 tabular">
+                    단가 ${Number(r.unitPrice || 0).toLocaleString()}원 → <b class="text-amber-800">가공비 ${Number(r.amount || 0).toLocaleString()}원</b>
+                    ${r.memo ? `<span class="text-slate-400"> · ${esc(r.memo)}</span>` : ''}
+                  </div>
+                </div>
+                ${canEdit ? `<div class="flex items-center gap-1 shrink-0">
+                  <button type="button" onclick="openSampleModal('${esc(r.sampleId)}')" class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-bold">수정</button>
+                  <button type="button" onclick="deleteSample('${esc(r.sampleId)}')" class="px-1.5 py-0.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 text-[10px] font-bold">삭제</button>
+                </div>` : ''}
+              </div>
+            `;
+          }).join('');
+        }
+
+        const totalCost = csts.reduce((s, c) => s + (Number(c.amount) || 0), 0);
+        document.getElementById('detCostCountBadge').textContent = `${csts.length}건`;
+        document.getElementById('detCostAmountSub').textContent = `누적 개발비: ${totalCost.toLocaleString()}원 (VAT별도)`;
+
+        const billBadge = (st) => {
+          if (st === '입금완료') return 'bg-emerald-100 text-emerald-800';
+          if (st === '청구완료') return 'bg-sky-100 text-sky-800';
+          if (st === '해당없음') return 'bg-slate-100 text-slate-500';
+          return 'bg-amber-100 text-amber-800';
+        };
+        const cBox = document.getElementById('detCostListBox');
+        if (csts.length === 0) {
+          cBox.innerHTML = `<div class="text-center py-4 text-[11px] font-bold text-slate-400">등록된 개발비 내역이 없습니다.<br/><span class="text-[10px] font-medium">고객사 개발비(지그·치공구비 등)를 [+ 개발비 등록]으로 기록하세요.</span></div>`;
+        } else {
+          cBox.innerHTML = csts.map(c => `
+            <div class="rounded-xl bg-white border border-emerald-100 px-2.5 py-2 flex items-start justify-between gap-2">
+              <div class="min-w-0 space-y-0.5">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="font-black text-slate-800 tabular">${esc(c.costDate || '-')}</span>
+                  <span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-black text-[10px]">${esc(c.costType)}</span>
+                  <span class="px-1.5 py-0.5 rounded font-black text-[10px] ${billBadge(c.billStatus)}">${esc(c.billStatus || '청구예정')}</span>
+                </div>
+                <div class="text-[11px] font-bold text-slate-600 tabular">
+                  <b class="text-emerald-800">${Number(c.amount || 0).toLocaleString()}원</b>
+                  ${c.jigInfo ? `<span class="ml-1 px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-extrabold text-[10px]">JIG: ${esc(c.jigInfo)}</span>` : ''}
+                  ${c.memo ? `<span class="text-slate-400"> · ${esc(c.memo)}</span>` : ''}
+                </div>
+              </div>
+              ${canEdit ? `<div class="flex items-center gap-1 shrink-0">
+                <button type="button" onclick="openCostModal('${esc(c.costId)}')" class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-bold">수정</button>
+                <button type="button" onclick="deleteCost('${esc(c.costId)}')" class="px-1.5 py-0.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 text-[10px] font-bold">삭제</button>
+              </div>` : ''}
+            </div>
+          `).join('');
+        }
+      }
+
+      // ==================== 모달 5: 샘플 생산 이력 CRUD ====================
+      window.updateSampleCalc = function () {
+        const qty = Number(document.getElementById('smQty').value) || 0;
+        const up = Number(document.getElementById('smUnitPrice').value) || 0;
+        const amt = Math.round(qty * up);
+        document.getElementById('smCalcAmount').textContent = `${amt.toLocaleString()}원`;
+      };
+
+      window.openSampleModal = function (sampleId) {
+        const p = projects.find(x => x.devId === selectedDevId);
+        if (!p) { showToast('먼저 개발 품목을 선택해 주세요.', true); return; }
+        const list = samplesByDevId[p.devId] || [];
+        const ex = sampleId ? list.find(s => s.sampleId === sampleId) : null;
+        document.getElementById('sampleModalTitle').textContent = ex ? `🏭 샘플 생산 이력 수정 (${ex.sampleId})` : '🏭 샘플 생산 이력 등록';
+        document.getElementById('smSampleId').value = ex ? ex.sampleId : '';
+        document.getElementById('smTargetInfo').textContent = `[${p.partNo || '품번미정'}] ${p.partName || ''} · ${p.customer || ''}${p.estPrice ? ' (제출단가 ' + Number(p.estPrice).toLocaleString() + '원)' : ''}`;
+        document.getElementById('smDate').value = ex ? (ex.prodDate || todayYmd()) : todayYmd();
+        document.getElementById('smQty').value = ex ? ex.qty : '';
+        document.getElementById('smUnitPrice').value = ex ? ex.unitPrice : (p.estPrice ? p.estPrice : 0);
+        document.getElementById('smRev').value = ex ? (ex.rev || '') : '';
+        document.getElementById('smMemo').value = ex ? (ex.memo || '') : '';
+        const shouldAuto = !ex && ['견적접수', '도면·공정검토', '견적제출'].includes(p.stage);
+        document.getElementById('smAutoStageWrap').classList.toggle('hidden', !shouldAuto);
+        document.getElementById('smAutoStageSample').checked = shouldAuto;
+        updateSampleCalc();
+        const m = document.getElementById('sampleModal');
+        m.classList.remove('hidden');
+        m.classList.add('flex');
+      };
+
+      window.closeSampleModal = function () {
+        const m = document.getElementById('sampleModal');
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+      };
+
+      window.submitSampleForm = async function (e) {
+        e.preventDefault();
+        const btn = document.getElementById('btnSaveSample');
+        btn.disabled = true;
+        btn.textContent = '저장 중...';
+        try {
+          const res = await postJson({
+            type: 'devSampleSave',
+            record: {
+              devId: selectedDevId,
+              sampleId: document.getElementById('smSampleId').value.trim(),
+              prodDate: document.getElementById('smDate').value,
+              qty: document.getElementById('smQty').value,
+              unitPrice: document.getElementById('smUnitPrice').value,
+              rev: document.getElementById('smRev').value.trim(),
+              memo: document.getElementById('smMemo').value.trim(),
+              autoStageSample: document.getElementById('smAutoStageSample').checked
+            }
+          });
+          if (res && res.ok) {
+            closeSampleModal();
+            showToast(`샘플 생산 이력을 저장했습니다! (가공비 ${Number(res.amount || 0).toLocaleString()}원)`);
+            await loadDevData(selectedDevId);
+          } else {
+            showToast((res && res.error) || '샘플 이력 저장에 실패했습니다.', true);
+          }
+        } catch (err) {
+          showToast('통신 오류가 발생했습니다.', true);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = '샘플 이력 저장';
+        }
+      };
+
+      window.deleteSample = async function (sampleId) {
+        if (!confirm('이 샘플 생산 이력을 삭제할까요?')) return;
+        try {
+          const res = await postJson({ type: 'devSampleDelete', sampleId });
+          if (res && res.ok) {
+            showToast('샘플 생산 이력을 삭제했습니다.');
+            await loadDevData(selectedDevId);
+          } else {
+            showToast((res && res.error) || '삭제에 실패했습니다.', true);
+          }
+        } catch (err) {
+          showToast('통신 오류가 발생했습니다.', true);
+        }
+      };
+
+      // ==================== 모달 6: 개발비 내역 CRUD ====================
+      window.onCostTypeChange = function () {
+        const tp = document.getElementById('cmType').value;
+        if (tp === '개발비 없음') {
+          document.getElementById('cmAmount').value = 0;
+          document.getElementById('cmStatus').value = '해당없음';
+          if (!document.getElementById('cmJig').value) document.getElementById('cmJig').value = '기존 JIG 사용';
+        }
+      };
+
+      window.openCostModal = function (costId) {
+        const p = projects.find(x => x.devId === selectedDevId);
+        if (!p) { showToast('먼저 개발 품목을 선택해 주세요.', true); return; }
+        const list = costsByDevId[p.devId] || [];
+        const ex = costId ? list.find(c => c.costId === costId) : null;
+        document.getElementById('costModalTitle').textContent = ex ? `💵 개발비 내역 수정 (${ex.costId})` : '💵 개발비 내역 등록 (공급가액)';
+        document.getElementById('cmCostId').value = ex ? ex.costId : '';
+        document.getElementById('cmTargetInfo').textContent = `[${p.partNo || '품번미정'}] ${p.partName || ''} · ${p.customer || ''}`;
+        document.getElementById('cmDate').value = ex ? (ex.costDate || todayYmd()) : todayYmd();
+        document.getElementById('cmType').value = ex ? (ex.costType || '신규 개발비') : '신규 개발비';
+        document.getElementById('cmAmount').value = ex ? ex.amount : '';
+        document.getElementById('cmStatus').value = ex ? (ex.billStatus || '청구예정') : '청구예정';
+        document.getElementById('cmJig').value = ex ? (ex.jigInfo || '') : '';
+        document.getElementById('cmMemo').value = ex ? (ex.memo || '') : '';
+        const m = document.getElementById('costModal');
+        m.classList.remove('hidden');
+        m.classList.add('flex');
+      };
+
+      window.closeCostModal = function () {
+        const m = document.getElementById('costModal');
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+      };
+
+      window.submitCostForm = async function (e) {
+        e.preventDefault();
+        const btn = document.getElementById('btnSaveCost');
+        btn.disabled = true;
+        btn.textContent = '저장 중...';
+        try {
+          const res = await postJson({
+            type: 'devCostSave',
+            record: {
+              devId: selectedDevId,
+              costId: document.getElementById('cmCostId').value.trim(),
+              costDate: document.getElementById('cmDate').value,
+              costType: document.getElementById('cmType').value,
+              amount: document.getElementById('cmAmount').value,
+              jigInfo: document.getElementById('cmJig').value.trim(),
+              billStatus: document.getElementById('cmStatus').value,
+              memo: document.getElementById('cmMemo').value.trim()
+            }
+          });
+          if (res && res.ok) {
+            closeCostModal();
+            showToast('개발비 내역을 저장했습니다!');
+            await loadDevData(selectedDevId);
+          } else {
+            showToast((res && res.error) || '개발비 저장에 실패했습니다.', true);
+          }
+        } catch (err) {
+          showToast('통신 오류가 발생했습니다.', true);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = '개발비 저장';
+        }
+      };
+
+      window.deleteCost = async function (costId) {
+        if (!confirm('이 개발비 내역을 삭제할까요?')) return;
+        try {
+          const res = await postJson({ type: 'devCostDelete', costId });
+          if (res && res.ok) {
+            showToast('개발비 내역을 삭제했습니다.');
+            await loadDevData(selectedDevId);
+          } else {
+            showToast((res && res.error) || '삭제에 실패했습니다.', true);
+          }
+        } catch (err) {
+          showToast('통신 오류가 발생했습니다.', true);
+        }
+      };
+
+      // ==================== TAB 2: 연간 개발실적 · 개발비 집계표 (실제 발생일 기준 / VAT별도) ====================
+      function syncAnnualFilters() {
+        const curY = todayYmd().slice(0, 4);
+        const yearSet = new Set([curY, String(Number(curY) - 1)]);
+        Object.values(samplesByDevId).forEach(arr => (arr || []).forEach(s => {
+          const y = String(s.prodDate || '').slice(0, 4);
+          if (/^\d{4}$/.test(y)) yearSet.add(y);
+        }));
+        Object.values(costsByDevId).forEach(arr => (arr || []).forEach(c => {
+          const y = String(c.costDate || '').slice(0, 4);
+          if (/^\d{4}$/.test(y)) yearSet.add(y);
+        }));
+        const sortedYears = Array.from(yearSet).sort((a, b) => b.localeCompare(a));
+        const ySel = document.getElementById('annualYearSelect');
+        const prevY = ySel.value || curY;
+        ySel.innerHTML = sortedYears.map(y => `<option value="${y}">${y}년</option>`).join('') + '<option value="all">전체 누적</option>';
+        ySel.value = (prevY === 'all' || sortedYears.includes(prevY)) ? prevY : curY;
+
+        const cSel = document.getElementById('annualCustomerFilter');
+        const prevC = cSel.value || 'all';
+        cSel.innerHTML = '<option value="all">전체 고객사</option>' +
+          customers.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+        cSel.value = (prevC === 'all' || customers.includes(prevC)) ? prevC : 'all';
+      }
+
+      function computeAnnualRows() {
+        const yearVal = document.getElementById('annualYearSelect').value || todayYmd().slice(0, 4);
+        const custVal = document.getElementById('annualCustomerFilter').value || 'all';
+        const q = (document.getElementById('annualSearchInput').value || '').trim().toLowerCase();
+
+        const rows = [];
+        projects.forEach(p => {
+          if (custVal !== 'all' && p.customer !== custVal) return;
+          if (q) {
+            const hay = `${p.customer} ${p.partNo} ${p.partName} ${p.group} ${p.owner}`.toLowerCase();
+            if (!hay.includes(q)) return;
+          }
+          const allSmps = samplesByDevId[p.devId] || [];
+          const allCsts = costsByDevId[p.devId] || [];
+          const smps = yearVal === 'all' ? allSmps : allSmps.filter(s => String(s.prodDate || '').startsWith(yearVal));
+          const csts = yearVal === 'all' ? allCsts : allCsts.filter(c => String(c.costDate || '').startsWith(yearVal));
+
+          // 실제 샘플 생산 또는 개발비 발생이 있는 품목만 연말 실적 집계에 포함
+          if (smps.length === 0 && csts.length === 0) return;
+
+          const sampleRuns = smps.length;
+          const sampleQty = smps.reduce((s, r) => s + (Number(r.qty) || 0), 0);
+          const procAmt = smps.reduce((s, r) => s + (Number(r.amount) || 0), 0);
+          const devCostAmt = csts.reduce((s, c) => s + (Number(c.amount) || 0), 0);
+          const grandAmt = procAmt + devCostAmt;
+
+          // 대표 적용단가 표기 (회차별 단가가 동일하면 단일 단가, 다르면 평균단가 표기)
+          let unitPriceLabel = '-';
+          let unitPriceNum = 0;
+          if (sampleQty > 0) {
+            const uniqPrices = Array.from(new Set(smps.map(s => Number(s.unitPrice) || 0)));
+            if (uniqPrices.length === 1) {
+              unitPriceNum = uniqPrices[0];
+              unitPriceLabel = `${unitPriceNum.toLocaleString()}원`;
+            } else {
+              unitPriceNum = Math.round(procAmt / sampleQty);
+              unitPriceLabel = `평균 ${unitPriceNum.toLocaleString()}원`;
+            }
+          } else if (p.estPrice) {
+            unitPriceNum = Number(p.estPrice) || 0;
+            unitPriceLabel = `${unitPriceNum.toLocaleString()}원`;
+          }
+
+          const jigs = Array.from(new Set(csts.map(c => c.jigInfo).filter(Boolean)));
+          rows.push({
+            devId: p.devId,
+            customer: p.customer || '-',
+            group: p.group || '-',
+            partName: p.partName || '-',
+            partNo: p.partNo || '-',
+            stage: p.stage || '-',
+            sampleRuns,
+            sampleQty,
+            unitPriceNum,
+            unitPriceLabel,
+            procAmt,
+            devCostAmt,
+            grandAmt,
+            jigText: jigs.join(', ') || '-'
+          });
+        });
+
+        rows.sort((a, b) => a.customer.localeCompare(b.customer) || b.grandAmt - a.grandAmt || a.partName.localeCompare(b.partName));
+        return { yearVal, rows };
+      }
+
+      window.renderAnnualReport = function () {
+        const { yearVal, rows } = computeAnnualRows();
+        const yearLabel = yearVal === 'all' ? '전체 누적' : `${yearVal}년`;
+        document.getElementById('annualReportTitle').textContent = `${yearLabel} 개발실적 · 개발비 연간 집계표`;
+        document.getElementById('annualPrintFooterMeta').textContent = `출력일시: ${todayYmd()} · 세원테크 ERP`;
+
+        const custMap = {};
+        let sumRuns = 0, sumQty = 0, sumProc = 0, sumCost = 0, sumGrand = 0;
+        rows.forEach(r => {
+          sumRuns += r.sampleRuns;
+          sumQty += r.sampleQty;
+          sumProc += r.procAmt;
+          sumCost += r.devCostAmt;
+          sumGrand += r.grandAmt;
+          if (!custMap[r.customer]) custMap[r.customer] = { count: 0, proc: 0, cost: 0, grand: 0 };
+          custMap[r.customer].count++;
+          custMap[r.customer].proc += r.procAmt;
+          custMap[r.customer].cost += r.devCostAmt;
+          custMap[r.customer].grand += r.grandAmt;
+        });
+
+        document.getElementById('annKpiItems').textContent = `${rows.length}건`;
+        document.getElementById('annKpiItemsSub').textContent = `고객사 ${Object.keys(custMap).length}곳`;
+        document.getElementById('annKpiSamples').textContent = `${sumRuns.toLocaleString()}회`;
+        document.getElementById('annKpiSamplesQty').textContent = `총 ${sumQty.toLocaleString()} EA 생산`;
+        document.getElementById('annKpiProcAmt').textContent = `${sumProc.toLocaleString()}원`;
+        document.getElementById('annKpiDevCost').textContent = `${sumCost.toLocaleString()}원`;
+        document.getElementById('annKpiGrandTotal').textContent = `총합계 (가공비+개발비): ${sumGrand.toLocaleString()}원`;
+
+        const cSumBox = document.getElementById('annualCustomerSummary');
+        const cKeys = Object.keys(custMap);
+        cSumBox.innerHTML = cKeys.length === 0 ? '' : cKeys.map(ck => {
+          const info = custMap[ck];
+          return `<div class="px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200 font-bold text-slate-700 tabular">
+            <b class="text-slate-900">${esc(ck)}</b> (${info.count}품목) · 가공비 ${info.proc.toLocaleString()}원 · 개발비 ${info.cost.toLocaleString()}원 · <b class="text-teal-800">계 ${info.grand.toLocaleString()}원</b>
+          </div>`;
+        }).join('');
+
+        const tbody = document.getElementById('annualTbody');
+        const tfoot = document.getElementById('annualTfoot');
+        if (rows.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="13" class="text-center py-12 text-slate-400 font-bold">${esc(yearLabel)} 기간에 등록된 샘플 생산 이력 또는 개발비 내역이 없습니다.<br/><span class="text-[11px] font-medium">상단 [품목별 개발 · 견적 이력] 탭에서 품목 선택 후 [+ 샘플 등록] 또는 [+ 개발비 등록]을 입력하면 이곳에 자동 집계됩니다.</span></td></tr>`;
+          tfoot.innerHTML = '';
+          return;
+        }
+
+        tbody.innerHTML = rows.map((r, idx) => `
+          <tr onclick="jumpToProjectFromAnnual('${esc(r.devId)}')" class="hover:bg-teal-50/50 cursor-pointer transition">
+            <td class="py-2 px-2 text-center border border-slate-200 font-bold text-slate-500">${idx + 1}</td>
+            <td class="py-2 px-2.5 border border-slate-200 font-black text-slate-800">${esc(r.customer)}</td>
+            <td class="py-2 px-2 text-center border border-slate-200 font-bold text-slate-600">${esc(r.group)}</td>
+            <td class="py-2 px-2.5 border border-slate-200 font-black text-slate-900">${esc(r.partName)}</td>
+            <td class="py-2 px-2.5 border border-slate-200 font-bold text-slate-700">${esc(r.partNo)}</td>
+            <td class="py-2 px-2 text-center border border-slate-200 font-extrabold text-[11px] text-slate-700">${esc(r.stage)}</td>
+            <td class="py-2 px-2 text-center border border-slate-200 font-black text-indigo-700">${r.sampleRuns > 0 ? r.sampleRuns + '회' : '-'}</td>
+            <td class="py-2 px-2.5 text-right border border-slate-200 font-bold text-slate-800">${r.sampleQty > 0 ? r.sampleQty.toLocaleString() : '-'}</td>
+            <td class="py-2 px-2.5 text-right border border-slate-200 font-bold text-slate-600">${esc(r.unitPriceLabel)}</td>
+            <td class="py-2 px-2.5 text-right border border-slate-200 font-black text-amber-800">${r.procAmt > 0 ? r.procAmt.toLocaleString() : '-'}</td>
+            <td class="py-2 px-2.5 text-right border border-slate-200 font-black text-emerald-800">${r.devCostAmt > 0 ? r.devCostAmt.toLocaleString() : '-'}</td>
+            <td class="py-2 px-2.5 text-right border border-slate-200 font-black text-slate-950 bg-slate-50/70">${r.grandAmt.toLocaleString()}</td>
+            <td class="py-2 px-2 text-center border border-slate-200 font-bold text-slate-600 text-[11px]">${esc(r.jigText)}</td>
+          </tr>
+        `).join('');
+
+        tfoot.innerHTML = `
+          <tr class="bg-slate-900 text-white font-black tabular">
+            <td colspan="6" class="py-2.5 px-3 text-center border border-slate-800">합 계 (${rows.length}개 품목 · 공급가액 / 부가세 별도)</td>
+            <td class="py-2.5 px-2 text-center border border-slate-800 text-indigo-200">${sumRuns.toLocaleString()}회</td>
+            <td class="py-2.5 px-2.5 text-right border border-slate-800">${sumQty.toLocaleString()}</td>
+            <td class="py-2.5 px-2.5 text-right border border-slate-800 text-slate-400">-</td>
+            <td class="py-2.5 px-2.5 text-right border border-slate-800 text-amber-300">${sumProc.toLocaleString()}</td>
+            <td class="py-2.5 px-2.5 text-right border border-slate-800 text-emerald-300">${sumCost.toLocaleString()}</td>
+            <td class="py-2.5 px-2.5 text-right border border-slate-800 text-teal-300">${sumGrand.toLocaleString()}</td>
+            <td class="py-2.5 px-2 text-center border border-slate-800 text-slate-400">-</td>
+          </tr>
+        `;
+      };
+
+      window.printAnnualReport = function () {
+        if (activeMainTab !== 'annual') switchMainTab('annual');
+        window.print();
+      };
+
+      window.saveAnnualPdfToNas = async function () {
+        if (!window.SEWON_PDF) { showToast('PDF 모듈이 로드되지 않았습니다.', true); return; }
+        const yearVal = document.getElementById('annualYearSelect').value || todayYmd().slice(0, 4);
+        const yearLabel = yearVal === 'all' ? '전체누적' : `${yearVal}년`;
+        await window.SEWON_PDF.saveElementAsPdf({
+          element: document.getElementById('annualPrintArea'),
+          fileName: `${yearLabel}_개발실적_개발비_집계표.pdf`,
+          orientation: 'landscape',
+          margin: 6,
+          category: '개발실적',
+          subFolder: '연간개발실적보고서',
+          useConfigRoute: false,
+          sourceMenu: 'dev_history',
+          sourceLabel: '연간 개발실적 집계표',
+          memo: `${yearLabel} 개발실적·개발비 연간 집계 보고서 (공급가액 기준)`
+        });
+      };
+
+      window.exportAnnualCsv = function () {
+        const { yearVal, rows } = computeAnnualRows();
+        if (rows.length === 0) { showToast('내보낼 집계 데이터가 없습니다.', true); return; }
+        const headers = ['NO', '고객사', '제품군', '품명', '품번', '진행단계', '샘플대응횟수', '샘플총수량(EA)', '적용단가(원)', '가공비(원)', '개발비(원)', '합계(가공+개발)', 'JIG현황'];
+        const csvEsc = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+        const lines = [headers.map(csvEsc).join(',')];
+        rows.forEach((r, idx) => {
+          lines.push([
+            idx + 1, r.customer, r.group, r.partName, r.partNo, r.stage,
+            r.sampleRuns, r.sampleQty, r.unitPriceNum, r.procAmt, r.devCostAmt, r.grandAmt, r.jigText
+          ].map(csvEsc).join(','));
+        });
+        const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        const yearLabel = yearVal === 'all' ? '전체누적' : `${yearVal}년`;
+        a.href = url;
+        a.download = `세원테크_${yearLabel}_개발실적_집계표.csv`;
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 500);
+      };
+
       // ==================== 전체 데이터 조회 ====================
       window.loadDevData = async function (keepSelectedId) {
         document.getElementById('syncBadge').textContent = '불러오는 중...';
@@ -1292,19 +2110,25 @@
           if (!res || !res.ok || !Array.isArray(res.projects)) {
             document.getElementById('syncBadge').textContent = 'Code.gs 배포 필요';
             const b = document.getElementById('infoBanner');
-            b.className = 'rounded-2xl border px-4 py-3 text-xs font-bold bg-amber-50 border-amber-300 text-amber-950';
+            b.className = 'no-print rounded-2xl border px-4 py-3 text-xs font-bold bg-amber-50 border-amber-300 text-amber-950';
             b.innerHTML = '⚠️ Google Apps Script에 <code>devList</code> API가 아직 배포되지 않았습니다. 최신 <b>Code.gs 새 버전 배포</b> 후 새로고침하시면 개발·견적 이력이 자동 연동됩니다.';
             b.classList.remove('hidden');
             projects = [];
             logsByDevId = {};
+            samplesByDevId = {};
+            costsByDevId = {};
             renderKpis();
             renderStageFilterBar();
             renderProjectList();
             renderDetailPanel();
+            syncAnnualFilters();
+            renderAnnualReport();
             return;
           }
           projects = res.projects;
           logsByDevId = res.logsByDevId || {};
+          samplesByDevId = res.samplesByDevId || {};
+          costsByDevId = res.costsByDevId || {};
           if (Array.isArray(res.customers) && res.customers.length) customers = res.customers;
 
           if (keepSelectedId && projects.some(p => p.devId === keepSelectedId)) {
@@ -1313,13 +2137,21 @@
             selectedDevId = projects.length > 0 ? projects[0].devId : '';
           }
 
+          const activeAnnualCount = projects.filter(p =>
+            (samplesByDevId[p.devId] && samplesByDevId[p.devId].length > 0) ||
+            (costsByDevId[p.devId] && costsByDevId[p.devId].length > 0)
+          ).length;
+          document.getElementById('annualTabBadge').textContent = `${activeAnnualCount}건`;
+
           document.getElementById('infoBanner').classList.add('hidden');
           document.getElementById('syncBadge').textContent = `시트·NAS 연동됨 (${projects.length}건)`;
           syncCustomerDropdown();
+          syncAnnualFilters();
           renderKpis();
           renderStageFilterBar();
           renderProjectList();
           renderDetailPanel();
+          renderAnnualReport();
         } catch (err) {
           document.getElementById('syncBadge').textContent = '연결 오류';
           showToast('개발·견적 이력 조회 중 오류가 발생했습니다.', true);

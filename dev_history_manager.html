@@ -224,7 +224,7 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label class="block font-extrabold text-slate-700 mb-1">제품군</label>
             <select id="pmGroup" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold bg-slate-50">
@@ -248,11 +248,6 @@
               <option value="미채택">미채택</option>
             </select>
           </div>
-          <div>
-            <label class="block font-extrabold text-slate-700 mb-1">예상(제출) 단가(원)</label>
-            <input id="pmEstPrice" type="number" min="0" step="1" placeholder="예: 4200"
-              class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold tabular focus:outline-none focus:border-teal-500" />
-          </div>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -266,6 +261,10 @@
             <input id="pmMemo" type="text" placeholder="예: 월 예상 물량 2,000EA"
               class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold focus:outline-none focus:border-teal-500" />
           </div>
+        </div>
+
+        <div class="rounded-xl bg-amber-50/70 border border-amber-200 px-3 py-2 text-[11px] font-bold text-amber-900">
+          💰 제출 단가는 최초 접수 시 입력하지 않고, 추후 <b>「견적제출」</b> 단계 전환 또는 <b>「💰 견적서」</b> 이력 등록 시 입력합니다.
         </div>
 
         <div class="rounded-xl bg-indigo-50 border border-indigo-200 px-3 py-2 text-[11px] font-bold text-indigo-950">
@@ -294,6 +293,21 @@
         <div>
           <label class="block font-extrabold text-slate-700 mb-1.5">이력 구분 (8종) *</label>
           <div id="emCatPicker" class="grid grid-cols-2 sm:grid-cols-4 gap-1.5"></div>
+        </div>
+
+        <!-- 견적서 선택 시 노출: 제출단가 입력 & 자동 단계전환 -->
+        <div id="emQuotePriceWrap" class="hidden rounded-xl bg-amber-50 border border-amber-300 p-3 space-y-2">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-end">
+            <div>
+              <label class="block font-black text-amber-900 mb-1">💰 제출 단가 (원)</label>
+              <input id="emQuotePrice" type="number" min="0" step="1" placeholder="예: 4200"
+                class="w-full border border-amber-300 bg-white rounded-xl px-3 py-2 font-black tabular focus:outline-none focus:border-amber-600" />
+            </div>
+            <label class="flex items-center gap-2 pb-2 cursor-pointer font-extrabold text-amber-950">
+              <input id="emAutoStageQuote" type="checkbox" checked class="w-4 h-4 accent-amber-600 rounded" />
+              <span>진행단계도 「견적제출」로 전환</span>
+            </label>
+          </div>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -416,6 +430,43 @@
         <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
           <button type="button" onclick="closeTransferModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold">취소</button>
           <button type="submit" id="btnSubmitTransfer" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black shadow-sm">품목마스터 등록</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== 모달 4: 견적제출 (제출 단가 입력) ==================== -->
+  <div id="quoteSubmitModal" class="hidden fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs items-center justify-center p-3 sm:p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-md overflow-hidden">
+      <div class="px-5 py-3.5 bg-amber-700 text-white flex items-center justify-between">
+        <h3 id="qsModalTitle" class="text-sm font-black">💰 견적제출 단가 등록</h3>
+        <button type="button" onclick="closeQuoteSubmitModal()" class="text-amber-200 hover:text-white text-xl font-black leading-none">&times;</button>
+      </div>
+      <form onsubmit="submitQuoteSubmitForm(event)" class="p-5 space-y-3 text-xs">
+        <div id="qsTargetInfo" class="rounded-xl bg-amber-50 border border-amber-200 p-3 text-amber-950 font-bold"></div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">제출 단가 (원) *</label>
+            <input id="qsPrice" type="number" min="0" step="1" required placeholder="예: 4200"
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 font-black tabular focus:outline-none focus:border-amber-500" />
+          </div>
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">견적 제출일 *</label>
+            <input id="qsDate" type="date" required
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold focus:outline-none focus:border-amber-500" />
+          </div>
+        </div>
+        <div>
+          <label class="block font-extrabold text-slate-700 mb-1">견적 비고 / 조건 (선택)</label>
+          <input id="qsMemo" type="text" placeholder="예: 1차 견적 회신 · VAT 별도 · 월 2,000EA 기준"
+            class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold focus:outline-none focus:border-amber-500" />
+        </div>
+        <div class="text-[11px] font-bold text-slate-500">
+          ※ 저장 시 진행단계가 <b>「견적제출」</b>로 전환되고, 입력한 단가가 타임라인에도 자동 기록됩니다. (견적서 PDF 첨부는 <b>[+ 이력 / 파일 추가 → 💰 견적서]</b>에서도 함께 등록 가능합니다.)
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" onclick="closeQuoteSubmitModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold">취소</button>
+          <button type="submit" id="btnSubmitQuote" class="px-5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-black shadow-sm">견적제출 저장</button>
         </div>
       </form>
     </div>
@@ -680,7 +731,7 @@
         document.getElementById('detTitle').textContent = `${p.partNo ? '[' + p.partNo + '] ' : ''}${p.partName || ''}`;
         document.getElementById('detMetaLine').innerHTML = `
           <span>접수일: <b class="text-slate-800">${esc(p.regDate || '-')}</b></span>
-          <span>예상단가: <b class="text-slate-800">${p.estPrice ? Number(p.estPrice).toLocaleString() + '원' : '-'}</b></span>
+          <span>제출단가: <b class="${p.estPrice ? 'text-amber-700' : 'text-slate-400'}">${p.estPrice ? Number(p.estPrice).toLocaleString() + '원' : '미제출'}</b></span>
           <span>담당자: <b class="text-slate-800">${esc(p.owner || '-')}</b></span>
           <span>최근수정: <b class="text-slate-700">${esc(p.updatedAt || '-')}</b></span>
         `;
@@ -804,9 +855,68 @@
         copyUncPath(p.nasFolder || `개발실적/${(p.regDate || todayYmd()).slice(0, 4)}/${p.partNo}_${p.partName}`);
       };
 
+      window.openQuoteSubmitModal = function () {
+        const p = projects.find(x => x.devId === selectedDevId);
+        if (!p) return;
+        document.getElementById('qsModalTitle').textContent = p.estPrice ? '💰 제출 단가 수정 (견적제출)' : '💰 견적제출 단가 등록';
+        document.getElementById('qsTargetInfo').textContent = `[${p.partNo || '품번미정'}] ${p.partName || ''} · ${p.customer || ''}`;
+        document.getElementById('qsPrice').value = p.estPrice ? p.estPrice : '';
+        document.getElementById('qsDate').value = todayYmd();
+        document.getElementById('qsMemo').value = '';
+        const m = document.getElementById('quoteSubmitModal');
+        m.classList.remove('hidden');
+        m.classList.add('flex');
+        setTimeout(() => document.getElementById('qsPrice').focus(), 40);
+      };
+
+      window.closeQuoteSubmitModal = function () {
+        const m = document.getElementById('quoteSubmitModal');
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+      };
+
+      window.submitQuoteSubmitForm = async function (e) {
+        e.preventDefault();
+        const p = projects.find(x => x.devId === selectedDevId);
+        if (!p) return;
+        const estPrice = Number(document.getElementById('qsPrice').value) || 0;
+        const quoteDate = document.getElementById('qsDate').value || todayYmd();
+        const reason = document.getElementById('qsMemo').value.trim();
+        const btn = document.getElementById('btnSubmitQuote');
+        btn.disabled = true;
+        btn.textContent = '저장 중...';
+        try {
+          const res = await postJson({
+            type: 'devProjectStage',
+            devId: p.devId,
+            stage: '견적제출',
+            estPrice,
+            quoteDate,
+            reason
+          });
+          if (res && res.ok) {
+            closeQuoteSubmitModal();
+            showToast(`견적제출 단가(${estPrice.toLocaleString()}원)를 저장했습니다!`);
+            await loadDevData(p.devId);
+          } else {
+            showToast((res && res.error) || '견적제출 저장에 실패했습니다.', true);
+          }
+        } catch (err) {
+          showToast('통신 오류가 발생했습니다.', true);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = '견적제출 저장';
+        }
+      };
+
       window.quickChangeStage = async function (nextStage) {
         const p = projects.find(x => x.devId === selectedDevId);
-        if (!p || p.stage === nextStage) return;
+        if (!p) return;
+        if (nextStage === '견적제출') {
+          openQuoteSubmitModal();
+          return;
+        }
+        if (p.stage === nextStage) return;
         let reason = '';
         if (nextStage === '보류' || nextStage === '미채택') {
           const inp = prompt(`[${p.partNo || p.partName}] 단계를 「${nextStage}」로 변경합니다.\n사유를 입력하면 타임라인에 자동 기록됩니다 (선택 입력):`, '');
@@ -845,7 +955,6 @@
         document.getElementById('pmPartName').value = p ? p.partName : '';
         document.getElementById('pmGroup').value = p ? (p.group || '신규아이템') : 'SKIRT';
         document.getElementById('pmStage').value = p ? (p.stage || '견적접수') : '견적접수';
-        document.getElementById('pmEstPrice').value = p && p.estPrice ? p.estPrice : '';
         document.getElementById('pmOwner').value = p ? (p.owner || '') : (me ? `${me.name}${me.title ? ' ' + me.title : ''}` : '');
         document.getElementById('pmMemo').value = p ? (p.memo || '') : '';
         updatePmFolderPreview();
@@ -871,7 +980,6 @@
           partName: document.getElementById('pmPartName').value.trim(),
           group: document.getElementById('pmGroup').value,
           stage: document.getElementById('pmStage').value,
-          estPrice: document.getElementById('pmEstPrice').value,
           owner: document.getElementById('pmOwner').value.trim(),
           memo: document.getElementById('pmMemo').value.trim()
         };
@@ -922,6 +1030,17 @@
             act ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
           }">${c.icon} ${esc(c.key)}</button>`;
         }).join('');
+        const qWrap = document.getElementById('emQuotePriceWrap');
+        if (qWrap) {
+          if (catKey === '견적서') {
+            qWrap.classList.remove('hidden');
+            const curP = projects.find(x => x.devId === selectedDevId);
+            const qpInp = document.getElementById('emQuotePrice');
+            if (curP && curP.estPrice && !qpInp.value) qpInp.value = curP.estPrice;
+          } else {
+            qWrap.classList.add('hidden');
+          }
+        }
       }
       window._pickEmCat = selectEmCat;
 
@@ -967,6 +1086,7 @@
 
       window.openEntryModal = function (entryId) {
         if (!selectedDevId) { showToast('먼저 개발 품목을 선택해 주세요.', true); return; }
+        const curP = projects.find(x => x.devId === selectedDevId);
         const logs = logsByDevId[selectedDevId] || [];
         const existing = entryId ? logs.find(l => l.entryId === entryId) : null;
         document.getElementById('entryModalTitle').textContent = existing ? `📎 이력 수정 (${existing.entryId})` : '📎 이력 · 첨부파일 추가';
@@ -975,6 +1095,8 @@
         document.getElementById('emRev').value = existing ? (existing.rev || '') : '';
         document.getElementById('emTitle').value = existing ? (existing.title || '') : '';
         document.getElementById('emContent').value = existing ? (existing.content || '') : '';
+        document.getElementById('emQuotePrice').value = curP && curP.estPrice ? curP.estPrice : '';
+        document.getElementById('emAutoStageQuote').checked = !!(curP && ['견적접수', '도면·공정검토'].includes(curP.stage));
         document.getElementById('emFileInput').value = '';
         document.getElementById('emProgressBox').classList.add('hidden');
         selectEmCat(existing ? (existing.category || '메일접수') : '메일접수');
@@ -1024,16 +1146,21 @@
               base64Data: await readFileBase64(f)
             });
           }
+          const cat = document.getElementById('emCategory').value;
+          const quotePriceVal = cat === '견적서' ? document.getElementById('emQuotePrice').value.trim() : '';
+          const autoStageQuote = cat === '견적서' && document.getElementById('emAutoStageQuote').checked;
           const res = await postJson({
             type: 'devEntrySave',
             record: {
               devId: selectedDevId,
               entryId: document.getElementById('emEntryId').value.trim(),
               entryDate: document.getElementById('emDate').value,
-              category: document.getElementById('emCategory').value,
+              category: cat,
               rev: document.getElementById('emRev').value.trim(),
               title: document.getElementById('emTitle').value.trim(),
               content: document.getElementById('emContent').value.trim(),
+              quotePrice: quotePriceVal,
+              autoStageQuote,
               keepAttachments: emKeepAttachments,
               newFiles: encodedFiles
             }

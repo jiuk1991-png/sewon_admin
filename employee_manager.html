@@ -577,6 +577,17 @@
           </div>
         </div>
 
+        <!-- 현장관리자 전용 직급 선택 (주임 / 반장 / 조장) -->
+        <div id="fwRankWrap" class="hidden rounded-xl bg-teal-50 border border-teal-200 p-3">
+          <label class="block font-black text-teal-900 mb-1.5">👑 현장관리자 직급 *</label>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" data-fw-rank="주임" onclick="selectFwRank('주임')" class="fw-rank-btn px-3 py-2 rounded-xl border border-teal-300 bg-white font-black text-slate-800 hover:bg-teal-100/60 transition">주임</button>
+            <button type="button" data-fw-rank="반장" onclick="selectFwRank('반장')" class="fw-rank-btn px-3 py-2 rounded-xl border border-teal-300 bg-white font-black text-slate-800 hover:bg-teal-100/60 transition">반장</button>
+            <button type="button" data-fw-rank="조장" onclick="selectFwRank('조장')" class="fw-rank-btn px-3 py-2 rounded-xl border border-teal-300 bg-white font-black text-slate-800 hover:bg-teal-100/60 transition">조장</button>
+          </div>
+          <input type="hidden" id="fwRank" value="" />
+        </div>
+
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label class="block font-extrabold text-slate-700 mb-1">성명 *</label>
@@ -1231,7 +1242,7 @@
           if (fwGroupFilter === '앤트산업' && !(w.workerType === '용역' && w.agency === '앤트산업')) return false;
           if (lineF !== 'all' && w.line !== lineF) return false;
           if (q) {
-            const hay = `${w.workerId} ${w.workerType} ${w.agency} ${w.name} ${w.shift} ${w.line} ${w.phone} ${w.memo}`.toLowerCase();
+            const hay = `${w.workerId} ${w.workerType} ${w.rank || ''} ${w.agency} ${w.name} ${w.shift} ${w.line} ${w.phone} ${w.memo}`.toLowerCase();
             if (!hay.includes(q)) return false;
           }
           return true;
@@ -1265,7 +1276,9 @@
             <td class="py-2.5 px-3 font-black text-slate-500 tabular whitespace-nowrap">${esc(w.workerId)}</td>
             <td class="py-2.5 px-3 text-center whitespace-nowrap">${typeBadge(w)}</td>
             <td class="py-2.5 px-3 text-center whitespace-nowrap">${agencyBadge(w)}</td>
-            <td class="py-2.5 px-3 font-black text-slate-900 whitespace-nowrap">${esc(w.name)}</td>
+            <td class="py-2.5 px-3 font-black text-slate-900 whitespace-nowrap">
+              ${esc(w.name)}${w.workerType === '현장관리자' && w.rank ? ` <span class="ml-1 px-1.5 py-0.5 rounded bg-teal-50 border border-teal-200 text-teal-800 font-black text-[10px]">${esc(w.rank)}</span>` : ''}
+            </td>
             <td class="py-2.5 px-3 text-center whitespace-nowrap">
               <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-extrabold text-[10px]">${esc(w.shift || '주간')}</span>
               <span class="ml-1 font-bold text-slate-600">${esc(w.line || '공통')}</span>
@@ -1288,6 +1301,16 @@
         `).join('');
       };
 
+      window.selectFwRank = function (rankVal) {
+        document.getElementById('fwRank').value = rankVal || '';
+        document.querySelectorAll('[data-fw-rank]').forEach(btn => {
+          const isAct = btn.dataset.fwRank === rankVal;
+          btn.className = isAct
+            ? 'fw-rank-btn px-3 py-2 rounded-xl border border-teal-700 bg-teal-700 font-black text-white shadow-xs transition'
+            : 'fw-rank-btn px-3 py-2 rounded-xl border border-teal-300 bg-white font-black text-slate-800 hover:bg-teal-100/60 transition';
+        });
+      };
+
       window.selectFwPreset = function (workerType, agency) {
         document.getElementById('fwWorkerType').value = workerType;
         document.getElementById('fwAgency').value = agency;
@@ -1295,6 +1318,15 @@
         document.querySelectorAll('[data-fw-preset]').forEach(btn => {
           btn.classList.toggle('active', btn.dataset.fwPreset === key);
         });
+        const rankWrap = document.getElementById('fwRankWrap');
+        if (workerType === '현장관리자') {
+          rankWrap.classList.remove('hidden');
+          const curRank = document.getElementById('fwRank').value;
+          selectFwRank(curRank || '주임');
+        } else {
+          rankWrap.classList.add('hidden');
+          selectFwRank('');
+        }
       };
 
       window.openFwModal = function (workerId, quickRetire) {
@@ -1311,9 +1343,11 @@
         document.getElementById('fwLine').value = existing ? (existing.line || 'SKIRT') : 'SKIRT';
         document.getElementById('fwPhone').value = existing ? (existing.phone || '') : '';
         document.getElementById('fwMemo').value = existing ? (existing.memo || '') : '';
+        document.getElementById('fwRank').value = existing && existing.rank ? existing.rank : '';
 
         if (existing) {
           selectFwPreset(existing.workerType || '현장직원', existing.workerType === '용역' ? (existing.agency || '서호개발') : '세원테크');
+          if (existing.workerType === '현장관리자') selectFwRank(existing.rank || '주임');
         } else if (fwGroupFilter === '서호개발') {
           selectFwPreset('용역', '서호개발');
         } else if (fwGroupFilter === '앤트산업') {
@@ -1340,6 +1374,7 @@
         const origWorkerId = document.getElementById('fwOrigId').value.trim();
         const workerType = document.getElementById('fwWorkerType').value;
         const agency = document.getElementById('fwAgency').value;
+        const rank = workerType === '현장관리자' ? document.getElementById('fwRank').value.trim() : '';
         const name = document.getElementById('fwName').value.trim();
         const joinDate = document.getElementById('fwJoinDate').value;
         const leaveDate = document.getElementById('fwLeaveDate').value;
@@ -1353,6 +1388,10 @@
           showToast('성명과 입사(투입)일은 필수입니다.', true);
           return;
         }
+        if (workerType === '현장관리자' && !rank) {
+          showToast('현장관리자 직급(주임/반장/조장)을 선택해 주세요.', true);
+          return;
+        }
 
         const btn = document.getElementById('btnSaveFw');
         btn.disabled = true;
@@ -1360,11 +1399,11 @@
         try {
           const res = await postJson({
             type: 'fieldWorkerSave',
-            record: { origWorkerId, workerType, agency, name, joinDate, leaveDate, status, shift, line, phone, memo }
+            record: { origWorkerId, workerType, rank, agency, name, joinDate, leaveDate, status, shift, line, phone, memo }
           });
           if (res && res.ok) {
             closeFwModal();
-            showToast(`[${name}] 현장 인원 정보를 저장했습니다.`);
+            showToast(`[${name}${rank ? ' ' + rank : ''}] 현장 인원 정보를 저장했습니다.`);
             trendLoadedOnce = false;
             loadFieldWorkers();
           } else {

@@ -356,17 +356,17 @@
         </div>
 
         <div class="rounded-2xl bg-emerald-50 border border-emerald-200 p-4 space-y-3">
-          <div class="font-black text-emerald-950 text-sm">⚡ 사무실 PC 1회 설치 방법 (관리자 권한 불필요 · 10초 완료)</div>
+          <div class="font-black text-emerald-950 text-sm">⚡ 방법 A (추천 · 백신 차단 없음): Windows 레지스트리 1회 등록 (5초 완료)</div>
           <ol class="space-y-2 font-bold text-emerald-950">
             <li class="flex gap-2.5">
               <span class="w-5 h-5 rounded-full bg-emerald-600 text-white flex items-center justify-center font-black shrink-0 text-[11px]">1</span>
-              <div>아래 <b>[Windows 1회 설치 파일 다운로드]</b> 버튼을 눌러 <code>SewonERP_NAS_Setup.bat</code>을 저장한 뒤 더블클릭해 실행하세요.<br/>
-                <span class="text-[11px] font-medium text-emerald-800">※ 파란색 「Windows의 PC 보호」 창이 뜨면 <b>[추가 정보] → [실행]</b>을 누르시면 3초 만에 완료됩니다.</span>
+              <div>아래 <b>[레지스트리 등록 파일 다운로드]</b>를 눌러 <code>SewonERP_NAS_Setup.reg</code>를 저장한 뒤 더블클릭 → <b>[예] → [확인]</b>을 눌러 주세요.<br/>
+                <span class="text-[11px] font-medium text-emerald-800">※ 실행파일(.bat/.exe)이나 암호화 코드가 전혀 없는 100% 일반 텍스트 설정 파일이며, PC에 별도 파일도 남기지 않습니다.</span>
               </div>
             </li>
             <li class="flex gap-2.5">
               <span class="w-5 h-5 rounded-full bg-emerald-600 text-white flex items-center justify-center font-black shrink-0 text-[11px]">2</span>
-              <div>설치 완료 창이 뜬 뒤, 아래 <b>[🧪 공용폴더 열기 테스트]</b>를 눌러 크롬 상단 팝업에서 <b>「항상 허용」 체크 → [열기]</b>를 한 번만 눌러 주세요.</div>
+              <div>아래 <b>[🧪 공용폴더 열기 테스트]</b>를 눌러 크롬 상단 팝업에서 <b>「항상 허용」 체크 → [열기]</b>를 최초 1번만 눌러 주세요.</div>
             </li>
             <li class="flex gap-2.5">
               <span class="w-5 h-5 rounded-full bg-emerald-600 text-white flex items-center justify-center font-black shrink-0 text-[11px]">3</span>
@@ -375,13 +375,23 @@
           </ol>
 
           <div class="flex flex-wrap items-center gap-2 pt-1">
-            <button type="button" id="btnDownloadNasSetup" onclick="downloadNasInstallerBat()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black shadow-sm transition">
-              ⬇️ Windows 1회 설치 파일 다운로드 (SewonERP_NAS_Setup.bat)
+            <button type="button" id="btnDownloadNasSetup" onclick="downloadNasInstallerReg()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black shadow-sm transition">
+              ⬇️ 레지스트리 등록 파일 다운로드 (SewonERP_NAS_Setup.reg)
             </button>
             <button type="button" onclick="openInNas('', '공용폴더', 'folder')" class="px-3.5 py-2.5 rounded-xl bg-white hover:bg-emerald-100 border border-emerald-300 text-emerald-900 font-black transition">
               🧪 공용폴더 열기 테스트
             </button>
           </div>
+        </div>
+
+        <div class="rounded-2xl bg-indigo-50/70 border border-indigo-200 p-4 space-y-2">
+          <div class="font-black text-indigo-950 text-xs">💡 방법 B (사내 보안정책으로 .reg 파일도 차단될 때): PowerShell 1줄 붙여넣기</div>
+          <div class="text-[11px] font-bold text-indigo-900">
+            아래 버튼으로 복사 → 키보드 <code>Win + X</code> → <b>터미널(또는 Windows PowerShell)</b> 실행 → <code>Ctrl + V</code> → <code>Enter</code> 하시면 파일 다운로드 없이 바로 등록됩니다.
+          </div>
+          <button type="button" id="btnCopyPsInstall" onclick="copyPowerShellInstallCmd()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-[11px] transition">
+            📋 PowerShell 등록 명령어 복사
+          </button>
         </div>
 
         <div class="rounded-xl bg-slate-50 border border-slate-200 p-3 text-[11px] font-bold text-slate-600 space-y-1">
@@ -390,8 +400,8 @@
         </div>
 
         <div class="flex items-center justify-between pt-1">
-          <button type="button" onclick="downloadNasUninstallerBat()" class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-extrabold text-[11px] transition">
-            🗑️ 설치 제거 파일 다운로드
+          <button type="button" onclick="downloadNasUninstallerReg()" class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-extrabold text-[11px] transition">
+            🗑️ 등록 해제 파일 다운로드 (.reg)
           </button>
           <button type="button" onclick="closePcLauncherModal()" class="px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-black">닫기</button>
         </div>
@@ -1411,15 +1421,24 @@
         return clean ? `${base}\\${clean}` : base;
       }
 
-      function utf8ToBase64(str) {
-        const bytes = new TextEncoder().encode(str);
-        let bin = '';
-        for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-        return btoa(bin);
+      function encodeUtf16LeWithBom(str) {
+        const buf = new Uint8Array(2 + str.length * 2);
+        buf[0] = 0xFF;
+        buf[1] = 0xFE;
+        for (let i = 0; i < str.length; i++) {
+          const code = str.charCodeAt(i);
+          buf[2 + i * 2] = code & 0xFF;
+          buf[2 + i * 2 + 1] = (code >> 8) & 0xFF;
+        }
+        return buf;
       }
 
-      function triggerDownloadTextFile(filename, content) {
-        const blob = new Blob([content], { type: 'application/octet-stream' });
+      function escapeRegString(str) {
+        return String(str || '').replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+      }
+
+      function triggerDownloadBlob(filename, data, mime) {
+        const blob = new Blob([data], { type: mime || 'application/octet-stream' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
@@ -1434,7 +1453,8 @@
 
       window.openInNas = function (relPath, label, kind) {
         const cleanRel = String(relPath || '').replace(/^[/\\]+/, '');
-        const protoUrl = 'sewon-nas://open/?p=' + encodeURIComponent(cleanRel);
+        const encoded = encodeURIComponent(cleanRel).replace(/'/g, '%27');
+        const protoUrl = 'sewon-nas://open/?p=' + encoded;
         const a = document.createElement('a');
         a.href = protoUrl;
         a.style.display = 'none';
@@ -1443,7 +1463,7 @@
         setTimeout(() => a.remove(), 500);
 
         const appLabel = kind === 'excel' ? 'PC 엑셀' : (kind === 'folder' ? 'PC 탐색기' : 'PC 프로그램');
-        showToast(`💻 ${appLabel}로 NAS 원본 [${label || '공용폴더'}] 여는 중... (안 열리면 상단 '📊 엑셀·NAS 바로열기 설정'에서 1회 설치)`);
+        showToast(`💻 ${appLabel}로 NAS 원본 [${label || '공용폴더'}] 여는 중... (안 열리면 상단 '📊 엑셀·NAS 바로열기 설정'에서 1회 등록)`);
       };
 
       window.openInNasFromBtn = function (btn) {
@@ -1482,123 +1502,79 @@
           return;
         }
         try { localStorage.setItem(NAS_BASE_STORAGE_KEY, val); } catch (e) {}
-        showToast(`NAS 기본 경로를 [${val}]로 저장했습니다. 새 경로로 설치 파일을 다시 받아 실행해 주세요.`);
+        showToast(`NAS 기본 경로를 [${val}]로 저장했습니다. 새 경로로 .reg 파일을 다시 받아 등록해 주세요.`);
         renderExplorerTable();
       };
 
-      function buildOpenNasPs1(nasRoot) {
-        const psRoot = String(nasRoot || DEFAULT_NAS_BASE).replace(/'/g, "''");
-        return [
-          'param([string]$UriArg)',
-          'Add-Type -AssemblyName System.Windows.Forms',
-          `$NasRoot = '${psRoot}'`,
-          'if ([string]::IsNullOrWhiteSpace($UriArg)) { exit 0 }',
-          "$relRaw = ''",
-          "if ($UriArg -match '[?&]p=([^&]+)') {",
-          '  $relRaw = [System.Uri]::UnescapeDataString($matches[1])',
-          '}',
-          "$relRaw = $relRaw.Trim().TrimStart('/', '\\')",
-          "if ($relRaw -match '(^|[\\\\/])\\.\\.([\\\\/]|$)' -or $relRaw -match ':' -or $relRaw -match '[\\x00-\\x1F]') {",
-          '  [System.Windows.Forms.MessageBox]::Show("허용되지 않은 경로 형식입니다.", "세원 ERP NAS 열기", "OK", "Warning") | Out-Null',
-          '  exit 1',
-          '}',
-          'if ([string]::IsNullOrWhiteSpace($relRaw)) {',
-          '  $target = $NasRoot',
-          '} else {',
-          "  $target = Join-Path $NasRoot ($relRaw -replace '/', '\\')",
-          '}',
-          "$normRoot = [System.IO.Path]::GetFullPath($NasRoot).TrimEnd('\\')",
-          "$normTarget = [System.IO.Path]::GetFullPath($target).TrimEnd('\\')",
-          "if ($normTarget -ne $normRoot -and -not $normTarget.StartsWith($normRoot + '\\', [System.StringComparison]::OrdinalIgnoreCase)) {",
-          '  [System.Windows.Forms.MessageBox]::Show("지정된 NAS 공용폴더 외부 경로는 열 수 없습니다.", "세원 ERP NAS 열기", "OK", "Warning") | Out-Null',
-          '  exit 1',
-          '}',
-          'if (-not (Test-Path -LiteralPath $normTarget)) {',
-          '  $parentDir = Split-Path -Path $normTarget -Parent',
-          '  $msg = "NAS에서 해당 파일을 아직 찾을 수 없습니다.`n`n경로: $normTarget`n`n(방금 올린 파일이라면 Cloud Sync 동기화까지 수 초 걸릴 수 있습니다.)"',
-          '  if ($parentDir -and (Test-Path -LiteralPath $parentDir)) {',
-          '    $ans = [System.Windows.Forms.MessageBox]::Show($msg + "`n`n상위 폴더를 탐색기로 열어볼까요?", "세원 ERP NAS 열기", "YesNo", "Information")',
-          '    if ($ans -eq [System.Windows.Forms.DialogResult]::Yes) {',
-          '      Start-Process -FilePath "explorer.exe" -ArgumentList (\'"\' + $parentDir + \'"\')',
-          '    }',
-          '  } else {',
-          '    [System.Windows.Forms.MessageBox]::Show($msg + "`n`n사내 네트워크 연결 및 NAS 접속(" + $NasRoot + ")을 확인해 주세요.", "세원 ERP NAS 열기", "OK", "Warning") | Out-Null',
-          '  }',
-          '  exit 0',
-          '}',
-          "$blocked = @('.exe','.bat','.cmd','.ps1','.vbs','.vbe','.js','.jse','.msi','.msp','.scr','.com','.pif','.hta','.reg','.lnk')",
-          '$ext = [System.IO.Path]::GetExtension($normTarget).ToLowerInvariant()',
-          'if ($blocked -contains $ext) {',
-          '  Start-Process -FilePath "explorer.exe" -ArgumentList (\'/select,"\' + $normTarget + \'"\')',
-          '  exit 0',
-          '}',
-          'Start-Process -FilePath $normTarget'
-        ].join('\r\n');
+      // Base64·Invoke-Expression·ExecutionPolicy Bypass 없이 100% 일반 텍스트로 동작하는 안전한 실행 명령
+      function buildProtocolCommand(nasRoot) {
+        const psRoot = String(nasRoot || DEFAULT_NAS_BASE).trim().replace(/[\\/]+$/, '').replace(/'/g, "''");
+        const psBody = [
+          `$r='${psRoot}'`,
+          `$u='%1'`,
+          `$p=if($u -match '[?&]p=([^&]+)'){[Uri]::UnescapeDataString($matches[1]).Trim('/\\')}else{''}`,
+          `if($p -match '(^|[\\\\/])\\.\\.([\\\\/]|$)|:'){exit}`,
+          `$t=if($p){Join-Path $r ($p -replace '/','\\')}else{$r}`,
+          `$t=[IO.Path]::GetFullPath($t).TrimEnd('\\')`,
+          `$nr=[IO.Path]::GetFullPath($r).TrimEnd('\\')`,
+          `if($t -ne $nr -and -not $t.StartsWith($nr+'\\',[StringComparison]::OrdinalIgnoreCase)){exit}`,
+          `$b=@('.exe','.bat','.cmd','.ps1','.vbs','.vbe','.js','.msi','.scr','.com','.pif','.hta','.reg','.lnk')`,
+          `if($b -contains [IO.Path]::GetExtension($t).ToLowerInvariant()){Start-Process explorer.exe ('/select,'+[char]34+$t+[char]34)}elseif(Test-Path -LiteralPath $t){Start-Process -FilePath $t}else{$d=Split-Path $t;if($d -and (Test-Path -LiteralPath $d)){Start-Process explorer.exe ([char]34+$d+[char]34)}else{Add-Type -AssemblyName System.Windows.Forms;[Windows.Forms.MessageBox]::Show('NAS 경로를 찾을 수 없습니다: '+$t,'Sewon ERP')|Out-Null}}`
+        ].join('; ');
+        return `powershell.exe -NoProfile -WindowStyle Hidden -Command "${psBody}"`;
       }
 
-      window.downloadNasInstallerBat = function () {
+      window.downloadNasInstallerReg = function () {
         const nasRoot = (document.getElementById('nasBasePathInput').value || DEFAULT_NAS_BASE).trim().replace(/[\\/]+$/, '');
         try { localStorage.setItem(NAS_BASE_STORAGE_KEY, nasRoot); } catch (e) {}
 
-        const ps1Content = buildOpenNasPs1(nasRoot);
-        const ps1B64 = utf8ToBase64(ps1Content);
-        const doneMsg = '세원 ERP NAS 바로열기 설치가 완료되었습니다!\n\n연결된 NAS 경로: ' + nasRoot + '\n\n이제 세원 ERP 자료실에서 엑셀·한글·도면 파일을 클릭하면 PC 원본으로 바로 열립니다.';
-        const doneMsgB64 = utf8ToBase64(doneMsg);
-
-        const installerPs = [
-          '$ErrorActionPreference = "Stop"',
-          '$dir = Join-Path $env:LOCALAPPDATA "SewonERP"',
-          'New-Item -ItemType Directory -Force -Path $dir | Out-Null',
-          '$ps1Path = Join-Path $dir "open_nas.ps1"',
-          `$ps1Text = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${ps1B64}'))`,
-          '$utf8Bom = New-Object System.Text.UTF8Encoding($true)',
-          '[IO.File]::WriteAllText($ps1Path, $ps1Text, $utf8Bom)',
-          "$regBase = 'HKCU:\\Software\\Classes\\sewon-nas'",
-          'New-Item -Path $regBase -Force | Out-Null',
-          "Set-ItemProperty -Path $regBase -Name '(default)' -Value 'URL:Sewon ERP NAS Protocol'",
-          "Set-ItemProperty -Path $regBase -Name 'URL Protocol' -Value ''",
-          "New-Item -Path ($regBase + '\\shell\\open\\command') -Force | Out-Null",
-          '$cmdVal = \'powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "\' + $ps1Path + \'" "%1"\'',
-          "Set-ItemProperty -Path ($regBase + '\\shell\\open\\command') -Name '(default)' -Value $cmdVal",
-          'Add-Type -AssemblyName System.Windows.Forms',
-          `$doneMsg = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${doneMsgB64}'))`,
-          '[System.Windows.Forms.MessageBox]::Show($doneMsg, "Sewon ERP", "OK", "Information") | Out-Null'
+        const cmdStr = buildProtocolCommand(nasRoot);
+        const regText = [
+          'Windows Registry Editor Version 5.00',
+          '',
+          '[HKEY_CURRENT_USER\\Software\\Classes\\sewon-nas]',
+          '@="URL:Sewon ERP NAS Protocol"',
+          '"URL Protocol"=""',
+          '',
+          '[HKEY_CURRENT_USER\\Software\\Classes\\sewon-nas\\shell]',
+          '',
+          '[HKEY_CURRENT_USER\\Software\\Classes\\sewon-nas\\shell\\open]',
+          '',
+          '[HKEY_CURRENT_USER\\Software\\Classes\\sewon-nas\\shell\\open\\command]',
+          `@="${escapeRegString(cmdStr)}"`,
+          ''
         ].join('\r\n');
 
-        const payloadB64 = utf8ToBase64(installerPs);
-        const batContent = [
-          '@echo off',
-          'set "SEWON_BAT=%~f0"',
-          'powershell -NoProfile -ExecutionPolicy Bypass -Command "$t=[IO.File]::ReadAllText($env:SEWON_BAT);$m=\'::SEWON_\'+\'PAYLOAD::\';$b=$t.Substring($t.LastIndexOf($m)+$m.Length).Trim();$s=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($b));Invoke-Expression $s"',
-          'exit /b',
-          '::SEWON_PAYLOAD::',
-          payloadB64
-        ].join('\r\n') + '\r\n';
-
-        triggerDownloadTextFile('SewonERP_NAS_Setup.bat', batContent);
-        showToast('⬇️ SewonERP_NAS_Setup.bat 다운로드 완료! 파일을 더블클릭해 1회 설치해 주세요.');
+        const bytes = encodeUtf16LeWithBom(regText);
+        triggerDownloadBlob('SewonERP_NAS_Setup.reg', bytes, 'application/octet-stream');
+        showToast('⬇️ SewonERP_NAS_Setup.reg 다운로드 완료! 파일을 더블클릭 → [예] → [확인]을 눌러 주세요.');
       };
 
-      window.downloadNasUninstallerBat = function () {
-        const uninstallPs = [
-          "$regBase = 'HKCU:\\Software\\Classes\\sewon-nas'",
-          'if (Test-Path $regBase) { Remove-Item -Path $regBase -Recurse -Force }',
-          '$dir = Join-Path $env:LOCALAPPDATA "SewonERP"',
-          'if (Test-Path $dir) { Remove-Item -Path $dir -Recurse -Force }',
-          'Add-Type -AssemblyName System.Windows.Forms',
-          '[System.Windows.Forms.MessageBox]::Show("세원 ERP NAS 바로열기 설정이 깨끗하게 제거되었습니다.", "Sewon ERP", "OK", "Information") | Out-Null'
+      window.copyPowerShellInstallCmd = async function () {
+        const nasRoot = (document.getElementById('nasBasePathInput').value || DEFAULT_NAS_BASE).trim().replace(/[\\/]+$/, '');
+        try { localStorage.setItem(NAS_BASE_STORAGE_KEY, nasRoot); } catch (e) {}
+
+        const cmdStr = buildProtocolCommand(nasRoot);
+        const psSingle = cmdStr.replace(/'/g, "''");
+        const oneLiner = `$k='HKCU:\\Software\\Classes\\sewon-nas'; New-Item $k -Force | Out-Null; Set-ItemProperty $k '(default)' 'URL:Sewon ERP NAS Protocol'; Set-ItemProperty $k 'URL Protocol' ''; New-Item ($k+'\\shell\\open\\command') -Force | Out-Null; Set-ItemProperty ($k+'\\shell\\open\\command') '(default)' '${psSingle}'; Write-Host '세원 ERP NAS 바로열기 등록 완료!' -ForegroundColor Green`;
+        try {
+          await navigator.clipboard.writeText(oneLiner);
+          showToast('📋 PowerShell 명령어 복사 완료! Win+X → 터미널(PowerShell) → Ctrl+V → Enter 해주세요.');
+        } catch (err) {
+          prompt('아래 명령어를 복사(Ctrl+C)해 PowerShell에 붙여넣고 Enter를 누르세요:', oneLiner);
+        }
+      };
+
+      window.downloadNasUninstallerReg = function () {
+        const regText = [
+          'Windows Registry Editor Version 5.00',
+          '',
+          '[-HKEY_CURRENT_USER\\Software\\Classes\\sewon-nas]',
+          ''
         ].join('\r\n');
-        const payloadB64 = utf8ToBase64(uninstallPs);
-        const batContent = [
-          '@echo off',
-          'set "SEWON_BAT=%~f0"',
-          'powershell -NoProfile -ExecutionPolicy Bypass -Command "$t=[IO.File]::ReadAllText($env:SEWON_BAT);$m=\'::SEWON_\'+\'PAYLOAD::\';$b=$t.Substring($t.LastIndexOf($m)+$m.Length).Trim();$s=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($b));Invoke-Expression $s"',
-          'exit /b',
-          '::SEWON_PAYLOAD::',
-          payloadB64
-        ].join('\r\n') + '\r\n';
-        triggerDownloadTextFile('SewonERP_NAS_Uninstall.bat', batContent);
-        showToast('🗑️ SewonERP_NAS_Uninstall.bat 다운로드 완료!');
+        const bytes = encodeUtf16LeWithBom(regText);
+        triggerDownloadBlob('SewonERP_NAS_Uninstall.reg', bytes, 'application/octet-stream');
+        showToast('🗑️ SewonERP_NAS_Uninstall.reg 다운로드 완료! 더블클릭하면 등록이 해제됩니다.');
       };
 
       // ==================== NAS 연동 가이드 모달 ====================

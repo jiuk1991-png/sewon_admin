@@ -489,22 +489,33 @@
       }
 
       async function loadFromSheet() {
-        try {
-          const action = currentTab === 'wb' ? 'wbLotLedger' : (currentTab === 'outsource' ? 'outsourceLedger' : 'lotLedger');
-          const res = await fetch(`${GOOGLE_SHEET_URL}?action=${action}`);
-          const data = await res.json();
-          if (data && data.ok && Array.isArray(data.items)) {
-            allItems = data.items;
-            populatePartFilter();
-            updateKpis();
-            renderList();
-            const tabLabel = currentTab === 'wb' ? 'WING BUSH' : (currentTab === 'top' ? 'TOP' : (currentTab === 'outsource' ? '가공외주' : 'SKIRT·LVD'));
+        const action = currentTab === 'wb' ? 'wbLotLedger' : (currentTab === 'outsource' ? 'outsourceLedger' : 'lotLedger');
+        const tabLabel = currentTab === 'wb' ? 'WING BUSH' : (currentTab === 'top' ? 'TOP' : (currentTab === 'outsource' ? '가공외주' : 'SKIRT·LVD'));
+        const applyLot = (data, meta) => {
+          allItems = data.items;
+          populatePartFilter();
+          updateKpis();
+          renderList();
+          if (!meta || (!meta.fromCache && !meta.hadCache)) {
             showToast(`${tabLabel} LOT 관리대장 ${allItems.length}건을 불러왔습니다.`);
-          } else {
-            showToast('시트 데이터를 불러오지 못했습니다. Code.gs 재배포를 확인하세요.', 'error');
           }
-        } catch (err) {
-          showToast('네트워크 또는 재배포 오류 — 샘플 보기로 확인 가능합니다.', 'error');
+        };
+        const runFetch = () => fetch(`${GOOGLE_SHEET_URL}?action=${action}`).then(r => r.json());
+        if (window.SEWON_CACHE) {
+          await window.SEWON_CACHE.swr(`lot_${action}`, runFetch, applyLot, {
+            group: 'lot_ledger',
+            validate: (d) => !!(d && d.ok && Array.isArray(d.items)),
+            onInvalid: (d, hasCache) => { if (!hasCache) showToast('시트 데이터를 불러오지 못했습니다. Code.gs 재배포를 확인하세요.', 'error'); },
+            onError: (e, hasCache) => { if (!hasCache) showToast('네트워크 또는 재배포 오류 — 샘플 보기로 확인 가능합니다.', 'error'); }
+          });
+        } else {
+          try {
+            const data = await runFetch();
+            if (data && data.ok && Array.isArray(data.items)) applyLot(data, { fromCache: false });
+            else showToast('시트 데이터를 불러오지 못했습니다. Code.gs 재배포를 확인하세요.', 'error');
+          } catch (err) {
+            showToast('네트워크 또는 재배포 오류 — 샘플 보기로 확인 가능합니다.', 'error');
+          }
         }
       }
 

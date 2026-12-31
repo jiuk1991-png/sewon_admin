@@ -701,16 +701,22 @@
       }
 
       async function postGas(payload) {
+        let data;
         if (window.SEWON_AUTH && typeof window.SEWON_AUTH.postGas === 'function') {
-          return await window.SEWON_AUTH.postGas(GAS_URL, payload);
+          data = await window.SEWON_AUTH.postGas(GAS_URL, payload);
+        } else {
+          const res = await fetch(GAS_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            redirect: 'follow',
+            body: JSON.stringify(payload)
+          });
+          data = await res.json();
         }
-        const res = await fetch(GAS_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          redirect: 'follow',
-          body: JSON.stringify(payload)
-        });
-        return await res.json();
+        if (window.SEWON_CACHE && payload && payload.type !== 'approvalList' && data && data.ok) {
+          window.SEWON_CACHE.invalidate('approval_');
+        }
+        return data;
       }
 
       function buildDemoData() {
@@ -782,32 +788,52 @@
 
       async function loadData(preferPendingBox) {
         const stEl = document.getElementById('syncStatusText');
-        stEl.textContent = '시트 조회 중...';
-        try {
-          const res = await postGas({ type: 'approvalList' });
-          if (res && res.ok && Array.isArray(res.docs)) {
-            isDemoMode = false;
-            document.getElementById('demoBanner').classList.add('hidden');
-            if (res.me) currentUser = res.me;
-            employees = Array.isArray(res.employees) ? res.employees : [];
-            allDocs = res.docs;
-            stEl.textContent = `실시간 연동 완료 (${allDocs.length}건)`;
-          } else {
-            throw new Error((res && res.error) || 'API 미배포');
-          }
-        } catch (err) {
+        const applyRes = (res, meta) => {
+          isDemoMode = false;
+          document.getElementById('demoBanner').classList.add('hidden');
+          if (res.me) currentUser = res.me;
+          employees = Array.isArray(res.employees) ? res.employees : [];
+          allDocs = res.docs;
+          stEl.textContent = (meta && meta.fromCache)
+            ? `⚡ 빠른표시(${meta.ageLabel}) · 최신 동기화 중 (${allDocs.length}건)`
+            : `실시간 연동 완료 (${allDocs.length}건)`;
+          if (preferPendingBox) activeBox = 'pending';
+          renderAll();
+        };
+
+        const applyDemoFallback = () => {
           isDemoMode = true;
           document.getElementById('demoBanner').classList.remove('hidden');
           const demo = buildDemoData();
           employees = demo.employees;
           allDocs = demo.docs;
           stEl.textContent = '예시 데이터 모드 (Code.gs 배포 필요)';
-        }
+          if (preferPendingBox) activeBox = 'pending';
+          renderAll();
+        };
 
-        if (preferPendingBox) {
-          activeBox = 'pending';
+        const runFetch = () => postGas({ type: 'approvalList' });
+        if (window.SEWON_CACHE) {
+          await window.SEWON_CACHE.swr('approval_list', runFetch, applyRes, {
+            scoped: true,
+            group: 'approval_list',
+            validate: (r) => !!(r && r.ok && Array.isArray(r.docs)),
+            onStart: (hasCache) => {
+              if (!hasCache) stEl.textContent = '시트 조회 중...';
+            },
+            onInvalid: (res, hasCache) => { if (!hasCache) applyDemoFallback(); },
+            onError: (err, hasCache) => { if (!hasCache) applyDemoFallback(); }
+          });
+        } else {
+          stEl.textContent = '시트 조회 중...';
+          try {
+            const res = await runFetch();
+            if (res && res.ok && Array.isArray(res.docs)) applyRes(res, { fromCache: false });
+            else applyDemoFallback();
+          } catch (err) {
+            applyDemoFallback();
+          }
         }
-        renderAll();
       }
 
       function computeCounts() {

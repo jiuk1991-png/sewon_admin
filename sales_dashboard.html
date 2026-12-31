@@ -696,30 +696,47 @@
         const year = Number(document.getElementById('yearSelect').value) || new Date().getFullYear();
         const month = Number(document.getElementById('weekMonthSelect').value) || (new Date().getMonth() + 1);
         const badge = document.getElementById('syncStatusBadge');
-        badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-slate-600 text-white';
-        badge.textContent = '조회 중...';
 
-        fetch(`${GOOGLE_SHEET_URL}?action=salesDashboard&year=${encodeURIComponent(year)}&month=${encodeURIComponent(month)}`)
-          .then(r => r.json())
-          .then(res => {
-            if (!res || !res.ok || !res.annual) {
-              loadSampleMode('⚠️ Google Apps Script에 <code>salesDashboard</code> 실매출 API가 아직 배포되지 않아 샘플 데이터로 표시 중입니다. <b>Code.gs 새 버전 배포</b> 후 [🔄 시트 조회]를 눌러 주세요.');
-              return;
+        const applySales = (res, meta) => {
+          isSampleMode = false;
+          dashboardData = res;
+          badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-teal-500 text-white';
+          const prefix = meta && meta.fromCache ? `⚡ 빠른표시(${meta.ageLabel}) · ` : '';
+          badge.textContent = res.hasRealData ? `${prefix}시트 실데이터 연동 (${year}년)` : `${prefix}시트 연동됨 (${year}년 실적 0건)`;
+          if (!res.hasRealData) {
+            showBanner('info', `ℹ️ ${year}년 출하기록 시트에 아직 저장된 실적이 없습니다. 출하 등록 화면에서 저장하시면 실시간 반영되며, 화면 구성을 미리 보시려면 <b>[🧪 샘플 보기]</b>를 눌러 보세요.`);
+          } else {
+            showBanner('', '');
+          }
+          renderAll();
+        };
+
+        const runFetch = () => fetch(`${GOOGLE_SHEET_URL}?action=salesDashboard&year=${encodeURIComponent(year)}&month=${encodeURIComponent(month)}`).then(r => r.json());
+        if (window.SEWON_CACHE) {
+          window.SEWON_CACHE.swr(`sales_dash_${year}_${month}`, runFetch, applySales, {
+            group: 'sales_dash',
+            validate: (r) => !!(r && r.ok && r.annual),
+            onStart: (hasCache) => {
+              if (!hasCache) {
+                badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-slate-600 text-white';
+                badge.textContent = '조회 중...';
+              }
+            },
+            onInvalid: (r, hasCache) => {
+              if (!hasCache) loadSampleMode('⚠️ Google Apps Script에 <code>salesDashboard</code> 실매출 API가 아직 배포되지 않아 샘플 데이터로 표시 중입니다. <b>Code.gs 새 버전 배포</b> 후 [🔄 시트 조회]를 눌러 주세요.');
+            },
+            onError: (e, hasCache) => {
+              if (!hasCache) loadSampleMode('⚠️ 네트워크 오류 또는 Apps Script 미배포로 샘플 데이터로 표시 중입니다.');
             }
-            isSampleMode = false;
-            dashboardData = res;
-            badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-teal-500 text-white';
-            badge.textContent = res.hasRealData ? `시트 실데이터 연동 (${year}년)` : `시트 연동됨 (${year}년 실적 0건)`;
-            if (!res.hasRealData) {
-              showBanner('info', `ℹ️ ${year}년 출하기록 시트에 아직 저장된 실적이 없습니다. 출하 등록 화면에서 저장하시면 실시간 반영되며, 화면 구성을 미리 보시려면 <b>[🧪 샘플 보기]</b>를 눌러 보세요.`);
-            } else {
-              showBanner('', '');
-            }
-            renderAll();
-          })
-          .catch(() => {
-            loadSampleMode('⚠️ 네트워크 오류 또는 Apps Script 미배포로 샘플 데이터로 표시 중입니다.');
           });
+        } else {
+          badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-slate-600 text-white';
+          badge.textContent = '조회 중...';
+          runFetch().then(res => {
+            if (res && res.ok && res.annual) applySales(res, { fromCache: false });
+            else loadSampleMode('⚠️ Code.gs 배포 상태를 확인해 주세요.');
+          }).catch(() => loadSampleMode('⚠️ 네트워크 오류로 샘플 데이터로 표시 중입니다.'));
+        }
       }
 
       // 월 드롭다운 1~12월 초기화

@@ -649,45 +649,51 @@
         postMasterGas({ type: 'masterDeleteRow', rowNumber }, `${rowNumber}행을 삭제했습니다.`);
       };
 
-      // ==================== 데이터 로드 ====================
+      // ==================== 데이터 로드 (SWR 즉시표시) ====================
       window.loadMasterData = function () {
-        document.getElementById('syncBadge').textContent = '불러오는 중...';
-        fetch(`${GOOGLE_SHEET_URL}?action=itemMasterAll`)
-          .then(r => r.json())
-          .then(res => {
-            if (!res || !res.ok || !Array.isArray(res.rows)) {
-              isPreviewMode = true;
-              rawRows = FALLBACK_ROWS.slice();
-              buildGroupedItems();
-              renderKpis();
-              renderTable();
-              document.getElementById('syncBadge').textContent = '미리보기 모드';
-              const b = document.getElementById('infoBanner');
-              b.className = 'rounded-2xl border px-4 py-3 text-xs font-bold bg-amber-50 border-amber-300 text-amber-950';
-              b.innerHTML = '⚠️ Google Apps Script에 <code>itemMasterAll</code> API가 아직 배포되지 않아 예시 데이터로 표시 중입니다. <b>Code.gs 새 버전 배포</b> 후 새로고침하시면 실제 품목마스터 시트가 연동됩니다.';
-              b.classList.remove('hidden');
-              return;
-            }
-            isPreviewMode = false;
-            rawRows = res.rows;
-            if (Array.isArray(res.vendors) && res.vendors.length) {
-              const merged = Array.from(new Set(['성철엠텍', '대산ENG', '오성테크', ...res.vendors]));
-              document.getElementById('vendorPresetList').innerHTML = merged.map(v => `<option value="${esc(v)}"></option>`).join('');
-            }
-            buildGroupedItems();
-            renderKpis();
-            renderTable();
-            document.getElementById('syncBadge').textContent = `시트 연동됨 (${groupedItems.length}종 · ${rawRows.length}행)`;
-            document.getElementById('infoBanner').classList.add('hidden');
-          })
-          .catch(() => {
-            isPreviewMode = true;
-            rawRows = FALLBACK_ROWS.slice();
-            buildGroupedItems();
-            renderKpis();
-            renderTable();
-            document.getElementById('syncBadge').textContent = '미리보기 모드';
+        const applyMaster = (res, meta) => {
+          isPreviewMode = false;
+          rawRows = res.rows;
+          if (Array.isArray(res.vendors) && res.vendors.length) {
+            const merged = Array.from(new Set(['성철엠텍', '대산ENG', '오성테크', ...res.vendors]));
+            document.getElementById('vendorPresetList').innerHTML = merged.map(v => `<option value="${esc(v)}"></option>`).join('');
+          }
+          buildGroupedItems();
+          renderKpis();
+          renderTable();
+          const prefix = meta && meta.fromCache ? `⚡ 빠른표시(${meta.ageLabel}) · ` : '';
+          document.getElementById('syncBadge').textContent = `${prefix}시트 연동됨 (${groupedItems.length}종 · ${rawRows.length}행)`;
+          document.getElementById('infoBanner').classList.add('hidden');
+        };
+        const applyFallback = (showWarn) => {
+          isPreviewMode = true;
+          rawRows = FALLBACK_ROWS.slice();
+          buildGroupedItems();
+          renderKpis();
+          renderTable();
+          document.getElementById('syncBadge').textContent = '미리보기 모드';
+          if (showWarn) {
+            const b = document.getElementById('infoBanner');
+            b.className = 'rounded-2xl border px-4 py-3 text-xs font-bold bg-amber-50 border-amber-300 text-amber-950';
+            b.innerHTML = '⚠️ Google Apps Script에 <code>itemMasterAll</code> API가 아직 배포되지 않아 예시 데이터로 표시 중입니다. <b>Code.gs 새 버전 배포</b> 후 새로고침하시면 실제 품목마스터 시트가 연동됩니다.';
+            b.classList.remove('hidden');
+          }
+        };
+        const runFetch = () => fetch(`${GOOGLE_SHEET_URL}?action=itemMasterAll`).then(r => r.json());
+        if (window.SEWON_CACHE) {
+          window.SEWON_CACHE.swr('item_master_all', runFetch, applyMaster, {
+            validate: (r) => !!(r && r.ok && Array.isArray(r.rows)),
+            onStart: (hasCache) => { if (!hasCache) document.getElementById('syncBadge').textContent = '불러오는 중...'; },
+            onInvalid: (r, hasCache) => { if (!hasCache) applyFallback(true); },
+            onError: (e, hasCache) => { if (!hasCache) applyFallback(false); }
           });
+        } else {
+          document.getElementById('syncBadge').textContent = '불러오는 중...';
+          runFetch().then(res => {
+            if (res && res.ok && Array.isArray(res.rows)) applyMaster(res, { fromCache: false });
+            else applyFallback(true);
+          }).catch(() => applyFallback(false));
+        }
       };
 
       loadMasterData();

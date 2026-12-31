@@ -49,6 +49,9 @@
     try {
       sessionStorage.removeItem(SESSION_KEY);
     } catch (e) {}
+    try {
+      if (window.SEWON_CACHE) window.SEWON_CACHE.clearPrivate();
+    } catch (e) {}
   }
 
   function getToken() {
@@ -186,6 +189,243 @@
     });
     return await res.json();
   }
+
+  // ==================== 1단계: 공용 SWR 고속 캐시 (즉시 표시 + 백그라운드 최신화) ====================
+  const SWR_PREFIX = 'sewon_swr_v1:';
+  const SWR_PRIV_PREFIX = 'sewon_swr_priv_v1:';
+  const DEFAULT_MAX_AGE_MS = 24 * 60 * 60 * 1000; // 24시간 보관 (열자마자 즉시 표시 후 뒤에서 최신화)
+  const MAX_SINGLE_BYTES = 600 * 1024;
+  const swrGroupSeq = {};
+  let swrPillTimer = null;
+
+  function buildCacheKey(key, scoped) {
+    const clean = String(key || '').trim();
+    if (scoped) {
+      const u = getUser();
+      const eno = (u && u.empNo) ? String(u.empNo).trim().toUpperCase() : 'ANON';
+      return `${SWR_PRIV_PREFIX}${eno}:${clean}`;
+    }
+    return `${SWR_PREFIX}${clean}`;
+  }
+
+  function formatAge(ts) {
+    const diff = Math.max(0, Date.now() - Number(ts || 0));
+    const sec = Math.floor(diff / 1000);
+    if (sec < 30) return '방금';
+    const min = Math.floor(sec / 60);
+    if (min < 60) return `${min}분 전`;
+    const hr = Math.floor(min / 60);
+    if (hr < 24) return `${hr}시간 전`;
+    return `${Math.floor(hr / 24)}일 전`;
+  }
+
+  function evictOldestCacheEntries(countToDrop) {
+    try {
+      const entries = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (!k || (k.indexOf(SWR_PREFIX) !== 0 && k.indexOf(SWR_PRIV_PREFIX) !== 0)) continue;
+        let ts = 0;
+        try {
+          const parsed = JSON.parse(localStorage.getItem(k) || '{}');
+          ts = Number(parsed.ts) || 0;
+        } catch (e) {}
+        entries.push({ k, ts });
+      }
+      entries.sort((a, b) => a.ts - b.ts);
+      const dropN = Math.max(1, Math.min(entries.length, countToDrop || Math.ceil(entries.length * 0.35)));
+      for (let i = 0; i < dropN; i++) {
+        localStorage.removeItem(entries[i].k);
+      }
+    } catch (e) {}
+  }
+
+  function cacheGet(key, opts) {
+    const o = opts || {};
+    const maxAge = o.maxAgeMs != null ? o.maxAgeMs : DEFAULT_MAX_AGE_MS;
+    try {
+      const fullKey = buildCacheKey(key, !!o.scoped);
+      const raw = localStorage.getItem(fullKey);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed.ts !== 'number' || parsed.data === undefined) return null;
+      const ageMs = Date.now() - parsed.ts;
+      if (ageMs > maxAge) {
+        localStorage.removeItem(fullKey);
+        return null;
+      }
+      return { data: parsed.data, ts: parsed.ts, ageMs };
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function cacheSet(key, data, opts) {
+    const o = opts || {};
+    try {
+      const fullKey = buildCacheKey(key, !!o.scoped);
+      const payloadStr = JSON.stringify({ ts: Date.now(), data });
+      if (payloadStr.length > MAX_SINGLE_BYTES) return false;
+      try {
+        localStorage.setItem(fullKey, payloadStr);
+        return true;
+      } catch (quotaErr) {
+        evictOldestCacheEntries();
+        try {
+          localStorage.setItem(fullKey, payloadStr);
+          return true;
+        } catch (e2) {
+          return false;
+        }
+      }
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function cacheInvalidate(prefixOrKey) {
+    try {
+      const target = String(prefixOrKey || '').trim();
+      const toRemove = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (!k) continue;
+        const isPub = k.indexOf(SWR_PREFIX) === 0;
+        const isPriv = k.indexOf(SWR_PRIV_PREFIX) === 0;
+        if (!isPub && !isPriv) continue;
+        if (!target) {
+          toRemove.push(k);
+        } else if (isPub && k.slice(SWR_PREFIX.length).indexOf(target) === 0) {
+          toRemove.push(k);
+        } else if (isPriv) {
+          const idx = k.indexOf(':', SWR_PRIV_PREFIX.length);
+          const logical = idx !== -1 ? k.slice(idx + 1) : '';
+          if (logical.indexOf(target) === 0) toRemove.push(k);
+        }
+      }
+      toRemove.forEach(k => localStorage.removeItem(k));
+    } catch (e) {}
+  }
+
+  function clearPrivateCache() {
+    try {
+      const toRemove = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.indexOf(SWR_PRIV_PREFIX) === 0) toRemove.push(k);
+      }
+      toRemove.forEach(k => localStorage.removeItem(k));
+    } catch (e) {}
+  }
+
+  function showSwrPill(mode, text) {
+    if (!document.body) return;
+    if (!document.getElementById('sewonSwrPillStyle')) {
+      const st = document.createElement('style');
+      st.id = 'sewonSwrPillStyle';
+      st.textContent = `
+        @keyframes sewonSwrPulse { 0%,100% { opacity: 1; } 50% { opacity: 0.35; } }
+        @media print { #sewonSwrPill { display: none !important; } }
+      `;
+      document.head.appendChild(st);
+    }
+    let pill = document.getElementById('sewonSwrPill');
+    if (!pill) {
+      pill = document.createElement('div');
+      pill.id = 'sewonSwrPill';
+      pill.className = 'no-print';
+      pill.style.cssText = 'position:fixed;bottom:14px;left:14px;z-index:55;display:none;align-items:center;gap:7px;padding:6px 12px;border-radius:999px;font-size:11px;font-weight:800;box-shadow:0 6px 18px rgba(15,23,42,0.16);pointer-events:none;transition:opacity 0.2s ease;font-family:-apple-system,BlinkMacSystemFont,"Noto Sans KR","Malgun Gothic",sans-serif;';
+      document.body.appendChild(pill);
+    }
+    clearTimeout(swrPillTimer);
+    if (mode === 'hide') {
+      pill.style.display = 'none';
+      return;
+    }
+    if (mode === 'syncing') {
+      pill.style.background = 'rgba(15, 23, 42, 0.9)';
+      pill.style.color = '#f8fafc';
+      pill.style.border = '1px solid rgba(94, 234, 212, 0.45)';
+      pill.innerHTML = `<span style="width:7px;height:7px;border-radius:999px;background:#2dd4bf;display:inline-block;animation:sewonSwrPulse 1s infinite;"></span><span>${text}</span>`;
+      pill.style.display = 'inline-flex';
+    } else if (mode === 'done') {
+      pill.style.background = '#0f766e';
+      pill.style.color = '#ffffff';
+      pill.style.border = '1px solid #5eead4';
+      pill.innerHTML = `<span>✓</span><span>${text || '최신 데이터 반영 완료'}</span>`;
+      pill.style.display = 'inline-flex';
+      swrPillTimer = setTimeout(() => {
+        if (pill) pill.style.display = 'none';
+      }, 1400);
+    }
+  }
+
+  /**
+   * SWR(Stale-While-Revalidate) 공용 로더:
+   * 1) 로컬 캐시가 있으면 0.1초 안에 onData(cached, { fromCache: true }) 즉시 호출
+   * 2) 동시에 백그라운드에서 fetcher() 실행 -> 성공 시 캐시 갱신 후 onData(fresh, { fromCache: false }) 호출
+   * 3) group 옵션으로 빠른 연속 전환 시 이전 늦은 응답 자동 무시
+   */
+  async function swr(key, fetcher, onData, opts) {
+    const o = opts || {};
+    const group = o.group || key;
+    const seq = (swrGroupSeq[group] || 0) + 1;
+    swrGroupSeq[group] = seq;
+
+    const cached = o.skipCache ? null : cacheGet(key, o);
+    const hasCache = !!(cached && (!o.validate || o.validate(cached.data)));
+
+    if (typeof o.onStart === 'function') {
+      try { o.onStart(hasCache, hasCache ? cached.ts : 0); } catch (e) {}
+    }
+
+    if (hasCache) {
+      try {
+        onData(cached.data, { fromCache: true, savedAt: cached.ts, ageLabel: formatAge(cached.ts) });
+      } catch (e) {}
+      if (o.showPill !== false) {
+        showSwrPill('syncing', `⚡ 즉시 표시 (${formatAge(cached.ts)}) · 최신 동기화 중...`);
+      }
+    }
+
+    try {
+      const fresh = await fetcher();
+      if (swrGroupSeq[group] !== seq) return { stale: true, data: fresh };
+      const valid = o.validate ? !!o.validate(fresh) : !!(fresh && fresh.ok !== false);
+      if (valid) {
+        cacheSet(key, fresh, o);
+        onData(fresh, { fromCache: false, savedAt: Date.now(), hadCache: hasCache });
+        if (hasCache && o.showPill !== false) {
+          showSwrPill('done', '최신 시트 데이터 반영 완료');
+        }
+      } else {
+        if (hasCache && o.showPill !== false) showSwrPill('hide');
+        if (typeof o.onInvalid === 'function') {
+          o.onInvalid(fresh, hasCache);
+        } else if (!hasCache) {
+          onData(fresh, { fromCache: false, invalid: true });
+        }
+      }
+      return { stale: false, data: fresh, valid };
+    } catch (err) {
+      if (swrGroupSeq[group] !== seq) return { stale: true, error: err };
+      if (hasCache && o.showPill !== false) showSwrPill('hide');
+      if (typeof o.onError === 'function') {
+        o.onError(err, hasCache);
+      }
+      return { stale: false, error: err, hadCache: hasCache };
+    }
+  }
+
+  window.SEWON_CACHE = {
+    get: cacheGet,
+    set: cacheSet,
+    invalidate: cacheInvalidate,
+    clearPrivate: clearPrivateCache,
+    formatAge,
+    showPill: showSwrPill,
+    swr
+  };
 
   window.SEWON_AUTH = {
     SESSION_KEY,

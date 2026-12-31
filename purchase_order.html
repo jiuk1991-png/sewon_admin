@@ -1448,33 +1448,41 @@
       }
 
       window.loadPurchaseData = function () {
-        document.getElementById('syncBadge').textContent = '불러오는 중...';
-        fetch(`${GOOGLE_SHEET_URL}?action=purchaseOrderData`)
-          .then(r => r.json())
-          .then(res => {
-            if (!res || !res.ok || !Array.isArray(res.catalog)) {
-              applyPreviewFallback();
-              return;
-            }
-            isPreviewMode = false;
-            partners = res.partners || [];
-            catalog = res.catalog || [];
-            poOrders = res.orders || [];
-            staffList = Array.isArray(res.staff) && res.staff.length ? res.staff : ['김신일 상무', '김민석 차장'];
-            nextPoNo = res.nextPoNo || '261201';
+        const applyPo = (res, meta) => {
+          isPreviewMode = false;
+          partners = res.partners || [];
+          catalog = res.catalog || [];
+          poOrders = res.orders || [];
+          staffList = Array.isArray(res.staff) && res.staff.length ? res.staff : ['김신일 상무', '김민석 차장'];
+          nextPoNo = res.nextPoNo || '261201';
 
-            populateDropdowns();
-            if (!hasInitializedEditor) {
-              initBlankEditor();
-            }
-            document.getElementById('syncBadge').textContent = `시트 연동됨 (이력 ${poOrders.length}건)`;
-            document.getElementById('infoBanner').classList.add('hidden');
-            syncPoHeaderMirrors();
-            renderEditTable();
-            renderHistoryTable();
-            renderCatalogTable();
-          })
-          .catch(applyPreviewFallback);
+          populateDropdowns();
+          if (!hasInitializedEditor) {
+            initBlankEditor();
+          }
+          const prefix = meta && meta.fromCache ? `⚡ 빠른표시(${meta.ageLabel}) · ` : '';
+          document.getElementById('syncBadge').textContent = `${prefix}시트 연동됨 (이력 ${poOrders.length}건)`;
+          document.getElementById('infoBanner').classList.add('hidden');
+          syncPoHeaderMirrors();
+          renderEditTable();
+          renderHistoryTable();
+          renderCatalogTable();
+        };
+        const runFetch = () => fetch(`${GOOGLE_SHEET_URL}?action=purchaseOrderData`).then(r => r.json());
+        if (window.SEWON_CACHE) {
+          window.SEWON_CACHE.swr('purchase_order_data', runFetch, applyPo, {
+            validate: (r) => !!(r && r.ok && Array.isArray(r.catalog)),
+            onStart: (hasCache) => { if (!hasCache) document.getElementById('syncBadge').textContent = '불러오는 중...'; },
+            onInvalid: (r, hasCache) => { if (!hasCache) applyPreviewFallback(); },
+            onError: (e, hasCache) => { if (!hasCache) applyPreviewFallback(); }
+          });
+        } else {
+          document.getElementById('syncBadge').textContent = '불러오는 중...';
+          runFetch().then(res => {
+            if (res && res.ok && Array.isArray(res.catalog)) applyPo(res, { fromCache: false });
+            else applyPreviewFallback();
+          }).catch(applyPreviewFallback);
+        }
       };
 
       window.switchTab = function (tab) {

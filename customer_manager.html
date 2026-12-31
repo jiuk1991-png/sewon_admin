@@ -367,39 +367,44 @@
       };
 
       window.loadPartners = function () {
-        document.getElementById('syncBadge').textContent = '조회 중...';
-        fetch(`${GOOGLE_SHEET_URL}?action=partners`)
-          .then(r => r.json())
-          .then(res => {
-            if (!res || !res.ok || !Array.isArray(res.partners)) {
-              isPreviewMode = true;
-              partners = FALLBACK_PARTNERS.slice();
-              document.getElementById('syncBadge').textContent = '미리보기 모드';
-              showBanner('warn', '<span>⚠️ Google Apps Script에 거래처 API(<code>partners</code>)가 아직 배포되지 않아 기본 예시로 표시 중입니다. <b>Code.gs 새 버전 배포</b> 후 새로고침해 주세요.</span>');
-              renderKpis();
-              renderTable();
-              return;
-            }
-            isPreviewMode = false;
-            partners = res.partners;
-            document.getElementById('syncBadge').textContent = `시트 연동됨 (${partners.length}개사)`;
-            if (res.ocrReady) {
-              document.getElementById('ocrReadyBadge').classList.remove('hidden');
-              document.getElementById('infoBanner').classList.add('hidden');
-            } else {
-              document.getElementById('ocrReadyBadge').classList.add('hidden');
-              showBanner('info', '<span>💡 사업자등록증 사진 자동 글자 인식(Google Drive OCR)을 켜려면 Apps Script 왼쪽 <b>[서비스 +] → Google Drive API 추가</b>를 한 번만 설정해 주세요. (수기 등록 및 원본 Drive 보관은 지금도 바로 가능합니다!)</span>');
-            }
-            renderKpis();
-            renderTable();
-          })
-          .catch(() => {
-            isPreviewMode = true;
-            partners = FALLBACK_PARTNERS.slice();
-            document.getElementById('syncBadge').textContent = '미리보기 모드';
-            renderKpis();
-            renderTable();
+        const applyPartners = (res, meta) => {
+          isPreviewMode = false;
+          partners = res.partners;
+          const prefix = meta && meta.fromCache ? `⚡ 빠른표시(${meta.ageLabel}) · ` : '';
+          document.getElementById('syncBadge').textContent = `${prefix}시트 연동됨 (${partners.length}개사)`;
+          if (res.ocrReady) {
+            document.getElementById('ocrReadyBadge').classList.remove('hidden');
+            document.getElementById('infoBanner').classList.add('hidden');
+          } else {
+            document.getElementById('ocrReadyBadge').classList.add('hidden');
+            showBanner('info', '<span>💡 사업자등록증 사진 자동 글자 인식(Google Drive OCR)을 켜려면 Apps Script 왼쪽 <b>[서비스 +] → Google Drive API 추가</b>를 한 번만 설정해 주세요. (수기 등록 및 원본 Drive 보관은 지금도 바로 가능합니다!)</span>');
+          }
+          renderKpis();
+          renderTable();
+        };
+        const applyFallback = (showWarn) => {
+          isPreviewMode = true;
+          partners = FALLBACK_PARTNERS.slice();
+          document.getElementById('syncBadge').textContent = '미리보기 모드';
+          if (showWarn) showBanner('warn', '<span>⚠️ Google Apps Script에 거래처 API(<code>partners</code>)가 아직 배포되지 않아 기본 예시로 표시 중입니다. <b>Code.gs 새 버전 배포</b> 후 새로고침해 주세요.</span>');
+          renderKpis();
+          renderTable();
+        };
+        const runFetch = () => fetch(`${GOOGLE_SHEET_URL}?action=partners`).then(r => r.json());
+        if (window.SEWON_CACHE) {
+          window.SEWON_CACHE.swr('partners_all', runFetch, applyPartners, {
+            validate: (r) => !!(r && r.ok && Array.isArray(r.partners)),
+            onStart: (hasCache) => { if (!hasCache) document.getElementById('syncBadge').textContent = '조회 중...'; },
+            onInvalid: (r, hasCache) => { if (!hasCache) applyFallback(true); },
+            onError: (e, hasCache) => { if (!hasCache) applyFallback(false); }
           });
+        } else {
+          document.getElementById('syncBadge').textContent = '조회 중...';
+          runFetch().then(res => {
+            if (res && res.ok && Array.isArray(res.partners)) applyPartners(res, { fromCache: false });
+            else applyFallback(true);
+          }).catch(() => applyFallback(false));
+        }
       };
 
       // ==================== 사업자등록증 파일 업로드 + Google Drive OCR ====================

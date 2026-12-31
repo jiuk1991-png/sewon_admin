@@ -1081,55 +1081,73 @@
         fr.src = `${item.file}${sep}_r=${Date.now()}`;
       }
 
-      // ==================== 홈 실시간 요약 조회 ====================
+      // ==================== 홈 실시간 요약 조회 (SWR 즉시표시 · 통합입출고 캐시 공유) ====================
       function fetchHomeSummary() {
         const badge = document.getElementById('homeSyncBadge');
-        badge.textContent = '실시간 시트 조회 중...';
-
         const now = new Date();
         const curMonth = `${now.getFullYear()}_${String(now.getMonth() + 1).padStart(2, '0')}`;
 
+        const applyInvKpi = (d, meta) => {
+          const osItems = (d.outsource && d.outsource.summaryItems) || [];
+          let waitRaw = 0, outWork = 0, waitShip = 0;
+          osItems.forEach(it => {
+            waitRaw += Math.max(0, (it.rawIn || 0) - (it.outSent || 0));
+            outWork += Math.max(0, (it.outSent || 0) - (it.outDone || 0));
+            waitShip += Math.max(0, (it.outDone || 0) - (it.shipped || 0));
+          });
+          document.getElementById('kpiHomeOutsource').textContent = `${fmt(outWork)} EA`;
+          document.getElementById('kpiHomeOutsourceSub').textContent = `소재대기 ${fmt(waitRaw)} · 납품대기 ${fmt(waitShip)}`;
+
+          const wb = (d.wbSummary && d.wbSummary.data) || {};
+          document.getElementById('kpiHomeWb').textContent = `${fmt((wb.invOutsource || 0) + (wb.invWipTotal || 0))} EA`;
+          document.getElementById('kpiHomeWbSub').textContent = `외주 ${fmt(wb.invOutsource)} · 공정내 ${fmt(wb.invWipTotal)} · 출하 ${fmt(wb.monthShipped)}`;
+
+          const fgActive = ((d.forging && d.forging.rows) || []).filter(r => r.status !== '완료').length;
+          const topActive = ((d.top && d.top.rows) || []).filter(r => r.status !== '완료').length;
+          const sewonTotal = (d.sewon && d.sewon.totalCount) || 0;
+          document.getElementById('kpiHomeBox').textContent = `${fgActive + topActive}건`;
+          document.getElementById('kpiHomeBoxSub').textContent = `외주단조 ${fgActive} · TOP ${topActive} · 세원DB ${fmt(sewonTotal)}건`;
+
+          badge.textContent = (meta && meta.fromCache)
+            ? `⚡ 빠른표시(${meta.ageLabel}) · 최신 동기화 중...`
+            : `실시간 연동 완료 (${d.updatedAt || ''})`;
+        };
+
+        const applyDefKpi = (q) => {
+          document.getElementById('kpiHomePpm').textContent = `${fmt(q.ppm)} PPM`;
+          document.getElementById('kpiHomePpmSub').textContent = `불량 ${fmt(q.totalDefectQty)} EA / 생산 ${fmt(q.totalProduced)} EA`;
+        };
+
+        if (window.SEWON_CACHE) {
+          window.SEWON_CACHE.swr(
+            'inv_all',
+            () => fetch(`${GOOGLE_SHEET_URL}?action=inventoryAll`).then(r => r.json()),
+            applyInvKpi,
+            {
+              showPill: false,
+              validate: (r) => !!(r && r.ok),
+              onStart: (hasCache) => { if (!hasCache) badge.textContent = '실시간 시트 조회 중...'; },
+              onError: (err, hasCache) => { if (!hasCache) badge.textContent = '오프라인 / 시트 연결 대기'; }
+            }
+          );
+          window.SEWON_CACHE.swr(
+            `defect_monthly_${curMonth}`,
+            () => fetch(`${GOOGLE_SHEET_URL}?action=defectMonthly&month=${curMonth}`).then(r => r.json()),
+            applyDefKpi,
+            { showPill: false, validate: (r) => !!(r && r.ok) }
+          );
+          return;
+        }
+
+        badge.textContent = '실시간 시트 조회 중...';
         Promise.allSettled([
           fetch(`${GOOGLE_SHEET_URL}?action=inventoryAll`).then(r => r.json()),
           fetch(`${GOOGLE_SHEET_URL}?action=defectMonthly&month=${curMonth}`).then(r => r.json())
         ]).then(([invRes, defRes]) => {
           let synced = false;
-          if (invRes.status === 'fulfilled' && invRes.value && invRes.value.ok) {
-            synced = true;
-            const d = invRes.value;
-            const osItems = (d.outsource && d.outsource.summaryItems) || [];
-            let waitRaw = 0, outWork = 0, waitShip = 0;
-            osItems.forEach(it => {
-              waitRaw += Math.max(0, (it.rawIn || 0) - (it.outSent || 0));
-              outWork += Math.max(0, (it.outSent || 0) - (it.outDone || 0));
-              waitShip += Math.max(0, (it.outDone || 0) - (it.shipped || 0));
-            });
-            document.getElementById('kpiHomeOutsource').textContent = `${fmt(outWork)} EA`;
-            document.getElementById('kpiHomeOutsourceSub').textContent = `소재대기 ${fmt(waitRaw)} · 납품대기 ${fmt(waitShip)}`;
-
-            const wb = (d.wbSummary && d.wbSummary.data) || {};
-            document.getElementById('kpiHomeWb').textContent = `${fmt((wb.invOutsource || 0) + (wb.invWipTotal || 0))} EA`;
-            document.getElementById('kpiHomeWbSub').textContent = `외주 ${fmt(wb.invOutsource)} · 공정내 ${fmt(wb.invWipTotal)} · 출하 ${fmt(wb.monthShipped)}`;
-
-            const fgActive = ((d.forging && d.forging.rows) || []).filter(r => r.status !== '완료').length;
-            const topActive = ((d.top && d.top.rows) || []).filter(r => r.status !== '완료').length;
-            const sewonTotal = (d.sewon && d.sewon.totalCount) || 0;
-            document.getElementById('kpiHomeBox').textContent = `${fgActive + topActive}건`;
-            document.getElementById('kpiHomeBoxSub').textContent = `외주단조 ${fgActive} · TOP ${topActive} · 세원DB ${fmt(sewonTotal)}건`;
-
-            badge.textContent = `실시간 연동 완료 (${d.updatedAt || ''})`;
-          }
-
-          if (defRes.status === 'fulfilled' && defRes.value && defRes.value.ok) {
-            synced = true;
-            const q = defRes.value;
-            document.getElementById('kpiHomePpm').textContent = `${fmt(q.ppm)} PPM`;
-            document.getElementById('kpiHomePpmSub').textContent = `불량 ${fmt(q.totalDefectQty)} EA / 생산 ${fmt(q.totalProduced)} EA`;
-          }
-
-          if (!synced) {
-            badge.textContent = '오프라인 / 시트 연결 대기';
-          }
+          if (invRes.status === 'fulfilled' && invRes.value && invRes.value.ok) { synced = true; applyInvKpi(invRes.value, { fromCache: false }); }
+          if (defRes.status === 'fulfilled' && defRes.value && defRes.value.ok) { synced = true; applyDefKpi(defRes.value); }
+          if (!synced) badge.textContent = '오프라인 / 시트 연결 대기';
         });
       }
 
@@ -1706,19 +1724,37 @@
         const tok = window.SEWON_AUTH ? window.SEWON_AUTH.getToken() : '';
         if (!tok) return;
         const stEl = document.getElementById('calSyncStatus');
+        const applySch = (res, meta) => {
+          scheduleEvents = res.events;
+          stEl.textContent = (meta && meta.fromCache)
+            ? `⚡ 빠른표시(${meta.ageLabel}) · 총 ${scheduleEvents.length}건`
+            : `총 ${scheduleEvents.length}건 동기화됨`;
+          renderCalendarAll();
+        };
+        if (window.SEWON_CACHE) {
+          await window.SEWON_CACHE.swr(
+            'ws_schedules',
+            () => authPost({ type: 'scheduleList', token: tok }),
+            applySch,
+            {
+              showPill: false,
+              validate: (r) => !!(r && r.ok && Array.isArray(r.events)),
+              onStart: (hasCache) => { if (!hasCache) stEl.textContent = '일정 불러오는 중...'; },
+              onInvalid: (res, hasCache) => { if (!hasCache) { stEl.textContent = 'Code.gs 새 버전 배포 후 시트 연동'; renderCalendarAll(); } },
+              onError: (err, hasCache) => { if (!hasCache) { stEl.textContent = '일정 조회 실패'; renderCalendarAll(); } }
+            }
+          );
+          return;
+        }
         stEl.textContent = '일정 불러오는 중...';
         try {
           const res = await authPost({ type: 'scheduleList', token: tok });
-          if (res && res.ok && Array.isArray(res.events)) {
-            scheduleEvents = res.events;
-            stEl.textContent = `총 ${scheduleEvents.length}건 동기화됨`;
-          } else {
-            stEl.textContent = 'Code.gs 새 버전 배포 후 시트 연동';
-          }
+          if (res && res.ok && Array.isArray(res.events)) applySch(res, { fromCache: false });
+          else { stEl.textContent = 'Code.gs 새 버전 배포 후 시트 연동'; renderCalendarAll(); }
         } catch (err) {
           stEl.textContent = '일정 조회 실패';
+          renderCalendarAll();
         }
-        renderCalendarAll();
       }
 
       async function deleteScheduleById(id) {

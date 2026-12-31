@@ -275,17 +275,27 @@
       }
 
       async function loadFromSheet() {
-        try {
-          const res = await fetch(`${GOOGLE_SHEET_URL}?action=wbInventory`);
-          const json = await res.json();
-          if (json && json.ok && json.data) {
-            render(json);
+        const applyWb = (json, meta) => {
+          render(json);
+          if (!meta || (!meta.fromCache && !meta.hadCache)) {
             showToast('구글 시트 윙부싱 재고현황을 동기화했습니다.');
-          } else {
-            showToast('시트 조회 실패 — Code.gs 재배포를 확인하세요.', 'error');
           }
-        } catch (e) {
-          showToast('네트워크 오류 — 샘플 보기로 확인 가능합니다.', 'error');
+        };
+        const runFetch = () => fetch(`${GOOGLE_SHEET_URL}?action=wbInventory`).then(r => r.json());
+        if (window.SEWON_CACHE) {
+          await window.SEWON_CACHE.swr('wb_inv', runFetch, applyWb, {
+            validate: (j) => !!(j && j.ok && j.data),
+            onInvalid: (j, hasCache) => { if (!hasCache) showToast('시트 조회 실패 — Code.gs 재배포를 확인하세요.', 'error'); },
+            onError: (e, hasCache) => { if (!hasCache) showToast('네트워크 오류 — 샘플 보기로 확인 가능합니다.', 'error'); }
+          });
+        } else {
+          try {
+            const json = await runFetch();
+            if (json && json.ok && json.data) applyWb(json, { fromCache: false });
+            else showToast('시트 조회 실패 — Code.gs 재배포를 확인하세요.', 'error');
+          } catch (e) {
+            showToast('네트워크 오류 — 샘플 보기로 확인 가능합니다.', 'error');
+          }
         }
       }
 

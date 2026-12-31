@@ -242,20 +242,31 @@
       }
 
       function fetchInventory() {
-        showToast('구글 시트 외주 재고현황 조회 중...');
-        fetch(`${GOOGLE_SHEET_URL}?action=seongcheolInventory`)
-          .then(r => r.json())
-          .then(res => {
-            if (res && res.ok && Array.isArray(res.items)) {
-              allItems = res.items;
-              document.getElementById('updatedAtBadge').textContent = `업데이트: ${res.updatedAt || '-'}`;
-              render();
-              showToast(`외주 재고현황 ${allItems.length}종 조회 완료!`);
-            } else {
-              showToast('데이터 조회 실패 (Code.gs 재배포 확인)', 'error');
-            }
-          })
-          .catch(() => showToast('네트워크 오류 — 샘플 보기로 확인 가능합니다.', 'error'));
+        const applyOut = (res, meta) => {
+          allItems = res.items;
+          document.getElementById('updatedAtBadge').textContent = (meta && meta.fromCache)
+            ? `⚡ 빠른표시(${meta.ageLabel}) · 동기화 중`
+            : `업데이트: ${res.updatedAt || '-'}`;
+          render();
+          if (!meta || (!meta.fromCache && !meta.hadCache)) {
+            showToast(`외주 재고현황 ${allItems.length}종 조회 완료!`);
+          }
+        };
+        const runFetch = () => fetch(`${GOOGLE_SHEET_URL}?action=seongcheolInventory`).then(r => r.json());
+        if (window.SEWON_CACHE) {
+          window.SEWON_CACHE.swr('outsource_inv', runFetch, applyOut, {
+            validate: (r) => !!(r && r.ok && Array.isArray(r.items)),
+            onStart: (hasCache) => { if (!hasCache) showToast('구글 시트 외주 재고현황 조회 중...'); },
+            onInvalid: (res, hasCache) => { if (!hasCache) showToast('데이터 조회 실패 (Code.gs 재배포 확인)', 'error'); },
+            onError: (err, hasCache) => { if (!hasCache) showToast('네트워크 오류 — 샘플 보기로 확인 가능합니다.', 'error'); }
+          });
+        } else {
+          showToast('구글 시트 외주 재고현황 조회 중...');
+          runFetch().then(res => {
+            if (res && res.ok && Array.isArray(res.items)) applyOut(res, { fromCache: false });
+            else showToast('데이터 조회 실패 (Code.gs 재배포 확인)', 'error');
+          }).catch(() => showToast('네트워크 오류 — 샘플 보기로 확인 가능합니다.', 'error'));
+        }
       }
 
       document.querySelectorAll('.vendor-btn').forEach(btn => {

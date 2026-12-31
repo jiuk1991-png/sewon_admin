@@ -897,7 +897,11 @@
           redirect: 'follow',
           body: JSON.stringify(Object.assign({}, payload, { token }))
         });
-        return await res.json();
+        const data = await res.json();
+        if (window.SEWON_CACHE && payload && payload.type !== 'devList' && payload.type !== 'devOpenFolder' && data && data.ok) {
+          window.SEWON_CACHE.invalidate('dev_list');
+        }
+        return data;
       }
 
       window.copyUncPath = async function (relPath) {
@@ -2102,29 +2106,9 @@
         setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 500);
       };
 
-      // ==================== 전체 데이터 조회 ====================
+      // ==================== 전체 데이터 조회 (SWR 즉시표시) ====================
       window.loadDevData = async function (keepSelectedId) {
-        document.getElementById('syncBadge').textContent = '불러오는 중...';
-        try {
-          const res = await postJson({ type: 'devList' });
-          if (!res || !res.ok || !Array.isArray(res.projects)) {
-            document.getElementById('syncBadge').textContent = 'Code.gs 배포 필요';
-            const b = document.getElementById('infoBanner');
-            b.className = 'no-print rounded-2xl border px-4 py-3 text-xs font-bold bg-amber-50 border-amber-300 text-amber-950';
-            b.innerHTML = '⚠️ Google Apps Script에 <code>devList</code> API가 아직 배포되지 않았습니다. 최신 <b>Code.gs 새 버전 배포</b> 후 새로고침하시면 개발·견적 이력이 자동 연동됩니다.';
-            b.classList.remove('hidden');
-            projects = [];
-            logsByDevId = {};
-            samplesByDevId = {};
-            costsByDevId = {};
-            renderKpis();
-            renderStageFilterBar();
-            renderProjectList();
-            renderDetailPanel();
-            syncAnnualFilters();
-            renderAnnualReport();
-            return;
-          }
+        const applyDevRes = (res, meta) => {
           projects = res.projects;
           logsByDevId = res.logsByDevId || {};
           samplesByDevId = res.samplesByDevId || {};
@@ -2144,7 +2128,8 @@
           document.getElementById('annualTabBadge').textContent = `${activeAnnualCount}건`;
 
           document.getElementById('infoBanner').classList.add('hidden');
-          document.getElementById('syncBadge').textContent = `시트·NAS 연동됨 (${projects.length}건)`;
+          const prefix = meta && meta.fromCache ? `⚡ 빠른표시(${meta.ageLabel}) · ` : '';
+          document.getElementById('syncBadge').textContent = `${prefix}시트·NAS 연동됨 (${projects.length}건)`;
           syncCustomerDropdown();
           syncAnnualFilters();
           renderKpis();
@@ -2152,9 +2137,50 @@
           renderProjectList();
           renderDetailPanel();
           renderAnnualReport();
-        } catch (err) {
-          document.getElementById('syncBadge').textContent = '연결 오류';
-          showToast('개발·견적 이력 조회 중 오류가 발생했습니다.', true);
+        };
+
+        const runFetch = () => postJson({ type: 'devList' });
+        if (window.SEWON_CACHE) {
+          await window.SEWON_CACHE.swr('dev_list', runFetch, applyDevRes, {
+            group: 'dev_list',
+            validate: (r) => !!(r && r.ok && Array.isArray(r.projects)),
+            onStart: (hasCache) => {
+              if (!hasCache) document.getElementById('syncBadge').textContent = '불러오는 중...';
+            },
+            onInvalid: (res, hasCache) => {
+              if (hasCache) return;
+              document.getElementById('syncBadge').textContent = 'Code.gs 배포 필요';
+              const b = document.getElementById('infoBanner');
+              b.className = 'no-print rounded-2xl border px-4 py-3 text-xs font-bold bg-amber-50 border-amber-300 text-amber-950';
+              b.innerHTML = '⚠️ Google Apps Script에 <code>devList</code> API가 아직 배포되지 않았습니다. 최신 <b>Code.gs 새 버전 배포</b> 후 새로고침하시면 개발·견적 이력이 자동 연동됩니다.';
+              b.classList.remove('hidden');
+              projects = [];
+              logsByDevId = {};
+              samplesByDevId = {};
+              costsByDevId = {};
+              renderKpis();
+              renderStageFilterBar();
+              renderProjectList();
+              renderDetailPanel();
+              syncAnnualFilters();
+              renderAnnualReport();
+            },
+            onError: (err, hasCache) => {
+              if (!hasCache) {
+                document.getElementById('syncBadge').textContent = '연결 오류';
+                showToast('개발·견적 이력 조회 중 오류가 발생했습니다.', true);
+              }
+            }
+          });
+        } else {
+          document.getElementById('syncBadge').textContent = '불러오는 중...';
+          try {
+            const res = await runFetch();
+            if (res && res.ok && Array.isArray(res.projects)) applyDevRes(res, { fromCache: false });
+          } catch (err) {
+            document.getElementById('syncBadge').textContent = '연결 오류';
+            showToast('개발·견적 이력 조회 중 오류가 발생했습니다.', true);
+          }
         }
       };
 

@@ -1352,73 +1352,90 @@
         const w = Number(document.getElementById('selWeek').value);
         const defaultMon = getMondayForYearMonthWeek(y, m, w);
 
-        document.getElementById('syncStatusBadge').textContent = '불러오는 중...';
-        fetch(`${GOOGLE_SHEET_URL}?action=orderPlanData&weekKey=${encodeURIComponent(weekKey)}&month=${encodeURIComponent(monthKey)}`)
-          .then(r => r.json())
-          .then(res => {
-            if (!res || !res.ok || !Array.isArray(res.orders)) {
-              applyPreviewFallback('⚠️ Google Apps Script에 새 오더 API(<code>orderPlanData</code>)가 아직 배포되지 않아 예시 데이터로 표시 중입니다. <b>Code.gs 새 버전 배포</b> 후 새로고침해 주세요.');
-              return;
+        const applyPlanRes = (res, meta) => {
+          isPreviewMode = false;
+          orders = res.orders;
+          masterItems = Array.isArray(res.master) ? res.master : [];
+          savedWeeksList = Array.isArray(res.savedWeeks) ? res.savedWeeks : [];
+          if (res.wbWeekly) wbWeeklyStats = res.wbWeekly;
+
+          document.getElementById('inhouseMasterList').innerHTML = masterItems.map(it =>
+            `<option value="${esc(it.partNo)}">${esc(it.partName ? `${it.partName} (${it.group})` : it.group)}</option>`
+          ).join('');
+
+          const histSel = document.getElementById('selSavedHistory');
+          histSel.innerHTML = `<option value="">📂 저장된 과거 주차 (${savedWeeksList.length}건)</option>` +
+            savedWeeksList.map(sw => `<option value="${esc(sw.weekKey)}">${esc(sw.weekKey)} · ${esc(sw.title)}</option>`).join('');
+
+          if (res.weekSchedule) {
+            weekState = Object.assign({
+              schemaVersion: 2,
+              title: `${m}월 ${w}주 생산실적 및 계획`,
+              startMonday: defaultMon,
+              wbStockBase: 70172,
+              wbShipPlans: [32000, 32000, 32000, 32000, 32000],
+              dailyMap: {}
+            }, res.weekSchedule);
+            document.getElementById('syncStatusBadge').textContent = (meta && meta.fromCache)
+              ? `⚡ 빠른표시(${meta.ageLabel}) · 동기화 중`
+              : '시트 실시간 연동됨';
+          } else {
+            weekState = {
+              schemaVersion: 2,
+              title: `${m}월 ${w}주 생산실적 및 계획`,
+              startMonday: defaultMon,
+              wbStockBase: weekState.wbStockBase || 70172,
+              wbShipPlans: [32000, 32000, 32000, 32000, 32000],
+              dailyMap: {}
+            };
+            document.getElementById('syncStatusBadge').textContent = (meta && meta.fromCache)
+              ? `⚡ 빠른표시(${meta.ageLabel}) · 동기화 중`
+              : '신규 주차 (실시간 연동)';
+            if (orders.some(o => o.status === '진행중')) autoFillDailyTargets(true);
+          }
+
+          const stamp = `${monthKey} 기준 (${res.updatedAt || ''})`;
+          document.getElementById('lastUpdatedMeta').textContent = `자동집계: ${stamp}`;
+          document.getElementById('docSyncStamp').textContent = `ERP 자동연동: ${res.updatedAt || ''}`;
+
+          if (orders.length === 0) {
+            showInfoBanner(
+              'info',
+              '💡 아직 <b>생산오더</b> 시트가 비어 있습니다. 우측 상단 <b>[+ 신규 오더 등록]</b>으로 바로 시작하거나, 기존 12월 기준 오더를 한 번에 불러와 수정하실 수 있습니다.',
+              `<button type="button" data-edit-only onclick="seedInitialOrders()" class="px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-black">📋 12월 기준 초기 오더 일괄 세팅</button>`
+            );
+          } else {
+            hideInfoBanner();
+          }
+
+          setDirty(false);
+          renderAll();
+        };
+
+        const runFetch = () => fetch(`${GOOGLE_SHEET_URL}?action=orderPlanData&weekKey=${encodeURIComponent(weekKey)}&month=${encodeURIComponent(monthKey)}`).then(r => r.json());
+        const cacheKey = `prod_plan_${weekKey}_${monthKey}`;
+
+        if (window.SEWON_CACHE) {
+          window.SEWON_CACHE.swr(cacheKey, runFetch, applyPlanRes, {
+            group: 'prod_plan',
+            validate: (r) => !!(r && r.ok && Array.isArray(r.orders)),
+            onStart: (hasCache) => {
+              if (!hasCache) document.getElementById('syncStatusBadge').textContent = '불러오는 중...';
+            },
+            onInvalid: (res, hasCache) => {
+              if (!hasCache) applyPreviewFallback('⚠️ Google Apps Script에 새 오더 API(<code>orderPlanData</code>)가 아직 배포되지 않아 예시 데이터로 표시 중입니다. <b>Code.gs 새 버전 배포</b> 후 새로고침해 주세요.');
+            },
+            onError: (err, hasCache) => {
+              if (!hasCache) applyPreviewFallback('⚠️ 서버 연결이 지연되어 미리보기 모드로 표시 중입니다. 네트워크 또는 Code.gs 배포 상태를 확인해 주세요.');
             }
-            isPreviewMode = false;
-            orders = res.orders;
-            masterItems = Array.isArray(res.master) ? res.master : [];
-            savedWeeksList = Array.isArray(res.savedWeeks) ? res.savedWeeks : [];
-            if (res.wbWeekly) wbWeeklyStats = res.wbWeekly;
-
-            // 품목마스터 datalist 갱신 (사내 4대 제품군만)
-            document.getElementById('inhouseMasterList').innerHTML = masterItems.map(it =>
-              `<option value="${esc(it.partNo)}">${esc(it.partName ? `${it.partName} (${it.group})` : it.group)}</option>`
-            ).join('');
-
-            // 과거 주차 드롭다운 갱신
-            const histSel = document.getElementById('selSavedHistory');
-            histSel.innerHTML = `<option value="">📂 저장된 과거 주차 (${savedWeeksList.length}건)</option>` +
-              savedWeeksList.map(sw => `<option value="${esc(sw.weekKey)}">${esc(sw.weekKey)} · ${esc(sw.title)}</option>`).join('');
-
-            if (res.weekSchedule) {
-              weekState = Object.assign({
-                schemaVersion: 2,
-                title: `${m}월 ${w}주 생산실적 및 계획`,
-                startMonday: defaultMon,
-                wbStockBase: 70172,
-                wbShipPlans: [32000, 32000, 32000, 32000, 32000],
-                dailyMap: {}
-              }, res.weekSchedule);
-              document.getElementById('syncStatusBadge').textContent = '시트 실시간 연동됨';
-            } else {
-              weekState = {
-                schemaVersion: 2,
-                title: `${m}월 ${w}주 생산실적 및 계획`,
-                startMonday: defaultMon,
-                wbStockBase: weekState.wbStockBase || 70172,
-                wbShipPlans: [32000, 32000, 32000, 32000, 32000],
-                dailyMap: {}
-              };
-              document.getElementById('syncStatusBadge').textContent = '신규 주차 (실시간 연동)';
-              if (orders.some(o => o.status === '진행중')) autoFillDailyTargets(true);
-            }
-
-            const stamp = `${monthKey} 기준 (${res.updatedAt || ''})`;
-            document.getElementById('lastUpdatedMeta').textContent = `자동집계: ${stamp}`;
-            document.getElementById('docSyncStamp').textContent = `ERP 자동연동: ${res.updatedAt || ''}`;
-
-            if (orders.length === 0) {
-              showInfoBanner(
-                'info',
-                '💡 아직 <b>생산오더</b> 시트가 비어 있습니다. 우측 상단 <b>[+ 신규 오더 등록]</b>으로 바로 시작하거나, 기존 12월 기준 오더를 한 번에 불러와 수정하실 수 있습니다.',
-                `<button type="button" data-edit-only onclick="seedInitialOrders()" class="px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-black">📋 12월 기준 초기 오더 일괄 세팅</button>`
-              );
-            } else {
-              hideInfoBanner();
-            }
-
-            setDirty(false);
-            renderAll();
-          })
-          .catch(() => {
-            applyPreviewFallback('⚠️ 서버 연결이 지연되어 미리보기 모드로 표시 중입니다. 네트워크 또는 Code.gs 배포 상태를 확인해 주세요.');
           });
+        } else {
+          document.getElementById('syncStatusBadge').textContent = '불러오는 중...';
+          runFetch().then(res => {
+            if (res && res.ok && Array.isArray(res.orders)) applyPlanRes(res, { fromCache: false });
+            else applyPreviewFallback('⚠️ Code.gs 배포 상태를 확인해 주세요.');
+          }).catch(() => applyPreviewFallback('⚠️ 서버 연결이 지연되어 미리보기 모드로 표시 중입니다.'));
+        }
       };
 
       function postGas(payload, successMsg) {
@@ -1439,6 +1456,7 @@
               showToast(res.error || '수정 권한이 없습니다.');
               return;
             }
+            if (window.SEWON_CACHE) window.SEWON_CACHE.invalidate('prod_plan_');
             showToast(successMsg);
             setTimeout(() => loadOrderPlanData(), 900);
           })

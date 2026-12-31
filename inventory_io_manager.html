@@ -765,40 +765,56 @@
         });
       }
 
-      // ==================== 서버 통신 (GET / POST) ====================
+      // ==================== 서버 통신 (GET / POST · SWR 즉시표시) ====================
       function fetchAllData() {
-        showToast('구글 시트 입출고 데이터 불러오는 중...');
-        fetch(`${GOOGLE_SHEET_URL}?action=inventoryAll`)
-          .then(r => r.json())
-          .then(res => {
-            if (res && res.ok) {
-              state = {
-                isSample: false,
-                updatedAt: res.updatedAt || todayISO(),
-                master: Array.isArray(res.master) && res.master.length ? res.master : DEFAULT_MASTER.slice(),
-                outsourceRows: (res.outsource && res.outsource.rows) || [],
-                outsourceSummary: (res.outsource && res.outsource.summaryItems) || [],
-                wbLedgerRows: (res.wbLedger && res.wbLedger.rows) || [],
-                wbMarkingRows: (res.wbMarking && res.wbMarking.rows) || [],
-                wbSummary: res.wbSummary || { month: '', data: {} },
-                forgingRows: (res.forging && res.forging.rows) || [],
-                topRows: (res.top && res.top.rows) || [],
-                sewonRows: (res.sewon && res.sewon.rows) || [],
-                sewonTotalCount: (res.sewon && res.sewon.totalCount) || 0
-              };
-              renderAll();
-              showToast('구글 시트 최신 데이터 연동 완료!');
-            } else {
+        const applyInvRes = (res, meta) => {
+          state = {
+            isSample: false,
+            updatedAt: (meta && meta.fromCache) ? `⚡ 빠른표시(${meta.ageLabel}) · 동기화 중` : (res.updatedAt || todayISO()),
+            master: Array.isArray(res.master) && res.master.length ? res.master : DEFAULT_MASTER.slice(),
+            outsourceRows: (res.outsource && res.outsource.rows) || [],
+            outsourceSummary: (res.outsource && res.outsource.summaryItems) || [],
+            wbLedgerRows: (res.wbLedger && res.wbLedger.rows) || [],
+            wbMarkingRows: (res.wbMarking && res.wbMarking.rows) || [],
+            wbSummary: res.wbSummary || { month: '', data: {} },
+            forgingRows: (res.forging && res.forging.rows) || [],
+            topRows: (res.top && res.top.rows) || [],
+            sewonRows: (res.sewon && res.sewon.rows) || [],
+            sewonTotalCount: (res.sewon && res.sewon.totalCount) || 0
+          };
+          renderAll();
+          if (!meta || (!meta.fromCache && !meta.hadCache)) {
+            showToast('구글 시트 최신 데이터 연동 완료!');
+          }
+        };
+
+        const runFetch = () => fetch(`${GOOGLE_SHEET_URL}?action=inventoryAll`).then(r => r.json());
+        if (window.SEWON_CACHE) {
+          window.SEWON_CACHE.swr('inv_all', runFetch, applyInvRes, {
+            validate: (r) => !!(r && r.ok),
+            onStart: (hasCache) => {
+              if (!hasCache) showToast('구글 시트 입출고 데이터 불러오는 중...');
+            },
+            onInvalid: (res, hasCache) => {
+              if (hasCache) return;
               state = buildSampleState();
               renderAll();
               showToast('Apps Script 업데이트 전이라 샘플 모드로 표시합니다.', 'warn');
+            },
+            onError: (err, hasCache) => {
+              if (hasCache) return;
+              state = buildSampleState();
+              renderAll();
+              showToast('시트 연결 불가 — 샘플 미리보기 모드로 전환했습니다.', 'warn');
             }
-          })
-          .catch(() => {
-            state = buildSampleState();
-            renderAll();
-            showToast('시트 연결 불가 — 샘플 미리보기 모드로 전환했습니다.', 'warn');
           });
+        } else {
+          showToast('구글 시트 입출고 데이터 불러오는 중...');
+          runFetch().then(res => {
+            if (res && res.ok) applyInvRes(res, { fromCache: false });
+            else { state = buildSampleState(); renderAll(); }
+          }).catch(() => { state = buildSampleState(); renderAll(); });
+        }
       }
 
       function sendPost(payload, onSampleApply, successMsg) {
@@ -822,6 +838,7 @@
               showToast(res.error || '저장 권한이 없거나 세션이 만료되었습니다.', 'error');
               return;
             }
+            if (window.SEWON_CACHE) window.SEWON_CACHE.invalidate('inv_all');
             showToast(`${successMsg} — 최신 내역을 반영합니다.`);
             setTimeout(fetchAllData, 800);
           })

@@ -794,38 +794,8 @@
 
         viewMode = 'explorer';
         document.getElementById('btnClearSearch').classList.add('hidden');
-        if (!isAppend) {
-          document.getElementById('localFilterInput').value = '';
-          document.getElementById('sourceFilter').value = 'all';
-          document.getElementById('syncBadge').textContent = '폴더 여는 중...';
-          document.getElementById('archiveTbody').innerHTML = '<tr><td colspan="7" class="text-center py-10 text-slate-400 font-bold">폴더 내용을 불러오는 중...</td></tr>';
-        } else {
-          const moreBtn = document.getElementById('btnLoadMore');
-          moreBtn.disabled = true;
-          moreBtn.textContent = '불러오는 중...';
-        }
 
-        try {
-          const qs = new URLSearchParams({ action: 'archiveBrowse', limit: '100' });
-          if (relPath) qs.set('relPath', relPath);
-          else if (folderId) qs.set('folderId', folderId);
-          if (pageToken) qs.set('pageToken', pageToken);
-
-          const resp = await fetch(`${GOOGLE_SHEET_URL}?${qs.toString()}`);
-          const res = await resp.json();
-
-          if (!res || !res.ok || res.mode !== 'explorer') {
-            isPreviewMode = true;
-            document.getElementById('syncBadge').textContent = 'Code.gs 업데이트 필요';
-            setBanner('⚠️ Google Apps Script에 <b>대용량 1단계 탐색기 API(<code>archiveBrowse</code>)</b>가 아직 배포되지 않았습니다. 최신 <b>Code.gs 새 버전 배포</b> 후 새로고침하시면 389GB 공용폴더가 1~2초 만에 쾌적하게 열립니다.', 'warn');
-            renderRouteSummaryBar();
-            renderTopDeptBar();
-            renderBreadcrumbs();
-            renderKpis();
-            document.getElementById('archiveTbody').innerHTML = '<tr><td colspan="7" class="text-center py-10 text-amber-700 font-bold">Code.gs 새 버전 배포 후 [🔄 새로고침]을 눌러 주세요.</td></tr>';
-            return;
-          }
-
+        const applyExplorerRes = (res, meta) => {
           isPreviewMode = false;
           rootFolderId = res.rootFolderId || rootFolderId;
           rootFolderUrl = res.rootFolderUrl || rootFolderUrl;
@@ -844,8 +814,11 @@
           nextPageToken = res.nextPageToken || null;
 
           setBanner(res.notice ? 'ℹ️ ' + esc(res.notice) : '', 'info');
-          document.getElementById('syncBadge').textContent = `탐색기 · 폴더 ${currentFolders.length} · 파일 ${currentFiles.length}${nextPageToken ? '+' : ''}`;
-          document.getElementById('lastSyncMeta').textContent = `조회: ${res.updatedAt || ''}`;
+          const prefix = meta && meta.fromCache ? `⚡ 빠른표시(${meta.ageLabel}) · ` : '';
+          document.getElementById('syncBadge').textContent = `${prefix}탐색기 · 폴더 ${currentFolders.length} · 파일 ${currentFiles.length}${nextPageToken ? '+' : ''}`;
+          document.getElementById('lastSyncMeta').textContent = meta && meta.fromCache
+            ? `캐시 표시 중 · 최신 동기화...`
+            : `조회: ${res.updatedAt || ''}`;
 
           renderRouteSummaryBar();
           renderTopDeptBar();
@@ -853,14 +826,77 @@
           renderKpis();
           syncFolderDatalists();
           renderExplorerTable();
-        } catch (err) {
-          document.getElementById('syncBadge').textContent = '연결 오류';
-          showToast('폴더를 불러오지 못했습니다.', true);
-        } finally {
+        };
+
+        const qs = new URLSearchParams({ action: 'archiveBrowse', limit: '100' });
+        if (relPath) qs.set('relPath', relPath);
+        else if (folderId) qs.set('folderId', folderId);
+        if (pageToken) qs.set('pageToken', pageToken);
+
+        if (isAppend) {
           const moreBtn = document.getElementById('btnLoadMore');
-          if (moreBtn) {
-            moreBtn.disabled = false;
-            moreBtn.textContent = '📄 다음 100건 더 불러오기';
+          moreBtn.disabled = true;
+          moreBtn.textContent = '불러오는 중...';
+          try {
+            const resp = await fetch(`${GOOGLE_SHEET_URL}?${qs.toString()}`);
+            const res = await resp.json();
+            if (res && res.ok && res.mode === 'explorer') applyExplorerRes(res, { fromCache: false });
+          } catch (err) {
+            document.getElementById('syncBadge').textContent = '연결 오류';
+            showToast('폴더를 불러오지 못했습니다.', true);
+          } finally {
+            if (moreBtn) {
+              moreBtn.disabled = false;
+              moreBtn.textContent = '📄 다음 100건 더 불러오기';
+            }
+          }
+          return;
+        }
+
+        document.getElementById('localFilterInput').value = '';
+        document.getElementById('sourceFilter').value = 'all';
+
+        const cacheKey = `archive_folder_${relPath ? 'rel_' + relPath : (folderId || 'root')}`;
+        const runFetch = async () => {
+          const resp = await fetch(`${GOOGLE_SHEET_URL}?${qs.toString()}`);
+          return await resp.json();
+        };
+
+        if (window.SEWON_CACHE) {
+          await window.SEWON_CACHE.swr(cacheKey, runFetch, applyExplorerRes, {
+            group: 'archive_view',
+            validate: (r) => !!(r && r.ok && r.mode === 'explorer'),
+            onStart: (hasCache) => {
+              if (!hasCache) {
+                document.getElementById('syncBadge').textContent = '폴더 여는 중...';
+                document.getElementById('archiveTbody').innerHTML = '<tr><td colspan="7" class="text-center py-10 text-slate-400 font-bold">폴더 내용을 불러오는 중...</td></tr>';
+              }
+            },
+            onInvalid: (res, hasCache) => {
+              if (hasCache) return;
+              isPreviewMode = true;
+              document.getElementById('syncBadge').textContent = 'Code.gs 업데이트 필요';
+              setBanner('⚠️ Google Apps Script에 <b>대용량 1단계 탐색기 API(<code>archiveBrowse</code>)</b>가 아직 배포되지 않았습니다. 최신 <b>Code.gs 새 버전 배포</b> 후 새로고침하시면 389GB 공용폴더가 1~2초 만에 쾌적하게 열립니다.', 'warn');
+              renderRouteSummaryBar();
+              renderTopDeptBar();
+              renderBreadcrumbs();
+              renderKpis();
+              document.getElementById('archiveTbody').innerHTML = '<tr><td colspan="7" class="text-center py-10 text-amber-700 font-bold">Code.gs 새 버전 배포 후 [🔄 새로고침]을 눌러 주세요.</td></tr>';
+            },
+            onError: (err, hasCache) => {
+              if (!hasCache) {
+                document.getElementById('syncBadge').textContent = '연결 오류';
+                showToast('폴더를 불러오지 못했습니다.', true);
+              }
+            }
+          });
+        } else {
+          try {
+            const res = await runFetch();
+            if (res && res.ok && res.mode === 'explorer') applyExplorerRes(res, { fromCache: false });
+          } catch (err) {
+            document.getElementById('syncBadge').textContent = '연결 오류';
+            showToast('폴더를 불러오지 못했습니다.', true);
           }
         }
       };
@@ -892,16 +928,8 @@
         document.getElementById('btnClearSearch').classList.add('hidden');
         document.getElementById('localFilterInput').value = '';
         document.getElementById('sourceFilter').value = 'all';
-        document.getElementById('syncBadge').textContent = '최근 ERP 문서 조회 중...';
-        document.getElementById('archiveTbody').innerHTML = '<tr><td colspan="7" class="text-center py-10 text-slate-400 font-bold">최근 ERP 등록 문서를 불러오는 중...</td></tr>';
 
-        try {
-          const resp = await fetch(`${GOOGLE_SHEET_URL}?action=archiveRecent&limit=100`);
-          const res = await resp.json();
-          if (!res || !res.ok) {
-            showToast((res && res.error) || '최근 ERP 문서를 불러오지 못했습니다.', true);
-            return;
-          }
+        const applyRecentRes = (res, meta) => {
           rootFolderId = res.rootFolderId || rootFolderId;
           rootFolderUrl = res.rootFolderUrl || rootFolderUrl;
           if (Array.isArray(res.topDepts) && res.topDepts.length) topDepts = res.topDepts;
@@ -911,16 +939,48 @@
           currentFiles = res.files || [];
 
           setBanner('', 'info');
-          document.getElementById('syncBadge').textContent = `최근 ERP 문서 (${currentFiles.length}건)`;
-          document.getElementById('lastSyncMeta').textContent = `조회: ${res.updatedAt || ''}`;
+          const prefix = meta && meta.fromCache ? `⚡ 빠른표시(${meta.ageLabel}) · ` : '';
+          document.getElementById('syncBadge').textContent = `${prefix}최근 ERP 문서 (${currentFiles.length}건)`;
+          document.getElementById('lastSyncMeta').textContent = meta && meta.fromCache
+            ? '캐시 표시 중 · 최신 동기화...'
+            : `조회: ${res.updatedAt || ''}`;
 
           renderRouteSummaryBar();
           renderTopDeptBar();
           renderBreadcrumbs();
           renderKpis();
           renderExplorerTable();
-        } catch (err) {
-          showToast('최근 ERP 문서 조회 중 오류가 발생했습니다.', true);
+        };
+
+        const runRecent = async () => {
+          const resp = await fetch(`${GOOGLE_SHEET_URL}?action=archiveRecent&limit=100`);
+          return await resp.json();
+        };
+
+        if (window.SEWON_CACHE) {
+          await window.SEWON_CACHE.swr('archive_recent', runRecent, applyRecentRes, {
+            group: 'archive_view',
+            validate: (r) => !!(r && r.ok),
+            onStart: (hasCache) => {
+              if (!hasCache) {
+                document.getElementById('syncBadge').textContent = '최근 ERP 문서 조회 중...';
+                document.getElementById('archiveTbody').innerHTML = '<tr><td colspan="7" class="text-center py-10 text-slate-400 font-bold">최근 ERP 등록 문서를 불러오는 중...</td></tr>';
+              }
+            },
+            onInvalid: (res, hasCache) => {
+              if (!hasCache) showToast((res && res.error) || '최근 ERP 문서를 불러오지 못했습니다.', true);
+            },
+            onError: (err, hasCache) => {
+              if (!hasCache) showToast('최근 ERP 문서 조회 중 오류가 발생했습니다.', true);
+            }
+          });
+        } else {
+          try {
+            const res = await runRecent();
+            if (res && res.ok) applyRecentRes(res, { fromCache: false });
+          } catch (err) {
+            showToast('최근 ERP 문서 조회 중 오류가 발생했습니다.', true);
+          }
         }
       };
 
@@ -980,6 +1040,7 @@
       };
 
       window.refreshCurrentView = function () {
+        if (window.SEWON_CACHE) window.SEWON_CACHE.invalidate('archive_');
         if (viewMode === 'recent') window.openRecentErpView();
         else if (viewMode === 'search' && lastSearchQuery) window.submitGlobalSearch();
         else window.browseFolder(currentFolder.id || rootFolderId);

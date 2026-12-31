@@ -563,20 +563,27 @@
         isSampleMode = false;
         const iso = document.getElementById('dateInput').value || todayIso();
         const dayKey = iso.replace(/-/g, '');
-        showToast(`${iso} 데이터 조회 중...`);
-        fetch(`${GOOGLE_SHEET_URL}?action=closingReview&dayKey=${encodeURIComponent(dayKey)}`)
-          .then(r => r.json())
-          .then(res => {
-            if (res && res.ok) {
-              currentData = Array.isArray(res.rows) ? res.rows : [];
-              currentProductsMap = res.productsByMachine || {};
-              render();
-              showToast(`${iso} 마감 ${currentData.length}건 조회 완료`);
-            } else {
-              showToast('조회 실패 (Code.gs 재배포 확인)', 'error');
-            }
-          })
-          .catch(() => showToast('네트워크 오류 발생', 'error'));
+        const applyRev = (res, meta) => {
+          currentData = Array.isArray(res.rows) ? res.rows : [];
+          currentProductsMap = res.productsByMachine || {};
+          render();
+          if (!meta || (!meta.fromCache && !meta.hadCache)) {
+            showToast(`${iso} 마감 ${currentData.length}건 조회 완료`);
+          }
+        };
+        const runFetch = () => fetch(`${GOOGLE_SHEET_URL}?action=closingReview&dayKey=${encodeURIComponent(dayKey)}`).then(r => r.json());
+        if (window.SEWON_CACHE) {
+          window.SEWON_CACHE.swr(`closing_review_${dayKey}`, runFetch, applyRev, {
+            group: 'closing_review',
+            validate: (r) => !!(r && r.ok),
+            onStart: (hasCache) => { if (!hasCache) showToast(`${iso} 데이터 조회 중...`); },
+            onInvalid: (r, hasCache) => { if (!hasCache) showToast('조회 실패 (Code.gs 재배포 확인)', 'error'); },
+            onError: (e, hasCache) => { if (!hasCache) showToast('네트워크 오류 발생', 'error'); }
+          });
+        } else {
+          showToast(`${iso} 데이터 조회 중...`);
+          runFetch().then(res => { if (res && res.ok) applyRev(res, { fromCache: false }); });
+        }
       }
 
       function renderMonthly() {

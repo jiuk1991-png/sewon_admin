@@ -521,39 +521,54 @@
         const dateVal = document.getElementById('datePicker').value || getYesterdayIso();
         const dayKey = dateVal.replace(/-/g, '');
         state.dayKey = dayKey;
-        showToast(`${dateVal} 불량 내역 조회 중...`);
-        fetch(`${GOOGLE_SHEET_URL}?action=defectList&dayKey=${encodeURIComponent(dayKey)}`)
-          .then(r => r.json())
-          .then(res => {
-            if (res && res.ok) {
-              state.isSample = false;
-              state.totalProduced = res.totalProduced || 0;
-              state.defects = res.defects || [];
-              renderAll();
-              showToast(`불량 ${state.defects.length}건 불러오기 완료!`);
-            } else {
-              showToast('시트 조회 실패 (Code.gs 새 버전 배포 확인)', 'error');
-            }
-          })
-          .catch(() => showToast('네트워크 오류 — 샘플 보기로 확인 가능합니다.', 'error'));
+        const applyDef = (res, meta) => {
+          state.isSample = false;
+          state.totalProduced = res.totalProduced || 0;
+          state.defects = res.defects || [];
+          renderAll();
+          if (!meta || (!meta.fromCache && !meta.hadCache)) {
+            showToast(`불량 ${state.defects.length}건 불러오기 완료!`);
+          }
+        };
+        const runFetch = () => fetch(`${GOOGLE_SHEET_URL}?action=defectList&dayKey=${encodeURIComponent(dayKey)}`).then(r => r.json());
+        if (window.SEWON_CACHE) {
+          window.SEWON_CACHE.swr(`defect_daily_${dayKey}`, runFetch, applyDef, {
+            group: 'defect_daily',
+            validate: (r) => !!(r && r.ok),
+            onStart: (hasCache) => { if (!hasCache) showToast(`${dateVal} 불량 내역 조회 중...`); },
+            onInvalid: (r, hasCache) => { if (!hasCache) showToast('시트 조회 실패 (Code.gs 새 버전 배포 확인)', 'error'); },
+            onError: (e, hasCache) => { if (!hasCache) showToast('네트워크 오류 — 샘플 보기로 확인 가능합니다.', 'error'); }
+          });
+        } else {
+          showToast(`${dateVal} 불량 내역 조회 중...`);
+          runFetch().then(res => { if (res && res.ok) applyDef(res, { fromCache: false }); });
+        }
       }
 
       function fetchMonthly() {
         const monthVal = document.getElementById('monthPicker').value || getYesterdayIso().slice(0, 7);
-        showToast(`${monthVal} 월간 누적 품질실적 조회 중...`);
-        fetch(`${GOOGLE_SHEET_URL}?action=defectMonthly&month=${encodeURIComponent(monthVal)}`)
-          .then(r => r.json())
-          .then(res => {
-            if (res && res.ok) {
-              state.isSample = false;
-              state.monthly = res;
-              renderAll();
-              showToast(`${monthVal} 월간 누적 집계 완료!`);
-            } else {
-              showToast('월간 데이터 조회 실패 (Code.gs 새 버전 배포 확인)', 'error');
-            }
-          })
-          .catch(() => showToast('네트워크 오류 — 샘플 보기로 확인 가능합니다.', 'error'));
+        const normMonth = monthVal.replace('-', '_');
+        const applyMon = (res, meta) => {
+          state.isSample = false;
+          state.monthly = res;
+          renderAll();
+          if (!meta || (!meta.fromCache && !meta.hadCache)) {
+            showToast(`${monthVal} 월간 누적 집계 완료!`);
+          }
+        };
+        const runFetch = () => fetch(`${GOOGLE_SHEET_URL}?action=defectMonthly&month=${encodeURIComponent(monthVal)}`).then(r => r.json());
+        if (window.SEWON_CACHE) {
+          window.SEWON_CACHE.swr(`defect_monthly_${normMonth}`, runFetch, applyMon, {
+            group: 'defect_monthly',
+            validate: (r) => !!(r && r.ok),
+            onStart: (hasCache) => { if (!hasCache) showToast(`${monthVal} 월간 누적 품질실적 조회 중...`); },
+            onInvalid: (r, hasCache) => { if (!hasCache) showToast('월간 데이터 조회 실패 (Code.gs 새 버전 배포 확인)', 'error'); },
+            onError: (e, hasCache) => { if (!hasCache) showToast('네트워크 오류 — 샘플 보기로 확인 가능합니다.', 'error'); }
+          });
+        } else {
+          showToast(`${monthVal} 월간 누적 품질실적 조회 중...`);
+          runFetch().then(res => { if (res && res.ok) applyMon(res, { fromCache: false }); });
+        }
       }
 
       function switchMode(mode) {

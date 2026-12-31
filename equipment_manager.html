@@ -703,7 +703,11 @@
           redirect: 'follow',
           body: JSON.stringify(Object.assign({ token }, payload))
         });
-        return await res.json();
+        const data = await res.json();
+        if (window.SEWON_CACHE && payload && payload.type !== 'eqDashboard' && data && data.ok) {
+          window.SEWON_CACHE.invalidate('eq_dash_');
+        }
+        return data;
       }
 
       function inferLineForMachine(machineName) {
@@ -1541,24 +1545,11 @@
       }
 
       window.loadEqDashboard = async function () {
-        document.getElementById('syncBadge').textContent = '불러오는 중...';
         const selYm = document.getElementById('dtMonthSelect').value || '';
         const selY = document.getElementById('dtYearSelect').value || '';
-        try {
-          const res = await postJson({
-            type: 'eqDashboard',
-            periodMode,
-            yearMonth: selYm,
-            year: selY
-          });
-          if (!res || !res.ok || !Array.isArray(res.equipments)) {
-            document.getElementById('syncBadge').textContent = 'Code.gs 배포 필요';
-            const b = document.getElementById('infoBanner');
-            b.className = 'no-print rounded-2xl border px-4 py-3 text-xs font-bold bg-amber-50 border-amber-300 text-amber-950';
-            b.innerHTML = '⚠️ Google Apps Script에 <code>eqDashboard</code> API가 아직 배포되지 않았습니다. 최신 <b>Code.gs 새 버전 배포</b> 후 새로고침하시면 설비·비가동·수선비 데이터가 자동 연동됩니다.';
-            b.classList.remove('hidden');
-            return;
-          }
+        const cacheKey = `eq_dash_${periodMode}_${selYm}_${selY}`;
+
+        const applyEqRes = (res, meta) => {
           availableMonths = res.availableMonths || [];
           equipments = res.equipments || [];
           repairs = res.repairs || [];
@@ -1568,7 +1559,8 @@
 
           syncSelectors(res.activeYearMonth, res.activeYear);
           document.getElementById('infoBanner').classList.add('hidden');
-          document.getElementById('syncBadge').textContent = `연동됨 (설비 ${equipments.length} · 보전 ${repairs.length})`;
+          const prefix = meta && meta.fromCache ? `⚡ 빠른표시(${meta.ageLabel}) · ` : '';
+          document.getElementById('syncBadge').textContent = `${prefix}연동됨 (설비 ${equipments.length} · 보전 ${repairs.length})`;
           document.getElementById('repairsTabBadge').textContent = `${repairs.length}건`;
           document.getElementById('masterTabBadge').textContent = `${equipments.length}대`;
           document.getElementById('dtPeriodMeta').textContent = periodMode === 'year'
@@ -1578,9 +1570,46 @@
           renderDowntimeTab();
           renderRepairsTab();
           renderMasterTab();
-        } catch (err) {
-          document.getElementById('syncBadge').textContent = '연결 오류';
-          showToast('설비 데이터 조회 중 오류가 발생했습니다.', true);
+        };
+
+        const runFetch = () => postJson({
+          type: 'eqDashboard',
+          periodMode,
+          yearMonth: selYm,
+          year: selY
+        });
+
+        if (window.SEWON_CACHE) {
+          await window.SEWON_CACHE.swr(cacheKey, runFetch, applyEqRes, {
+            group: 'eq_dash',
+            validate: (r) => !!(r && r.ok && Array.isArray(r.equipments)),
+            onStart: (hasCache) => {
+              if (!hasCache) document.getElementById('syncBadge').textContent = '불러오는 중...';
+            },
+            onInvalid: (res, hasCache) => {
+              if (hasCache) return;
+              document.getElementById('syncBadge').textContent = 'Code.gs 배포 필요';
+              const b = document.getElementById('infoBanner');
+              b.className = 'no-print rounded-2xl border px-4 py-3 text-xs font-bold bg-amber-50 border-amber-300 text-amber-950';
+              b.innerHTML = '⚠️ Google Apps Script에 <code>eqDashboard</code> API가 아직 배포되지 않았습니다. 최신 <b>Code.gs 새 버전 배포</b> 후 새로고침하시면 설비·비가동·수선비 데이터가 자동 연동됩니다.';
+              b.classList.remove('hidden');
+            },
+            onError: (err, hasCache) => {
+              if (!hasCache) {
+                document.getElementById('syncBadge').textContent = '연결 오류';
+                showToast('설비 데이터 조회 중 오류가 발생했습니다.', true);
+              }
+            }
+          });
+        } else {
+          document.getElementById('syncBadge').textContent = '불러오는 중...';
+          try {
+            const res = await runFetch();
+            if (res && res.ok && Array.isArray(res.equipments)) applyEqRes(res, { fromCache: false });
+          } catch (err) {
+            document.getElementById('syncBadge').textContent = '연결 오류';
+            showToast('설비 데이터 조회 중 오류가 발생했습니다.', true);
+          }
         }
       };
 

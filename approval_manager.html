@@ -1,0 +1,1923 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>전자결재 (품의서 · 기안·보고서) — 세원테크 ERP</title>
+  <script src="erp_auth.js"></script>
+  <script src="erp_pdf.js"></script>
+  <script>
+    if (window.SEWON_AUTH) window.SEWON_AUTH.requirePage('approval');
+  </script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Segoe UI", Roboto, "Noto Sans KR", "Malgun Gothic", sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .thin-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .thin-scroll::-webkit-scrollbar-track { background: transparent; }
+    .thin-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+
+    .box-tab {
+      transition: all 0.15s ease;
+    }
+    .box-tab.active {
+      background-color: #0f172a !important;
+      color: #ffffff !important;
+      border-color: #0f172a !important;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.15);
+    }
+    .box-tab.active .tab-sub {
+      color: #cbd5e1 !important;
+    }
+    .box-tab.active .tab-num {
+      color: #ffffff !important;
+    }
+
+    /* ==================== 공식 SWS-201-08 A4 문서 양식 ==================== */
+    .doc-sheet {
+      background: #ffffff;
+      color: #111827;
+      border: 1px solid #cbd5e1;
+      width: 100%;
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 26px 28px 20px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+      font-family: "Malgun Gothic", "Noto Sans KR", sans-serif;
+    }
+    .doc-sheet table.form-grid {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+      font-size: 11.5px;
+    }
+    .doc-sheet table.form-grid th,
+    .doc-sheet table.form-grid td {
+      border: 1px solid #334155;
+      padding: 5px 7px;
+      vertical-align: middle;
+      word-break: break-word;
+    }
+    .doc-sheet table.form-grid th {
+      background-color: #f8fafc;
+      font-weight: 800;
+      text-align: center;
+      color: #0f172a;
+    }
+    .doc-sheet table.apr-box {
+      border-collapse: collapse;
+      font-size: 11px;
+      margin-left: auto;
+    }
+    .doc-sheet table.apr-box th,
+    .doc-sheet table.apr-box td {
+      border: 1px solid #1e293b;
+      text-align: center;
+      vertical-align: middle;
+    }
+    .doc-sheet table.apr-box .apr-vhead {
+      width: 24px;
+      background-color: #f8fafc;
+      font-weight: 900;
+      line-height: 1.8;
+      padding: 4px 2px;
+    }
+    .doc-sheet table.apr-box .apr-role {
+      width: 68px;
+      height: 22px;
+      background-color: #f8fafc;
+      font-weight: 800;
+      font-size: 11px;
+      padding: 2px 3px;
+    }
+    .doc-sheet table.apr-box .apr-stamp-cell {
+      width: 68px;
+      height: 62px;
+      padding: 3px 2px;
+      position: relative;
+      background-color: #ffffff;
+    }
+
+    /* A안 자동 전자도장 */
+    .e-stamp {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 56px;
+      height: 52px;
+      border-radius: 10px;
+      line-height: 1.1;
+      user-select: none;
+    }
+    .e-stamp-approved {
+      border: 2px solid #dc2626;
+      color: #dc2626;
+      background: rgba(254, 242, 242, 0.55);
+      box-shadow: inset 0 0 0 1px rgba(220, 38, 38, 0.25);
+    }
+    .e-stamp-draft {
+      border: 2px solid #0f766e;
+      color: #0f766e;
+      background: rgba(240, 253, 250, 0.6);
+      box-shadow: inset 0 0 0 1px rgba(15, 118, 110, 0.2);
+    }
+    .e-stamp-rejected {
+      border: 2px solid #b91c1c;
+      color: #b91c1c;
+      background: #fee2e2;
+    }
+    .e-stamp .st-tag {
+      font-size: 8.5px;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      border-bottom: 1px solid currentColor;
+      padding: 0 4px 1px;
+      margin-bottom: 2px;
+    }
+    .e-stamp .st-name {
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: -0.02em;
+    }
+    .e-stamp .st-date {
+      font-size: 8px;
+      font-weight: 800;
+      margin-top: 2px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .doc-item-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 10.5px;
+    }
+    .doc-item-table th,
+    .doc-item-table td {
+      border: 1px solid #475569;
+      padding: 4px 5px;
+      vertical-align: middle;
+    }
+    .doc-item-table th {
+      background-color: #f1f5f9;
+      font-weight: 800;
+      text-align: center;
+    }
+
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: 8mm;
+      }
+      html, body {
+        background: #ffffff !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      body > *:not(#detailModal) {
+        display: none !important;
+      }
+      #detailModal {
+        position: static !important;
+        inset: auto !important;
+        background: #ffffff !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        display: block !important;
+        overflow: visible !important;
+      }
+      #detailModalInner {
+        box-shadow: none !important;
+        border: none !important;
+        max-width: none !important;
+        width: 100% !important;
+        max-height: none !important;
+        overflow: visible !important;
+        border-radius: 0 !important;
+      }
+      #detailModalBody {
+        padding: 0 !important;
+        overflow: visible !important;
+        max-height: none !important;
+        background: #ffffff !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .doc-sheet {
+        border: none !important;
+        box-shadow: none !important;
+        max-width: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen p-3 sm:p-5">
+  <div class="max-w-7xl mx-auto space-y-4">
+
+    <!-- 상단 헤더 -->
+    <header class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="px-2.5 py-0.5 rounded-full bg-teal-50 border border-teal-200 text-teal-700 text-[11px] font-black">전자결재 · SWS-201-08</span>
+          <span id="syncStatusText" class="text-[11px] font-bold text-slate-400">불러오는 중...</span>
+        </div>
+        <h1 class="text-lg sm:text-xl font-black text-slate-900 mt-1">세원테크 전자결재 (품의서 · 기안·보고서)</h1>
+        <p class="text-xs font-medium text-slate-500 mt-0.5">
+          하이브리드 품의·보고서 작성 · 순차 전자도장 결재 · 결재선 기반 보안 열람 · A4 PDF/NAS 자동 보관
+        </p>
+      </div>
+      <div class="flex items-center gap-2 flex-wrap">
+        <button id="btnRefresh" type="button" class="h-10 px-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-extrabold transition flex items-center gap-1.5">
+          🔄 새로고침
+        </button>
+        <button id="btnNewDoc" type="button" class="h-10 px-4 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs sm:text-sm font-black shadow-sm transition flex items-center gap-1.5">
+          ✍️ 새 결재 작성
+        </button>
+      </div>
+    </header>
+
+    <!-- 데모 안내 배너 (미배포 시에만 표시) -->
+    <div id="demoBanner" class="hidden rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-bold text-amber-900 flex items-start gap-2.5">
+      <span class="text-base leading-none mt-0.5">⚠️</span>
+      <div class="space-y-0.5">
+        <div class="font-black">Apps Script(Code.gs)에 전자결재 API가 아직 배포되지 않아 예시 데이터로 표시 중입니다.</div>
+        <div class="text-[11px] font-semibold text-amber-800">배포 가이드의 최신 Code.gs를 저장 → 새 버전 배포 후 새로고침하시면 실제 구글시트(<code>전자결재_문서</code>)와 시놀로지 NAS가 즉시 연동됩니다.</div>
+      </div>
+    </div>
+
+    <!-- 결재함 상태별 요약 카드 5개 -->
+    <section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+      <button type="button" data-box="pending" class="box-tab text-left bg-white hover:border-rose-400 rounded-2xl border border-slate-200 p-3.5 shadow-xs">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-extrabold text-rose-600 tab-sub">🔔 내 결재 대기</span>
+          <span id="dotPendingPulse" class="hidden w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse"></span>
+        </div>
+        <div id="cntPending" class="text-2xl font-black text-rose-600 mt-1 tabular tab-num">0</div>
+        <div class="text-[10px] font-bold text-slate-400 mt-0.5 tab-sub">지금 내가 승인할 문서</div>
+      </button>
+
+      <button type="button" data-box="myInProgress" class="box-tab text-left bg-white hover:border-teal-400 rounded-2xl border border-slate-200 p-3.5 shadow-xs">
+        <div class="text-[11px] font-extrabold text-sky-600 tab-sub">📤 내 기안 (진행중)</div>
+        <div id="cntMyInProgress" class="text-2xl font-black text-slate-900 mt-1 tabular tab-num">0</div>
+        <div class="text-[10px] font-bold text-slate-400 mt-0.5 tab-sub">내가 올린 결재 진행 건</div>
+      </button>
+
+      <button type="button" data-box="completed" class="box-tab text-left bg-white hover:border-emerald-400 rounded-2xl border border-slate-200 p-3.5 shadow-xs">
+        <div class="text-[11px] font-extrabold text-emerald-600 tab-sub">✅ 결재 완료</div>
+        <div id="cntCompleted" class="text-2xl font-black text-slate-900 mt-1 tabular tab-num">0</div>
+        <div class="text-[10px] font-bold text-slate-400 mt-0.5 tab-sub">최종 승인 완료 문서</div>
+      </button>
+
+      <button type="button" data-box="rejected" class="box-tab text-left bg-white hover:border-amber-400 rounded-2xl border border-slate-200 p-3.5 shadow-xs">
+        <div class="text-[11px] font-extrabold text-amber-600 tab-sub">↩️ 반려 · 회수</div>
+        <div id="cntRejected" class="text-2xl font-black text-slate-900 mt-1 tabular tab-num">0</div>
+        <div class="text-[10px] font-bold text-slate-400 mt-0.5 tab-sub">수정·재기안 가능</div>
+      </button>
+
+      <button type="button" data-box="all" class="box-tab active col-span-2 sm:col-span-1 text-left bg-white hover:border-slate-400 rounded-2xl border border-slate-200 p-3.5 shadow-xs">
+        <div class="text-[11px] font-extrabold text-slate-500 tab-sub">📂 전체 열람함</div>
+        <div id="cntAll" class="text-2xl font-black text-slate-900 mt-1 tabular tab-num">0</div>
+        <div class="text-[10px] font-bold text-slate-400 mt-0.5 tab-sub">기안·결재선·참조 문서</div>
+      </button>
+    </section>
+
+    <!-- 검색 및 필터 바 -->
+    <section class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+      <div class="flex items-center gap-1.5 flex-wrap">
+        <button type="button" data-type-filter="all" class="type-chip px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-black transition">전체 양식</button>
+        <button type="button" data-type-filter="품의서" class="type-chip px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-extrabold transition">📋 품의서</button>
+        <button type="button" data-type-filter="기안·보고서" class="type-chip px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-extrabold transition">📝 기안·보고서</button>
+      </div>
+      <div class="flex items-center gap-2 flex-1 sm:max-w-sm">
+        <input id="searchInput" type="text" placeholder="문서번호 · 제목 · 보고자 · 부서 · 업체 검색..."
+          class="w-full h-9 px-3 rounded-xl border border-slate-300 text-xs font-bold focus:outline-none focus:border-teal-500" />
+      </div>
+    </section>
+
+    <!-- 결재 문서 목록 -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <h2 id="listTitle" class="text-sm font-black text-slate-900">전체 열람함</h2>
+          <span id="listCountBadge" class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[11px] font-black tabular">0건</span>
+        </div>
+        <span class="text-[11px] font-bold text-slate-400 hidden sm:inline">🔒 본인이 기안자·결재선·참조자에 포함된 문서만 표시됩니다</span>
+      </div>
+
+      <!-- 데스크탑 테이블 -->
+      <div class="hidden md:block overflow-x-auto">
+        <table class="w-full text-xs">
+          <thead class="bg-slate-50 border-b border-slate-200 text-slate-500 font-extrabold">
+            <tr>
+              <th class="py-2.5 px-3 text-center w-24">상태</th>
+              <th class="py-2.5 px-3 text-center w-24">양식</th>
+              <th class="py-2.5 px-3 text-left w-28">문서번호</th>
+              <th class="py-2.5 px-3 text-left">제목</th>
+              <th class="py-2.5 px-3 text-center w-36 whitespace-nowrap">보고부서 / 보고자</th>
+              <th class="py-2.5 px-3 text-center w-24 whitespace-nowrap">보고일</th>
+              <th class="py-2.5 px-3 text-right w-32">품의금액(원)</th>
+              <th class="py-2.5 px-3 text-left w-52">결재선 진행</th>
+            </tr>
+          </thead>
+          <tbody id="docTableBody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+
+      <!-- 모바일 카드 목록 -->
+      <div id="docMobileList" class="md:hidden divide-y divide-slate-100"></div>
+
+      <div id="emptyState" class="hidden py-14 px-4 text-center space-y-2">
+        <div class="text-3xl">📭</div>
+        <div class="text-sm font-black text-slate-700">표시할 결재 문서가 없습니다.</div>
+        <div class="text-xs font-medium text-slate-400">우측 상단 <b>[✍️ 새 결재 작성]</b> 버튼으로 품의서나 기안·보고서를 상신해 보세요.</div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ==================== 새 결재 작성 모달 ==================== -->
+  <div id="composeModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-[1px] items-start justify-center p-2 sm:p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-4xl my-4 overflow-hidden">
+      <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between sticky top-0 z-10">
+        <div class="flex items-center gap-2">
+          <span class="text-base">✍️</span>
+          <h3 id="composeModalTitle" class="text-sm sm:text-base font-black">새 전자결재 작성</h3>
+        </div>
+        <button type="button" id="btnCloseCompose" class="text-slate-400 hover:text-white text-2xl font-black leading-none">&times;</button>
+      </div>
+
+      <form id="composeForm" class="p-4 sm:p-6 space-y-5 text-xs">
+        <!-- 1. 양식 선택 + 문서번호 -->
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+          <div class="sm:col-span-5">
+            <label class="block font-extrabold text-slate-700 mb-1.5">문서 종류 *</label>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" data-doc-type="품의서" class="doc-type-btn h-10 rounded-xl border-2 border-teal-600 bg-teal-50 text-teal-800 font-black transition">📋 품의서</button>
+              <button type="button" data-doc-type="기안·보고서" class="doc-type-btn h-10 rounded-xl border border-slate-300 bg-white text-slate-600 font-extrabold transition">📝 기안·보고서</button>
+            </div>
+            <input type="hidden" id="fDocType" value="품의서" />
+          </div>
+          <div class="sm:col-span-3">
+            <label class="block font-extrabold text-slate-700 mb-1">보고일 *</label>
+            <input id="fReportDate" type="date" required class="w-full h-10 px-3 rounded-xl border border-slate-300 font-bold focus:outline-none focus:border-teal-500" />
+          </div>
+          <div class="sm:col-span-4">
+            <label class="block font-extrabold text-slate-700 mb-1">문서번호 (비워두면 자동 채번)</label>
+            <input id="fDocNo" type="text" placeholder="예: 생관2612-01 (자동)" class="w-full h-10 px-3 rounded-xl border border-slate-300 font-bold focus:outline-none focus:border-teal-500" />
+          </div>
+        </div>
+
+        <!-- 2. 결재선 지정 (2~5단계) -->
+        <div class="rounded-2xl border border-teal-200 bg-teal-50/40 p-4 space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <div class="text-xs font-black text-teal-900">📌 결재선 지정 (담당 포함 최대 5단계 · 순서대로 결재)</div>
+              <div class="text-[11px] font-semibold text-teal-700">결재선에 지정된 모든 분은 언제든 문서를 열람할 수 있습니다.</div>
+            </div>
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <button type="button" data-preset-steps="1" class="px-2.5 py-1 rounded-lg bg-white hover:bg-teal-100 border border-teal-200 text-[11px] font-extrabold text-teal-800">2단 (담당→사장)</button>
+              <button type="button" data-preset-steps="2" class="px-2.5 py-1 rounded-lg bg-white hover:bg-teal-100 border border-teal-200 text-[11px] font-extrabold text-teal-800">3단 (담당→상무→사장)</button>
+              <button type="button" data-preset-steps="4" class="px-2.5 py-1 rounded-lg bg-white hover:bg-teal-100 border border-teal-200 text-[11px] font-extrabold text-teal-800">5단 (차장→이사→상무→사장)</button>
+              <button type="button" id="btnAddApprover" class="px-2.5 py-1 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-[11px] font-black">+ 결재자 추가</button>
+            </div>
+          </div>
+
+          <!-- 기안자 고정행 -->
+          <div class="flex items-center gap-2 bg-white rounded-xl border border-slate-200 px-3 py-2">
+            <span class="px-2 py-0.5 rounded-md bg-teal-100 text-teal-800 text-[10px] font-black shrink-0">기안(0)</span>
+            <input id="fDrafterRoleLabel" type="text" value="담당" class="w-20 h-8 px-2 rounded-lg border border-slate-200 text-xs font-black text-center bg-slate-50" title="결재란 직책 표기" />
+            <div id="drafterFixedInfo" class="font-black text-slate-800 flex-1 truncate">-</div>
+            <span class="text-[10px] font-bold text-teal-700 shrink-0">상신 시 자동 도장</span>
+          </div>
+
+          <!-- 동적 결재자 행 -->
+          <div id="approverRows" class="space-y-2"></div>
+        </div>
+
+        <!-- 3. 문서 기본 메타정보 (SWS-201-08 헤더) -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">보고부서</label>
+            <input id="fReportDept" type="text" class="w-full h-9 px-3 rounded-xl border border-slate-300 font-bold focus:outline-none focus:border-teal-500" />
+          </div>
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">시행부서</label>
+            <input id="fExecDept" type="text" class="w-full h-9 px-3 rounded-xl border border-slate-300 font-bold focus:outline-none focus:border-teal-500" />
+          </div>
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">협의부서 (선택)</label>
+            <input id="fCoopDept" type="text" placeholder="없으면 비움" class="w-full h-9 px-3 rounded-xl border border-slate-300 font-bold focus:outline-none focus:border-teal-500" />
+          </div>
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">연락처 (TEL)</label>
+            <input id="fTel" type="text" placeholder="010-0000-0000" class="w-full h-9 px-3 rounded-xl border border-slate-300 font-bold focus:outline-none focus:border-teal-500" />
+          </div>
+
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">수신처</label>
+            <input id="fRecipient" type="text" value="대표이사" class="w-full h-9 px-3 rounded-xl border border-slate-300 font-bold focus:outline-none focus:border-teal-500" />
+          </div>
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">처리기한</label>
+            <input id="fDeadline" type="text" value="결재후" class="w-full h-9 px-3 rounded-xl border border-slate-300 font-bold focus:outline-none focus:border-teal-500" />
+          </div>
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">보존년한</label>
+            <select id="fRetention" class="w-full h-9 px-2.5 rounded-xl border border-slate-300 font-bold bg-white focus:outline-none focus:border-teal-500">
+              <option value="영구">영구</option>
+              <option value="5년">5년</option>
+              <option value="3년">3년</option>
+              <option value="1년">1년</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">참조 (추가 열람 범위)</label>
+            <select id="fCcMode" class="w-full h-9 px-2.5 rounded-xl border border-slate-300 font-bold bg-white focus:outline-none focus:border-teal-500">
+              <option value="없음">없음 (결재선만 열람)</option>
+              <option value="지정">특정 직원 지정</option>
+              <option value="전부서">전부서 (전 직원 열람)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- 특정 직원 참조 선택 영역 -->
+        <div id="ccPickerWrap" class="hidden rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2">
+          <div class="text-[11px] font-black text-slate-700">👥 참조자 선택 (선택한 직원도 문서를 열람할 수 있습니다)</div>
+          <div id="ccEmployeeChips" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <!-- 4. 제목 및 본문 -->
+        <div class="space-y-3">
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">제목 *</label>
+            <input id="fTitle" type="text" required placeholder="예: Cummins Barracuda 7.2L 자동화 장비 제작 및 신규 설비 품의 건"
+              class="w-full h-10 px-3 rounded-xl border border-slate-300 text-sm font-black focus:outline-none focus:border-teal-500" />
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block font-extrabold text-slate-700 mb-1">머리말 (문서 상단 인사문)</label>
+              <input id="fIntro" type="text" value="상기 제목과 같이 진행하고자 하오니 검토 후 재가 바랍니다."
+                class="w-full h-9 px-3 rounded-xl border border-slate-300 font-bold focus:outline-none focus:border-teal-500" />
+            </div>
+            <div>
+              <label class="block font-extrabold text-slate-700 mb-1">1. 관련 근거 (선택)</label>
+              <input id="fBasis" type="text" placeholder="예: 고객사 구매의향서 / 설비 점검 결과 등"
+                class="w-full h-9 px-3 rounded-xl border border-slate-300 font-bold focus:outline-none focus:border-teal-500" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">2. 목적 및 주요 내용 *</label>
+            <textarea id="fPurpose" rows="4" required placeholder="결재 요청 목적, 핵심 배경, 기대효과, 주요 검토 사항을 간결하게 작성해 주세요.&#10;(복잡한 상세 표·일정표·견적서는 아래 파일첨부로 올려주시면 됩니다.)"
+              class="w-full p-3 rounded-xl border border-slate-300 font-medium leading-relaxed focus:outline-none focus:border-teal-500"></textarea>
+          </div>
+        </div>
+
+        <!-- 5. 하이브리드 금액/품목 입력 모드 -->
+        <div class="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div class="font-black text-slate-800">💰 3. 금액 / 품목 내역 (선택 · 하이브리드)</div>
+            <div class="inline-flex rounded-xl bg-white border border-slate-200 p-1 text-[11px] font-extrabold">
+              <button type="button" id="btnModeSummary" class="px-3 py-1.5 rounded-lg bg-slate-900 text-white transition">📎 요약 금액 + 첨부 중심</button>
+              <button type="button" id="btnModeTable" class="px-3 py-1.5 rounded-lg text-slate-600 hover:bg-slate-100 transition">📊 세부 품목·NEGO표 작성</button>
+            </div>
+          </div>
+
+          <!-- 모드 A: 요약 금액만 입력 -->
+          <div id="amountSummaryBox" class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+            <div>
+              <label class="block font-extrabold text-slate-700 mb-1">총 품의 금액 (원 · VAT별도 · 해당 없으면 0)</label>
+              <input id="fTotalAmount" type="number" min="0" step="1" placeholder="예: 1917900000"
+                class="w-full h-10 px-3 rounded-xl border border-slate-300 font-black tabular text-right focus:outline-none focus:border-teal-500" />
+            </div>
+            <div class="text-[11px] font-semibold text-slate-500 leading-relaxed bg-white rounded-xl border border-slate-200 p-2.5">
+              💡 <b>대형 설비투자·복잡한 보고서</b>는 총액만 적고 아래에 기존 엑셀·PDF 견적서/일정표를 첨부하면 가장 간편합니다.
+            </div>
+          </div>
+
+          <!-- 모드 B: 세부 품목·NEGO표 직접 입력 -->
+          <div id="amountTableBox" class="hidden space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold text-slate-500">직접비용/간접비용·업체·견적가·최종 NEGO가를 입력하면 합계와 절감률(%)이 자동 계산됩니다.</span>
+              <button type="button" id="btnAddItemRow" class="px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-[11px] font-black">+ 품목 행 추가</button>
+            </div>
+            <div class="overflow-x-auto bg-white rounded-xl border border-slate-200">
+              <table class="w-full text-[11px]">
+                <thead class="bg-slate-100 text-slate-600 font-extrabold">
+                  <tr>
+                    <th class="p-1.5 w-20">비용구분</th>
+                    <th class="p-1.5 w-24">분류</th>
+                    <th class="p-1.5">품명 *</th>
+                    <th class="p-1.5 w-24">업체명</th>
+                    <th class="p-1.5 w-14">수량</th>
+                    <th class="p-1.5 w-28">견적금액(원)</th>
+                    <th class="p-1.5 w-28">최종NEGO(원)</th>
+                    <th class="p-1.5 w-20">비고</th>
+                    <th class="p-1.5 w-8"></th>
+                  </tr>
+                </thead>
+                <tbody id="itemRowsBody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+            <div class="flex flex-wrap items-center justify-end gap-4 bg-white rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-black tabular">
+              <span class="text-slate-500">견적 합계: <b id="sumQuoteText" class="text-slate-800">0원</b></span>
+              <span class="text-teal-700">최종 NEGO 합계: <b id="sumNegoText" class="text-teal-800 text-sm">0원</b></span>
+              <span id="sumDiscountBadge" class="hidden px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[11px]">↓ 0%</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 6. 납기/일정 & 비고 -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">4. 납기 / 추진 일정 (선택)</label>
+            <textarea id="fSchedule" rows="2" placeholder="예: 납품 및 라인 구축 '26.02 (자세한 일정은 첨부 자료 참조)"
+              class="w-full p-2.5 rounded-xl border border-slate-300 font-medium focus:outline-none focus:border-teal-500"></textarea>
+          </div>
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">기타 참고 / 비고 (선택)</label>
+            <textarea id="fMemo" rows="2" placeholder="결재자가 참고할 특이사항이 있으면 입력하세요."
+              class="w-full p-2.5 rounded-xl border border-slate-300 font-medium focus:outline-none focus:border-teal-500"></textarea>
+          </div>
+        </div>
+
+        <!-- 7. 첨부파일 (Drive -> NAS 자동 동기화) -->
+        <div class="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-4 space-y-2.5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <div class="font-black text-slate-800">📎 5. 첨부자료 (견적서 · 엑셀 품의원본 · 일정표 · 도면 · PDF · 사진)</div>
+              <div class="text-[11px] font-semibold text-slate-500">업로드 시 <code>시놀로지 NAS \공용\전자결재\연도\문서번호_제목</code> 폴더에 자동 보관됩니다. (파일당 15MB 이하)</div>
+            </div>
+            <label class="cursor-pointer px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black text-center shrink-0 transition">
+              + 파일 선택
+              <input id="fAttachments" type="file" multiple class="hidden" />
+            </label>
+          </div>
+          <div id="keepAttachList" class="space-y-1.5"></div>
+          <div id="newAttachList" class="space-y-1.5"></div>
+        </div>
+
+        <!-- 하단 버튼 -->
+        <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-200">
+          <button type="button" id="btnCancelCompose" class="h-10 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-extrabold">취소</button>
+          <button type="submit" id="btnSubmitDoc" class="h-10 px-6 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs sm:text-sm font-black shadow-sm transition">
+            📨 결재 상신하기
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== 결재 문서 상세 / 승인 / A4 인쇄 모달 ==================== -->
+  <div id="detailModal" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-[1px] items-start justify-center p-2 sm:p-4 overflow-y-auto">
+    <div id="detailModalInner" class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-5xl my-3 overflow-hidden">
+      <!-- 상단 액션 바 (인쇄 시 숨김) -->
+      <div class="no-print px-4 sm:px-5 py-3 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-2 sticky top-0 z-10">
+        <div class="flex items-center gap-2 min-w-0">
+          <span id="detStatusBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-black shrink-0">-</span>
+          <span id="detHeaderTitle" class="text-xs sm:text-sm font-black truncate">-</span>
+        </div>
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <button id="btnPrintDoc" type="button" class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-extrabold transition">🖨️ A4 인쇄</button>
+          <button id="btnSavePdfNas" type="button" class="px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-500 text-white text-xs font-black transition">☁️ PDF NAS 저장</button>
+          <button id="btnRedraftDoc" type="button" class="hidden px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-black transition">🔁 복사하여 재기안</button>
+          <button id="btnWithdrawDoc" type="button" class="hidden px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black transition">↩️ 기안 회수</button>
+          <button id="btnDeleteDoc" type="button" class="hidden px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-black transition">🗑️ 삭제</button>
+          <button id="btnCloseDetail" type="button" class="ml-1 text-slate-400 hover:text-white text-2xl font-black leading-none">&times;</button>
+        </div>
+      </div>
+
+      <div id="detailModalBody" class="p-3 sm:p-6 bg-slate-100 space-y-4">
+        <!-- 결재자 전용 승인/반려 액션 카드 (내 차례일 때만 표시, 인쇄 제외) -->
+        <div id="myTurnActionCard" class="no-print hidden max-w-[820px] mx-auto rounded-2xl border-2 border-teal-500 bg-white p-4 shadow-md space-y-3">
+          <div class="flex items-center justify-between flex-wrap gap-2">
+            <div class="flex items-center gap-2">
+              <span class="px-2.5 py-1 rounded-full bg-rose-100 text-rose-700 text-xs font-black">🔔 내 결재 차례</span>
+              <span id="myTurnRoleText" class="text-xs sm:text-sm font-black text-slate-900">검토 후 승인 또는 반려해 주세요.</span>
+            </div>
+            <span class="text-[11px] font-bold text-slate-500">승인 시 자동 전자도장이 날인됩니다</span>
+          </div>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input id="actCommentInput" type="text" placeholder="결재 의견 입력 (승인 시 선택 / 반려 시 필수)"
+              class="flex-1 h-10 px-3.5 rounded-xl border border-slate-300 text-xs font-bold focus:outline-none focus:border-teal-500" />
+            <div class="flex items-center gap-2 shrink-0">
+              <button id="btnApproveNow" type="button" class="h-10 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-black shadow-sm transition">
+                ✅ 승인 (도장 날인)
+              </button>
+              <button id="btnRejectNow" type="button" class="h-10 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-black shadow-sm transition">
+                ↩️ 반려
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 공식 A4 품의서/보고서 양식 본체 (SWS-201-08) -->
+        <div id="approvalPrintSheet" class="doc-sheet"></div>
+
+        <!-- 결재 이력 & 첨부파일 섹션 (인쇄 시 숨김) -->
+        <div class="no-print max-w-[820px] mx-auto grid grid-cols-1 md:grid-cols-2 gap-3.5">
+          <!-- 결재 진행 타임라인 -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-2.5">
+            <div class="text-xs font-black text-slate-900 flex items-center gap-1.5">
+              <span>📜</span>
+              <span>결재 이력 및 의견</span>
+            </div>
+            <div id="detTimeline" class="space-y-2 text-xs"></div>
+          </div>
+
+          <!-- 첨부파일 목록 -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-2.5">
+            <div class="flex items-center justify-between">
+              <div class="text-xs font-black text-slate-900 flex items-center gap-1.5">
+                <span>📎</span>
+                <span>첨부자료 (Drive · NAS 동기화)</span>
+              </div>
+              <span id="detAttachCount" class="text-[11px] font-bold text-slate-400">0건</span>
+            </div>
+            <div id="detAttachments" class="space-y-2 text-xs"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 토스트 -->
+  <div id="toast" class="no-print fixed bottom-5 right-5 z-[60] hidden bg-slate-900 text-white px-4 py-2.5 rounded-xl text-xs font-extrabold shadow-xl"></div>
+
+  <script>
+    (function () {
+      const GAS_URL = 'https://script.google.com/macros/s/AKfycbxuJ_5DnbLc4sFoU_wkjVOLKZY1jpf5_fq_CnoszyJKvMjQBHWpZQiIRxFYJlhtHm1LBw/exec';
+      const NAS_BASE = '\\\\192.168.0.248\\공용\\';
+      const MAX_FILE_BYTES = 15 * 1024 * 1024;
+
+      // 상태
+      let currentUser = (window.SEWON_AUTH && window.SEWON_AUTH.getUser()) || { empNo: 'admin', name: '관리자', dept: '생산기술관리부', title: '차장', isAdmin: true };
+      let employees = [];
+      let allDocs = [];
+      let activeBox = 'all';
+      let activeTypeFilter = 'all';
+      let searchTerm = '';
+      let isDemoMode = false;
+      let activeDoc = null;
+
+      // 작성 모달 상태
+      let useItemTable = false;
+      let composeKeepAttachments = [];
+      let composeNewFiles = []; // { fileName, mimeType, sizeKB, base64Data }
+
+      const esc = (v) => String(v == null ? '' : v)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      const fmt = (n) => (Number(n) || 0).toLocaleString('ko-KR');
+      const todayYmd = () => {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      };
+
+      function showToast(msg, isErr) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.className = 'no-print fixed bottom-5 right-5 z-[60] px-4 py-2.5 rounded-xl text-xs font-extrabold shadow-xl text-white ' +
+          (isErr ? 'bg-rose-600' : 'bg-slate-900');
+        el.classList.remove('hidden');
+        clearTimeout(el._t);
+        el._t = setTimeout(() => el.classList.add('hidden'), 3200);
+      }
+
+      function notifyParentBadge() {
+        try {
+          if (window.parent && window.parent !== window) {
+            window.parent.postMessage({ type: 'sewon:approvalUpdated' }, '*');
+          }
+        } catch (e) {}
+      }
+
+      async function postGas(payload) {
+        if (window.SEWON_AUTH && typeof window.SEWON_AUTH.postGas === 'function') {
+          return await window.SEWON_AUTH.postGas(GAS_URL, payload);
+        }
+        const res = await fetch(GAS_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          redirect: 'follow',
+          body: JSON.stringify(payload)
+        });
+        return await res.json();
+      }
+
+      function buildDemoData() {
+        const me = currentUser || { empNo: 'admin', name: '관리자', dept: '생산기술관리부', title: '차장', isAdmin: true };
+        const demoEmps = [
+          { empNo: me.empNo, name: me.name, dept: me.dept || '생산기술관리부', title: me.title || '차장', role: me.role || '최고관리자' },
+          { empNo: 'SW002', name: '김민석', dept: '생산기술관리부', title: '차장', role: '일반사용자' },
+          { empNo: 'SW003', name: '김실일', dept: '경영지원부', title: '상무', role: '일반사용자' },
+          { empNo: 'SW001', name: '대표이사', dept: '경영진', title: '사장', role: '최고관리자' }
+        ];
+        const demoDocs = [
+          {
+            docId: 'APR-2026-001',
+            docNo: '생관2612-01',
+            docType: '품의서',
+            status: '진행중',
+            title: 'Cummins Barracuda 7.2L 자동화 장비 제작 및 신규 설비 품의 건 (예시)',
+            reportDate: todayYmd(),
+            reportDept: '생산기술관리부',
+            drafterEmpNo: 'SW002',
+            drafterName: '김민석',
+            drafterTitle: '차장',
+            tel: '010-2700-5959',
+            execDept: '생산기술관리부',
+            coopDept: '',
+            recipient: '대표이사',
+            ccMode: '전부서',
+            ccList: [],
+            deadline: '결재후',
+            retention: '영구',
+            totalAmount: 1917900000,
+            body: {
+              intro: '상기 제목과 같이 진행 예정인 Cummins Barracuda 7.2L 제품 관련 가공 및 ZDM 공정에 필요한 자동화 LINE 구축 및 신규 가공 장비를 구매하고자 하오니 재가 바랍니다.',
+              basis: 'Cummins 7.2L Barracuda Crown/Skirt 구매의향서',
+              purpose: '- Cummins 7.2L Barracuda 제품 수주에 따른 연도별 수량의 제품을 생산하기 위하여 신규 생산 LINE(장비) 구축이 필요함.\n- 양산 연도별 예상 수량: 총 1,401,060 SET (예상 매출 약 60.97억원)',
+              schedule: '납품 및 생산 라인(가공자동화/ZDM) 구축 : 2026.02 (자세한 일정은 첨부 자료 참조)',
+              memo: '견적가 대비 최종 NEGO 8.1% 절감 완료',
+              useItemTable: true,
+              items: [
+                { costGroup: '직접비용', category: '장비', itemName: '가공장비 (머시닝 센터/CNC선반)', vendor: '하이머신', spec: '-', qty: 1, quoteAmt: 721400000, negoAmt: 703000000, note: '' },
+                { costGroup: '직접비용', category: '가공자동화', itemName: 'SKIRT GANTRY SYSTEM', vendor: 'DMT', spec: '-', qty: 1, quoteAmt: 375577000, negoAmt: 305000000, note: '' },
+                { costGroup: '직접비용', category: 'ZDM자동화', itemName: 'TOP/SKIRT 자동검사 LINE', vendor: '에스제이테크', spec: '-', qty: 1, quoteAmt: 712320000, negoAmt: 650000000, note: '' },
+                { costGroup: '직접비용', category: 'JIG & Tool', itemName: 'SPECIAL 선반척 외 2종', vendor: '태진정밀 외', spec: '-', qty: 3, quoteAmt: 244188000, negoAmt: 229000000, note: '' },
+                { costGroup: '간접비용', category: '유틸리티', itemName: '전기 철거/이설, 덕트, 바닥 페인트 등', vendor: '광성전기 외', spec: 'A동', qty: 4, quoteAmt: 32350000, negoAmt: 30900000, note: '' }
+              ],
+              quoteTotal: 2085835000,
+              negoTotal: 1917900000,
+              discountPct: 8.1
+            },
+            approvalLine: [
+              { step: 0, roleLabel: '담당', empNo: 'SW002', name: '김민석', dept: '생산기술관리부', title: '차장', status: '기안', actedAt: '26.12.31 09:00', comment: '' },
+              { step: 1, roleLabel: '상무', empNo: 'SW003', name: '김실일', dept: '경영지원부', title: '상무', status: '승인', actedAt: '26.12.31 10:15', comment: 'NEGO 조건 검토 완료' },
+              { step: 2, roleLabel: '사장', empNo: me.empNo, name: me.name, dept: me.dept || '경영진', title: me.title || '사장', status: '대기', actedAt: '', comment: '' }
+            ],
+            currentStep: 2,
+            currentApproverEmpNo: me.empNo,
+            currentApproverName: me.name,
+            currentApproverRole: '사장',
+            isMyTurn: true,
+            isDrafter: false,
+            isApprover: true,
+            isCc: true,
+            attachments: [],
+            updatedAt: todayYmd() + ' 10:15:00'
+          }
+        ];
+        return { employees: demoEmps, docs: demoDocs };
+      }
+
+      async function loadData(preferPendingBox) {
+        const stEl = document.getElementById('syncStatusText');
+        stEl.textContent = '시트 조회 중...';
+        try {
+          const res = await postGas({ type: 'approvalList' });
+          if (res && res.ok && Array.isArray(res.docs)) {
+            isDemoMode = false;
+            document.getElementById('demoBanner').classList.add('hidden');
+            if (res.me) currentUser = res.me;
+            employees = Array.isArray(res.employees) ? res.employees : [];
+            allDocs = res.docs;
+            stEl.textContent = `실시간 연동 완료 (${allDocs.length}건)`;
+          } else {
+            throw new Error((res && res.error) || 'API 미배포');
+          }
+        } catch (err) {
+          isDemoMode = true;
+          document.getElementById('demoBanner').classList.remove('hidden');
+          const demo = buildDemoData();
+          employees = demo.employees;
+          allDocs = demo.docs;
+          stEl.textContent = '예시 데이터 모드 (Code.gs 배포 필요)';
+        }
+
+        if (preferPendingBox) {
+          activeBox = 'pending';
+        }
+        renderAll();
+      }
+
+      function computeCounts() {
+        const c = { pending: 0, myInProgress: 0, completed: 0, rejected: 0, all: allDocs.length };
+        allDocs.forEach(d => {
+          if (d.isMyTurn) c.pending++;
+          if (d.isDrafter && d.status === '진행중') c.myInProgress++;
+          if (d.status === '결재완료') c.completed++;
+          if (d.status === '반려' || d.status === '회수') c.rejected++;
+        });
+        return c;
+      }
+
+      function getFilteredDocs() {
+        const q = searchTerm.trim().toLowerCase();
+        return allDocs.filter(d => {
+          if (activeBox === 'pending' && !d.isMyTurn) return false;
+          if (activeBox === 'myInProgress' && !(d.isDrafter && d.status === '진행중')) return false;
+          if (activeBox === 'completed' && d.status !== '결재완료') return false;
+          if (activeBox === 'rejected' && !(d.status === '반려' || d.status === '회수')) return false;
+          if (activeTypeFilter !== 'all' && d.docType !== activeTypeFilter) return false;
+          if (q) {
+            const hay = [
+              d.docNo, d.docId, d.title, d.drafterName, d.reportDept, d.docType,
+              (d.body && d.body.basis) || '',
+              (d.body && d.body.purpose) || '',
+              ((d.body && d.body.items) || []).map(i => `${i.itemName} ${i.vendor}`).join(' ')
+            ].join(' ').toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+      }
+
+      function statusBadgeHtml(doc) {
+        if (doc.isMyTurn) {
+          return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-100 border border-rose-300 text-rose-700 text-[10px] font-black">🔔 결재대기</span>';
+        }
+        if (doc.status === '결재완료') {
+          return '<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-emerald-100 border border-emerald-300 text-emerald-800 text-[10px] font-black">✅ 결재완료</span>';
+        }
+        if (doc.status === '반려') {
+          return '<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-rose-50 border border-rose-200 text-rose-700 text-[10px] font-black">↩️ 반려</span>';
+        }
+        if (doc.status === '회수') {
+          return '<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-slate-100 border border-slate-300 text-slate-600 text-[10px] font-black">회수</span>';
+        }
+        return '<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-sky-100 border border-sky-200 text-sky-800 text-[10px] font-black">⏳ 진행중</span>';
+      }
+
+      function miniLineHtml(doc) {
+        const line = Array.isArray(doc.approvalLine) ? doc.approvalLine : [];
+        return `<div class="flex items-center gap-1 flex-wrap">` + line.map((st, idx) => {
+          const isCur = doc.status === '진행중' && doc.currentStep === idx;
+          let cls = 'bg-slate-100 text-slate-500 border-slate-200';
+          let mark = '';
+          if (st.status === '기안') { cls = 'bg-teal-50 text-teal-800 border-teal-200'; mark = '✓'; }
+          else if (st.status === '승인') { cls = 'bg-emerald-50 text-emerald-800 border-emerald-300'; mark = '✓'; }
+          else if (st.status === '반려') { cls = 'bg-rose-100 text-rose-700 border-rose-300'; mark = '✕'; }
+          else if (isCur) { cls = 'bg-amber-100 text-amber-900 border-amber-400 ring-1 ring-amber-300'; mark = '●'; }
+          return `<span class="px-1.5 py-0.5 rounded-md border text-[10px] font-extrabold ${cls}">${esc(st.name)}${mark}</span>`;
+        }).join('<span class="text-slate-300 text-[10px]">›</span>') + `</div>`;
+      }
+
+      const BOX_TITLES = {
+        pending: '🔔 내 결재 대기함',
+        myInProgress: '📤 내 기안 (진행중)',
+        completed: '✅ 결재 완료함',
+        rejected: '↩️ 반려 · 회수함',
+        all: '📂 전체 열람함'
+      };
+
+      function renderAll() {
+        const counts = computeCounts();
+        document.getElementById('cntPending').textContent = fmt(counts.pending);
+        document.getElementById('cntMyInProgress').textContent = fmt(counts.myInProgress);
+        document.getElementById('cntCompleted').textContent = fmt(counts.completed);
+        document.getElementById('cntRejected').textContent = fmt(counts.rejected);
+        document.getElementById('cntAll').textContent = fmt(counts.all);
+        document.getElementById('dotPendingPulse').classList.toggle('hidden', counts.pending === 0);
+
+        document.querySelectorAll('.box-tab').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.box === activeBox);
+        });
+        document.querySelectorAll('.type-chip').forEach(btn => {
+          const on = btn.dataset.typeFilter === activeTypeFilter;
+          btn.className = 'type-chip px-3 py-1.5 rounded-xl text-xs transition ' +
+            (on ? 'bg-slate-900 text-white font-black' : 'bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold');
+        });
+
+        const list = getFilteredDocs();
+        document.getElementById('listTitle').textContent = BOX_TITLES[activeBox] || '문서 목록';
+        document.getElementById('listCountBadge').textContent = `${list.length}건`;
+
+        const tbody = document.getElementById('docTableBody');
+        const mobileEl = document.getElementById('docMobileList');
+        const emptyEl = document.getElementById('emptyState');
+
+        if (list.length === 0) {
+          tbody.innerHTML = '';
+          mobileEl.innerHTML = '';
+          emptyEl.classList.remove('hidden');
+          return;
+        }
+        emptyEl.classList.add('hidden');
+
+        tbody.innerHTML = list.map(d => {
+          const attCnt = (d.attachments || []).length;
+          const typePill = d.docType === '품의서'
+            ? '<span class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-black">품의서</span>'
+            : '<span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200 text-[10px] font-black">기안·보고서</span>';
+          const amtTxt = d.totalAmount > 0 ? `${fmt(d.totalAmount)}원` : '-';
+          return `
+            <tr data-open-doc="${esc(d.docId)}" class="hover:bg-teal-50/50 cursor-pointer transition ${d.isMyTurn ? 'bg-rose-50/35' : ''}">
+              <td class="py-3 px-3 text-center">${statusBadgeHtml(d)}</td>
+              <td class="py-3 px-3 text-center">${typePill}</td>
+              <td class="py-3 px-3 font-black text-slate-600 tabular">${esc(d.docNo)}</td>
+              <td class="py-3 px-3">
+                <div class="font-black text-slate-900 flex items-center gap-1.5">
+                  <span class="truncate max-w-md">${esc(d.title)}</span>
+                  ${attCnt > 0 ? `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-extrabold shrink-0">📎${attCnt}</span>` : ''}
+                  ${d.ccMode === '전부서' ? `<span class="px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 text-[10px] font-bold shrink-0">전부서</span>` : ''}
+                </div>
+              </td>
+              <td class="py-3 px-3 text-center">
+                <div class="font-extrabold text-slate-800">${esc(d.drafterName)}</div>
+                <div class="text-[10px] font-bold text-slate-400">${esc(d.reportDept)}</div>
+              </td>
+              <td class="py-3 px-3 text-center font-bold text-slate-600 tabular">${esc(d.reportDate)}</td>
+              <td class="py-3 px-3 text-right font-black tabular ${d.totalAmount > 0 ? 'text-slate-900' : 'text-slate-400'}">${amtTxt}</td>
+              <td class="py-3 px-3">${miniLineHtml(d)}</td>
+            </tr>
+          `;
+        }).join('');
+
+        mobileEl.innerHTML = list.map(d => {
+          const attCnt = (d.attachments || []).length;
+          return `
+            <div data-open-doc="${esc(d.docId)}" class="p-3.5 space-y-2 active:bg-teal-50 cursor-pointer ${d.isMyTurn ? 'bg-rose-50/40' : ''}">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5">
+                  ${statusBadgeHtml(d)}
+                  <span class="text-[11px] font-black text-slate-500 tabular">${esc(d.docNo)}</span>
+                  <span class="text-[10px] font-bold text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded">${esc(d.docType)}</span>
+                </div>
+                <span class="text-[11px] font-bold text-slate-400 tabular">${esc(d.reportDate)}</span>
+              </div>
+              <div class="text-sm font-black text-slate-900 leading-snug">
+                ${esc(d.title)} ${attCnt > 0 ? `<span class="text-xs text-slate-500">📎${attCnt}</span>` : ''}
+              </div>
+              <div class="flex items-center justify-between text-[11px]">
+                <span class="font-bold text-slate-500">${esc(d.reportDept)} · ${esc(d.drafterName)}</span>
+                <span class="font-black text-slate-900 tabular">${d.totalAmount > 0 ? fmt(d.totalAmount) + '원' : ''}</span>
+              </div>
+              <div>${miniLineHtml(d)}</div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // ==================== 공식 SWS-201-08 A4 문서 렌더링 ====================
+      function renderStampCell(st, isCurrentStep) {
+        if (!st) return '';
+        const shortDate = String(st.actedAt || '').slice(0, 8); // yy.MM.dd
+        if (st.status === '기안') {
+          return `
+            <div class="e-stamp e-stamp-draft">
+              <span class="st-tag">기 안</span>
+              <span class="st-name">${esc(st.name)}</span>
+              <span class="st-date">${esc(shortDate)}</span>
+            </div>`;
+        }
+        if (st.status === '승인') {
+          return `
+            <div class="e-stamp e-stamp-approved">
+              <span class="st-tag">승 인</span>
+              <span class="st-name">${esc(st.name)}</span>
+              <span class="st-date">${esc(shortDate)}</span>
+            </div>`;
+        }
+        if (st.status === '반려') {
+          return `
+            <div class="e-stamp e-stamp-rejected">
+              <span class="st-tag">반 려</span>
+              <span class="st-name">${esc(st.name)}</span>
+              <span class="st-date">${esc(shortDate)}</span>
+            </div>`;
+        }
+        return `<div class="no-print text-[10px] font-extrabold ${isCurrentStep ? 'text-amber-600' : 'text-slate-300'}">${isCurrentStep ? '결재중' : esc(st.name)}</div>`;
+      }
+
+      function renderOfficialDocSheet(doc) {
+        const isProposal = doc.docType === '품의서';
+        const bigTitle = isProposal ? '품 &nbsp; 의 &nbsp; 서' : '기 안 · 보 고 서';
+        const formCode = isProposal ? 'SWS-201-08 (Rev.0)' : 'SWS-201-09 (Rev.0)';
+        const line = Array.isArray(doc.approvalLine) ? doc.approvalLine : [];
+        const body = doc.body || {};
+        const items = Array.isArray(body.items) ? body.items : [];
+        const attachments = Array.isArray(doc.attachments) ? doc.attachments : [];
+
+        const ccDisplay = doc.ccMode === '전부서'
+          ? '전부서'
+          : (doc.ccMode === '지정' && doc.ccList && doc.ccList.length
+              ? doc.ccList.map(c => `${c.name}${c.title ? ' ' + c.title : ''}`).join(', ')
+              : '-');
+
+        // 세원테크 S 로고 (SWS-201-08 좌상단 재현)
+        const logoSvg = `
+          <svg width="82" height="54" viewBox="0 0 110 72" xmlns="http://www.w3.org/2000/svg">
+            <path d="M22 10 H96 L88 24 H34 L28 33 H86 C94 33 98 39 95 47 L88 60 C85 65 80 68 73 68 H10 L18 54 H72 L78 44 H22 C14 44 10 38 13 30 L18 16 C20 12 21 10 22 10 Z" fill="#ef4444" opacity="0.9"/>
+            <path d="M26 14 H90 L85 22 H32 L26 31 H84" fill="none" stroke="#94a3b8" stroke-width="2"/>
+          </svg>
+        `;
+
+        // 결재란 (2~5칸 동적)
+        const aprBoxHtml = `
+          <table class="apr-box">
+            <tr>
+              <th rowspan="2" class="apr-vhead">결<br/>재</th>
+              ${line.map(st => `<th class="apr-role">${esc(st.roleLabel || st.title || '')}</th>`).join('')}
+            </tr>
+            <tr>
+              ${line.map((st, idx) => `<td class="apr-stamp-cell">${renderStampCell(st, doc.status === '진행중' && doc.currentStep === idx)}</td>`).join('')}
+            </tr>
+          </table>
+        `;
+
+        // 본문 섹션 조립
+        let secNo = 1;
+        const sections = [];
+        if (body.basis) {
+          sections.push(`
+            <div style="margin-bottom:10px;">
+              <div style="font-weight:800;font-size:12px;margin-bottom:3px;">${secNo++}. 관련 근거 : <span style="font-weight:600;">${esc(body.basis)}</span></div>
+            </div>
+          `);
+        }
+        if (body.purpose) {
+          sections.push(`
+            <div style="margin-bottom:12px;">
+              <div style="font-weight:800;font-size:12px;margin-bottom:4px;">${secNo++}. ${isProposal ? '구매 / 추진 목적 및 내용' : '보고 주요 내용'}</div>
+              <div style="padding-left:12px;font-size:11.5px;line-height:1.65;white-space:pre-line;">${esc(body.purpose)}</div>
+            </div>
+          `);
+        }
+
+        // 품목/금액 내역 (세부표 OR 요약 금액 박스)
+        if (body.useItemTable && items.length > 0) {
+          const quoteSum = items.reduce((s, it) => s + (Number(it.quoteAmt) || 0), 0);
+          const negoSum = items.reduce((s, it) => s + ((Number(it.negoAmt) || 0) > 0 ? Number(it.negoAmt) : (Number(it.quoteAmt) || 0)), 0);
+          const discPct = quoteSum > 0 && negoSum < quoteSum ? (((quoteSum - negoSum) / quoteSum) * 100).toFixed(1) : '';
+          sections.push(`
+            <div style="margin-bottom:12px;">
+              <div style="font-weight:800;font-size:12px;margin-bottom:5px;">${secNo++}. ${isProposal ? '구매 품목 및 금액 내역' : '관련 금액 내역'} <span style="font-size:10px;font-weight:600;color:#64748b;">(단위: 원, VAT 별도)</span></div>
+              <table class="doc-item-table">
+                <thead>
+                  <tr>
+                    <th style="width:28px;">NO</th>
+                    <th style="width:62px;">구분</th>
+                    <th style="width:74px;">분류</th>
+                    <th>품명</th>
+                    <th style="width:78px;">업체명</th>
+                    <th style="width:36px;">수량</th>
+                    <th style="width:88px;">견적 금액(원)</th>
+                    <th style="width:94px;">최종 NEGO(원)</th>
+                    <th style="width:58px;">비고</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${items.map((it, i) => `
+                    <tr>
+                      <td style="text-align:center;">${i + 1}</td>
+                      <td style="text-align:center;font-weight:700;">${esc(it.costGroup || '-')}</td>
+                      <td style="text-align:center;">${esc(it.category || '-')}</td>
+                      <td style="font-weight:700;">${esc(it.itemName)}</td>
+                      <td style="text-align:center;">${esc(it.vendor || '-')}</td>
+                      <td style="text-align:center;" class="tabular">${fmt(it.qty || 1)}</td>
+                      <td style="text-align:right;" class="tabular">${it.quoteAmt > 0 ? fmt(it.quoteAmt) : '-'}</td>
+                      <td style="text-align:right;font-weight:800;" class="tabular">${fmt(it.negoAmt > 0 ? it.negoAmt : it.quoteAmt)}</td>
+                      <td style="text-align:center;">${esc(it.note || '')}</td>
+                    </tr>
+                  `).join('')}
+                  <tr style="background:#f8fafc;font-weight:900;">
+                    <td colspan="6" style="text-align:center;">합 &nbsp;&nbsp; 계</td>
+                    <td style="text-align:right;" class="tabular">${fmt(quoteSum)}</td>
+                    <td style="text-align:right;color:#0f172a;font-size:11.5px;" class="tabular">${fmt(negoSum)}</td>
+                    <td style="text-align:center;color:#dc2626;font-weight:900;">${discPct ? `↓ ${discPct}%` : ''}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          `);
+        } else if (doc.totalAmount > 0) {
+          sections.push(`
+            <div style="margin-bottom:12px;">
+              <div style="font-weight:800;font-size:12px;margin-bottom:4px;">${secNo++}. 품의 금액 요약</div>
+              <div style="margin-left:12px;padding:8px 12px;border:1px solid #94a3b8;background:#f8fafc;display:flex;justify-content:space-between;align-items:center;font-size:12px;">
+                <span style="font-weight:800;color:#334155;">총 품의 금액 (공급가액 · VAT 별도)</span>
+                <span style="font-weight:900;font-size:14px;color:#0f172a;" class="tabular">₩ ${fmt(doc.totalAmount)} 원</span>
+              </div>
+            </div>
+          `);
+        }
+
+        if (body.schedule) {
+          sections.push(`
+            <div style="margin-bottom:10px;">
+              <div style="font-weight:800;font-size:12px;margin-bottom:3px;">${secNo++}. 납기 / 추진 일정</div>
+              <div style="padding-left:12px;font-size:11.5px;line-height:1.6;white-space:pre-line;">${esc(body.schedule)}</div>
+            </div>
+          `);
+        }
+        if (body.memo) {
+          sections.push(`
+            <div style="margin-bottom:10px;">
+              <div style="font-weight:800;font-size:12px;margin-bottom:3px;">${secNo++}. 기타 참고사항</div>
+              <div style="padding-left:12px;font-size:11.5px;line-height:1.6;white-space:pre-line;">${esc(body.memo)}</div>
+            </div>
+          `);
+        }
+        if (attachments.length > 0) {
+          sections.push(`
+            <div style="margin-bottom:10px;">
+              <div style="font-weight:800;font-size:12px;margin-bottom:3px;">${secNo++}. 첨부자료 (${attachments.length}건)</div>
+              <div style="padding-left:12px;font-size:11px;line-height:1.6;">
+                ${attachments.map(a => `- ${esc(a.fileName)} (${fmt(a.sizeKB)}KB)`).join('<br/>')}
+              </div>
+            </div>
+          `);
+        }
+
+        return `
+          <div style="border:1.5px solid #1e293b;padding:10px 12px 14px;">
+            <!-- 헤더: 로고 + 타이틀 + 결재란 -->
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;">
+              <div style="width:92px;flex-shrink:0;">${logoSvg}</div>
+              <div style="flex:1;text-align:center;font-size:24px;font-weight:900;letter-spacing:0.12em;color:#0f172a;">
+                ${bigTitle}
+              </div>
+              <div style="flex-shrink:0;">${aprBoxHtml}</div>
+            </div>
+
+            <!-- 메타 그리드 (SWS-201-08) -->
+            <table class="form-grid">
+              <colgroup>
+                <col style="width:12%;"/><col style="width:16%;"/>
+                <col style="width:11%;"/><col style="width:15%;"/>
+                <col style="width:11%;"/><col style="width:13%;"/>
+                <col style="width:11%;"/><col style="width:11%;"/>
+              </colgroup>
+              <tr>
+                <th>문서번호</th><td style="text-align:center;font-weight:800;" class="tabular">${esc(doc.docNo)}</td>
+                <th>통 제</th><td style="text-align:center;"></td>
+                <th>처리기한</th><td style="text-align:center;">${esc(doc.deadline || '결재후')}</td>
+                <th>보존년한</th><td style="text-align:center;font-weight:700;">${esc(doc.retention || '영구')}</td>
+              </tr>
+              <tr>
+                <th>보고부서</th><td style="text-align:center;font-weight:700;">${esc(doc.reportDept)}</td>
+                <th>보고일</th><td style="text-align:center;" class="tabular">${esc(doc.reportDate)}</td>
+                <th>보고자</th><td style="text-align:center;font-weight:800;">${esc(doc.drafterName)}</td>
+                <th>T E L</th><td style="text-align:center;font-size:10.5px;" class="tabular">${esc(doc.tel || '-')}</td>
+              </tr>
+              <tr>
+                <th>시행부서</th><td colspan="3" style="text-align:center;">${esc(doc.execDept || doc.reportDept)}</td>
+                <th>협의부서</th><td colspan="3" style="text-align:center;">${esc(doc.coopDept || '')}</td>
+              </tr>
+              <tr>
+                <th>수 신 처</th><td style="text-align:center;font-weight:800;">${esc(doc.recipient || '대표이사')}</td>
+                <th>참 조</th><td colspan="3" style="text-align:center;">${esc(ccDisplay)}</td>
+                <th>발 신</th><td style="text-align:center;font-size:10.5px;">${esc(doc.reportDept)}</td>
+              </tr>
+              <tr>
+                <th>제 목</th>
+                <td colspan="7" style="font-size:13px;font-weight:900;padding:7px 10px;color:#0f172a;">${esc(doc.title)}</td>
+              </tr>
+            </table>
+
+            <!-- 본문 영역 -->
+            <div style="border:1px solid #334155;border-top:none;padding:16px 14px 20px;min-height:460px;">
+              ${body.intro ? `<div style="font-size:12px;line-height:1.7;margin-bottom:10px;white-space:pre-line;">${esc(body.intro)}</div>` : ''}
+              <div style="text-align:center;font-weight:800;font-size:12px;letter-spacing:0.5em;margin:10px 0 14px;">- 다 음 -</div>
+              ${sections.join('')}
+              <div style="text-align:center;font-weight:800;font-size:11.5px;letter-spacing:0.4em;margin-top:24px;color:#334155;">- 끝 -</div>
+            </div>
+          </div>
+
+          <!-- 양식 하단 꼬리말 -->
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:10.5px;font-weight:700;color:#475569;margin-top:6px;padding:0 2px;">
+            <span>${formCode}</span>
+            <span>(주)세원테크</span>
+            <span>A4(210X297)</span>
+          </div>
+        `;
+      }
+
+      // ==================== 상세 모달 열기 ====================
+      function openDetailModal(docId) {
+        const doc = allDocs.find(d => d.docId === docId);
+        if (!doc) return;
+        activeDoc = doc;
+
+        const badgeEl = document.getElementById('detStatusBadge');
+        if (doc.isMyTurn) {
+          badgeEl.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-black shrink-0 bg-rose-500 text-white';
+          badgeEl.textContent = '🔔 내 결재 대기';
+        } else if (doc.status === '결재완료') {
+          badgeEl.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-black shrink-0 bg-emerald-500 text-white';
+          badgeEl.textContent = '✅ 결재완료';
+        } else if (doc.status === '반려') {
+          badgeEl.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-black shrink-0 bg-rose-600 text-white';
+          badgeEl.textContent = '↩️ 반려';
+        } else if (doc.status === '회수') {
+          badgeEl.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-black shrink-0 bg-slate-500 text-white';
+          badgeEl.textContent = '회수';
+        } else {
+          badgeEl.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-black shrink-0 bg-sky-500 text-white';
+          badgeEl.textContent = '⏳ 진행중';
+        }
+
+        document.getElementById('detHeaderTitle').textContent = `[${doc.docNo}] ${doc.title}`;
+        document.getElementById('approvalPrintSheet').innerHTML = renderOfficialDocSheet(doc);
+
+        // 내 결재 차례 액션 바
+        const turnCard = document.getElementById('myTurnActionCard');
+        if (doc.isMyTurn) {
+          turnCard.classList.remove('hidden');
+          document.getElementById('myTurnRoleText').textContent =
+            `${doc.currentApproverRole ? doc.currentApproverRole + ' ' : ''}${doc.currentApproverName}님 결재 차례입니다.`;
+          document.getElementById('actCommentInput').value = '';
+        } else {
+          turnCard.classList.add('hidden');
+        }
+
+        // 회수 / 재기안 / 삭제 버튼 노출 제어
+        const canWithdraw = doc.status === '진행중' && (doc.isDrafter || (currentUser && currentUser.isAdmin));
+        const canRedraft = doc.isDrafter && (doc.status === '반려' || doc.status === '회수');
+        const canDelete = (currentUser && currentUser.isAdmin) || (doc.isDrafter && (doc.status === '반려' || doc.status === '회수'));
+        document.getElementById('btnWithdrawDoc').classList.toggle('hidden', !canWithdraw);
+        document.getElementById('btnRedraftDoc').classList.toggle('hidden', !canRedraft);
+        document.getElementById('btnDeleteDoc').classList.toggle('hidden', !canDelete);
+
+        // 결재 이력 타임라인
+        const tlEl = document.getElementById('detTimeline');
+        const line = Array.isArray(doc.approvalLine) ? doc.approvalLine : [];
+        tlEl.innerHTML = line.map((st, idx) => {
+          const isCur = doc.status === '진행중' && doc.currentStep === idx;
+          let dotCls = 'bg-slate-300';
+          let stLabel = st.status || '대기';
+          let stCls = 'text-slate-500 bg-slate-100';
+          if (st.status === '기안') { dotCls = 'bg-teal-500'; stCls = 'text-teal-800 bg-teal-50'; }
+          else if (st.status === '승인') { dotCls = 'bg-emerald-500'; stCls = 'text-emerald-800 bg-emerald-50'; }
+          else if (st.status === '반려') { dotCls = 'bg-rose-600'; stCls = 'text-rose-700 bg-rose-100'; }
+          else if (isCur) { dotCls = 'bg-amber-500 animate-pulse'; stLabel = '결재 대기중'; stCls = 'text-amber-800 bg-amber-100'; }
+          return `
+            <div class="flex items-start gap-2.5 p-2 rounded-xl border ${st.status === '반려' ? 'border-rose-200 bg-rose-50/60' : 'border-slate-100 bg-slate-50/60'}">
+              <span class="w-2.5 h-2.5 rounded-full mt-1 shrink-0 ${dotCls}"></span>
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-black text-slate-800">${esc(st.roleLabel)} · ${esc(st.name)}</span>
+                  <span class="px-1.5 py-0.5 rounded text-[10px] font-black ${stCls}">${esc(stLabel)}</span>
+                </div>
+                ${st.actedAt ? `<div class="text-[10px] font-bold text-slate-400 tabular mt-0.5">${esc(st.actedAt)}</div>` : ''}
+                ${st.comment ? `<div class="mt-1 text-[11px] font-bold ${st.status === '반려' ? 'text-rose-700' : 'text-slate-700'} bg-white rounded-lg px-2 py-1 border border-slate-200">"${esc(st.comment)}"</div>` : ''}
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        // 첨부파일 영역
+        const atts = Array.isArray(doc.attachments) ? doc.attachments : [];
+        document.getElementById('detAttachCount').textContent = `${atts.length}건`;
+        const attEl = document.getElementById('detAttachments');
+        if (atts.length === 0) {
+          attEl.innerHTML = '<div class="text-center py-6 text-slate-400 font-bold">첨부된 파일이 없습니다.</div>';
+        } else {
+          attEl.innerHTML = atts.map((a, idx) => `
+            <div class="rounded-xl border border-slate-200 bg-slate-50 p-2.5 space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-black text-slate-800 truncate">${esc(a.fileName)}</span>
+                <span class="text-[10px] font-bold text-slate-400 tabular shrink-0">${fmt(a.sizeKB)}KB</span>
+              </div>
+              <div class="flex items-center gap-1.5 flex-wrap">
+                ${a.viewUrl ? `<a href="${esc(a.viewUrl)}" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-[10px] font-black">👁️ 바로보기</a>` : ''}
+                ${a.downloadUrl ? `<a href="${esc(a.downloadUrl)}" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-[10px] font-black">⬇️ 다운로드</a>` : ''}
+                ${a.relPath ? `<button type="button" data-copy-nas="${esc(a.relPath)}" class="px-2 py-1 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-[10px] font-extrabold">📋 NAS경로</button>` : ''}
+              </div>
+            </div>
+          `).join('');
+        }
+
+        const modal = document.getElementById('detailModal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+
+      function closeDetailModal() {
+        const modal = document.getElementById('detailModal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        activeDoc = null;
+      }
+
+      async function handleApprovalAct(actType) {
+        if (!activeDoc) return;
+        const comment = document.getElementById('actCommentInput').value.trim();
+        if (actType === 'reject' && !comment) {
+          showToast('반려 사유를 입력해 주세요.', true);
+          document.getElementById('actCommentInput').focus();
+          return;
+        }
+        const label = actType === 'approve' ? '승인(전자도장 날인)' : (actType === 'reject' ? '반려' : '기안 회수');
+        if (!confirm(`[${activeDoc.docNo}] 문서를 ${label} 처리할까요?`)) return;
+
+        if (isDemoMode) {
+          // 예시 모드 로컬 시뮬레이션
+          const nowShort = todayYmd().slice(2).replace(/-/g, '.') + ' 11:00';
+          if (actType === 'approve') {
+            const st = activeDoc.approvalLine[activeDoc.currentStep];
+            if (st) { st.status = '승인'; st.actedAt = nowShort; st.comment = comment; }
+            activeDoc.status = '결재완료';
+            activeDoc.currentStep = 0;
+            activeDoc.isMyTurn = false;
+          } else if (actType === 'reject') {
+            const st = activeDoc.approvalLine[activeDoc.currentStep];
+            if (st) { st.status = '반려'; st.actedAt = nowShort; st.comment = comment; }
+            activeDoc.status = '반려';
+            activeDoc.currentStep = 0;
+            activeDoc.isMyTurn = false;
+          } else {
+            activeDoc.status = '회수';
+            activeDoc.currentStep = 0;
+            activeDoc.isMyTurn = false;
+          }
+          showToast(`[예시 모드] ${label} 처리되었습니다.`);
+          renderAll();
+          openDetailModal(activeDoc.docId);
+          return;
+        }
+
+        try {
+          const res = await postGas({
+            type: 'approvalAct',
+            docId: activeDoc.docId,
+            actType,
+            comment
+          });
+          if (res && res.ok) {
+            showToast(`${label} 처리가 완료되었습니다.`);
+            const openId = activeDoc.docId;
+            await loadData(false);
+            notifyParentBadge();
+            if (allDocs.some(d => d.docId === openId)) openDetailModal(openId);
+            else closeDetailModal();
+          } else {
+            showToast((res && res.error) || `${label} 처리에 실패했습니다.`, true);
+          }
+        } catch (err) {
+          showToast('서버 통신 오류가 발생했습니다.', true);
+        }
+      }
+
+      async function handleDeleteDoc() {
+        if (!activeDoc) return;
+        if (!confirm(`[${activeDoc.docNo}] 문서를 삭제할까요? (NAS에 보관된 파일은 유지됩니다)`)) return;
+        if (isDemoMode) {
+          allDocs = allDocs.filter(d => d.docId !== activeDoc.docId);
+          closeDetailModal();
+          renderAll();
+          showToast('[예시 모드] 문서를 삭제했습니다.');
+          return;
+        }
+        try {
+          const res = await postGas({ type: 'approvalDelete', docId: activeDoc.docId });
+          if (res && res.ok) {
+            closeDetailModal();
+            showToast('문서를 삭제했습니다.');
+            await loadData(false);
+            notifyParentBadge();
+          } else {
+            showToast((res && res.error) || '삭제에 실패했습니다.', true);
+          }
+        } catch (err) {
+          showToast('삭제 중 통신 오류가 발생했습니다.', true);
+        }
+      }
+
+      // ==================== 새 결재 작성 모달 ====================
+      function setDocTypeUI(t) {
+        document.getElementById('fDocType').value = t;
+        document.querySelectorAll('.doc-type-btn').forEach(btn => {
+          const on = btn.dataset.docType === t;
+          btn.className = 'doc-type-btn h-10 rounded-xl transition ' + (on
+            ? 'border-2 border-teal-600 bg-teal-50 text-teal-800 font-black'
+            : 'border border-slate-300 bg-white text-slate-600 font-extrabold');
+        });
+        const introEl = document.getElementById('fIntro');
+        if (t === '품의서' && (!introEl.value || introEl.value.includes('보고드립니다'))) {
+          introEl.value = '상기 제목과 같이 진행하고자 하오니 검토 후 재가 바랍니다.';
+        } else if (t === '기안·보고서' && (!introEl.value || introEl.value.includes('재가 바랍니다'))) {
+          introEl.value = '상기 제목과 같이 검토 결과를 보고드립니다.';
+        }
+      }
+
+      function setAmountMode(tableOn) {
+        useItemTable = !!tableOn;
+        document.getElementById('btnModeSummary').className = 'px-3 py-1.5 rounded-lg transition ' +
+          (!useItemTable ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100');
+        document.getElementById('btnModeTable').className = 'px-3 py-1.5 rounded-lg transition ' +
+          (useItemTable ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100');
+        document.getElementById('amountSummaryBox').classList.toggle('hidden', useItemTable);
+        document.getElementById('amountTableBox').classList.toggle('hidden', !useItemTable);
+        if (useItemTable && document.querySelectorAll('#itemRowsBody tr').length === 0) {
+          addItemRow();
+        }
+      }
+
+      function createApproverRow(prefill) {
+        const container = document.getElementById('approverRows');
+        const idx = container.children.length + 1;
+        if (idx > 4) {
+          showToast('결재자는 기안자 제외 최대 4명(총 5단계)까지 지정할 수 있습니다.', true);
+          return;
+        }
+        const row = document.createElement('div');
+        row.className = 'approver-row flex items-center gap-2 bg-white rounded-xl border border-slate-200 px-3 py-2 flex-wrap sm:flex-nowrap';
+        const selEmpNo = (prefill && prefill.empNo) || '';
+        const roleVal = (prefill && prefill.roleLabel) || '';
+
+        const optionsHtml = '<option value="">-- 결재자 선택 --</option>' + employees.map(e => {
+          const sel = e.empNo === selEmpNo ? 'selected' : '';
+          return `<option value="${esc(e.empNo)}" data-name="${esc(e.name)}" data-dept="${esc(e.dept)}" data-title="${esc(e.title)}" ${sel}>${esc(e.name)} (${esc(e.dept || '-')} · ${esc(e.title || e.role || '-')})</option>`;
+        }).join('');
+
+        row.innerHTML = `
+          <span class="ap-step-badge px-2 py-0.5 rounded-md bg-slate-900 text-white text-[10px] font-black shrink-0">${idx}차</span>
+          <input type="text" class="ap-role w-20 h-8 px-2 rounded-lg border border-slate-300 text-xs font-black text-center" placeholder="직책(사장)" value="${esc(roleVal)}" />
+          <select class="ap-emp flex-1 h-8 px-2 rounded-lg border border-slate-300 text-xs font-bold bg-white min-w-[160px]">${optionsHtml}</select>
+          <button type="button" class="ap-del px-2 h-8 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-black shrink-0">삭제</button>
+        `;
+        row.querySelector('.ap-emp').addEventListener('change', (e) => {
+          const opt = e.target.selectedOptions[0];
+          const roleInput = row.querySelector('.ap-role');
+          if (opt && opt.dataset.title && !roleInput.value.trim()) {
+            roleInput.value = opt.dataset.title;
+          }
+        });
+        row.querySelector('.ap-del').addEventListener('click', () => {
+          row.remove();
+          renumberApproverRows();
+        });
+        container.appendChild(row);
+        renumberApproverRows();
+      }
+
+      function renumberApproverRows() {
+        document.querySelectorAll('#approverRows .approver-row').forEach((r, i) => {
+          const b = r.querySelector('.ap-step-badge');
+          if (b) b.textContent = `${i + 1}차`;
+        });
+      }
+
+      function applyApproverPreset(stepCount) {
+        const container = document.getElementById('approverRows');
+        container.innerHTML = '';
+        const labelsMap = {
+          1: ['사장'],
+          2: ['상무', '사장'],
+          4: ['차장', '이사', '상무', '사장']
+        };
+        const labels = labelsMap[stepCount] || ['사장'];
+        labels.forEach(lbl => {
+          const matched = employees.find(e => (e.title || '').includes(lbl));
+          createApproverRow({ roleLabel: lbl, empNo: matched ? matched.empNo : '' });
+        });
+      }
+
+      function renderCcChips(selectedEmpNos) {
+        const selSet = new Set((selectedEmpNos || []).map(x => String(x).toUpperCase()));
+        const wrap = document.getElementById('ccEmployeeChips');
+        wrap.innerHTML = employees.map(e => {
+          const checked = selSet.has(String(e.empNo).toUpperCase()) ? 'checked' : '';
+          return `
+            <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-slate-300 cursor-pointer text-[11px] font-bold hover:border-teal-500">
+              <input type="checkbox" class="cc-emp-chk accent-teal-600" value="${esc(e.empNo)}" data-name="${esc(e.name)}" data-dept="${esc(e.dept)}" data-title="${esc(e.title)}" ${checked} />
+              <span>${esc(e.name)} <span class="text-slate-400">(${esc(e.title || e.dept || '')})</span></span>
+            </label>
+          `;
+        }).join('');
+      }
+
+      function addItemRow(prefill) {
+        const tbody = document.getElementById('itemRowsBody');
+        const tr = document.createElement('tr');
+        const p = prefill || {};
+        tr.innerHTML = `
+          <td class="p-1">
+            <select class="it-group w-full h-8 px-1 rounded-lg border border-slate-200 font-bold bg-white">
+              <option value="직접비용" ${p.costGroup === '간접비용' ? '' : 'selected'}>직접비용</option>
+              <option value="간접비용" ${p.costGroup === '간접비용' ? 'selected' : ''}>간접비용</option>
+            </select>
+          </td>
+          <td class="p-1"><input type="text" class="it-cat w-full h-8 px-1.5 rounded-lg border border-slate-200 font-bold" placeholder="장비/지그" value="${esc(p.category || '')}" /></td>
+          <td class="p-1"><input type="text" class="it-name w-full h-8 px-1.5 rounded-lg border border-slate-200 font-black" placeholder="품명 입력" value="${esc(p.itemName || '')}" /></td>
+          <td class="p-1"><input type="text" class="it-vendor w-full h-8 px-1.5 rounded-lg border border-slate-200 font-bold" placeholder="업체명" value="${esc(p.vendor || '')}" /></td>
+          <td class="p-1"><input type="number" min="1" class="it-qty w-full h-8 px-1.5 rounded-lg border border-slate-200 font-bold text-center tabular" value="${esc(p.qty || 1)}" /></td>
+          <td class="p-1"><input type="number" min="0" class="it-quote w-full h-8 px-1.5 rounded-lg border border-slate-200 font-bold text-right tabular" placeholder="0" value="${p.quoteAmt || ''}" /></td>
+          <td class="p-1"><input type="number" min="0" class="it-nego w-full h-8 px-1.5 rounded-lg border border-slate-200 font-black text-right tabular" placeholder="0" value="${p.negoAmt || ''}" /></td>
+          <td class="p-1"><input type="text" class="it-note w-full h-8 px-1.5 rounded-lg border border-slate-200 font-bold" placeholder="비고" value="${esc(p.note || '')}" /></td>
+          <td class="p-1 text-center"><button type="button" class="it-del text-rose-500 hover:text-rose-700 font-black text-sm">&times;</button></td>
+        `;
+        tr.querySelector('.it-del').addEventListener('click', () => { tr.remove(); recalcItemTotals(); });
+        tr.querySelectorAll('.it-quote, .it-nego').forEach(inp => inp.addEventListener('input', recalcItemTotals));
+        tbody.appendChild(tr);
+        recalcItemTotals();
+      }
+
+      function recalcItemTotals() {
+        let qSum = 0, nSum = 0;
+        document.querySelectorAll('#itemRowsBody tr').forEach(tr => {
+          const q = Number(tr.querySelector('.it-quote').value) || 0;
+          const n = Number(tr.querySelector('.it-nego').value) || 0;
+          qSum += q;
+          nSum += (n > 0 ? n : q);
+        });
+        document.getElementById('sumQuoteText').textContent = `${fmt(qSum)}원`;
+        document.getElementById('sumNegoText').textContent = `${fmt(nSum)}원`;
+        const badge = document.getElementById('sumDiscountBadge');
+        if (qSum > 0 && nSum < qSum) {
+          badge.textContent = `↓ ${(((qSum - nSum) / qSum) * 100).toFixed(1)}% 절감`;
+          badge.classList.remove('hidden');
+        } else {
+          badge.classList.add('hidden');
+        }
+      }
+
+      function renderComposeAttachments() {
+        const keepEl = document.getElementById('keepAttachList');
+        keepEl.innerHTML = composeKeepAttachments.map((a, idx) => `
+          <div class="flex items-center justify-between gap-2 bg-white rounded-lg border border-teal-200 px-3 py-1.5 text-[11px]">
+            <span class="font-bold text-teal-800 truncate">📎 [기존 유지] ${esc(a.fileName)} (${fmt(a.sizeKB)}KB)</span>
+            <button type="button" data-rm-keep="${idx}" class="text-rose-600 font-black shrink-0">제거</button>
+          </div>
+        `).join('');
+
+        const newEl = document.getElementById('newAttachList');
+        newEl.innerHTML = composeNewFiles.map((f, idx) => `
+          <div class="flex items-center justify-between gap-2 bg-white rounded-lg border border-slate-200 px-3 py-1.5 text-[11px]">
+            <span class="font-bold text-slate-800 truncate">📄 ${esc(f.fileName)} (${fmt(f.sizeKB)}KB)</span>
+            <button type="button" data-rm-new="${idx}" class="text-rose-600 font-black shrink-0">제거</button>
+          </div>
+        `).join('');
+      }
+
+      function openComposeModal(sourceDocForRedraft) {
+        document.getElementById('composeForm').reset();
+        composeKeepAttachments = [];
+        composeNewFiles = [];
+        document.getElementById('itemRowsBody').innerHTML = '';
+        document.getElementById('approverRows').innerHTML = '';
+
+        const me = currentUser || { empNo: '', name: '', dept: '', title: '' };
+        document.getElementById('drafterFixedInfo').textContent =
+          `${me.name || '-'} (${me.dept || '-'} · ${me.title || me.empNo || '-'})`;
+        document.getElementById('fReportDate').value = todayYmd();
+        document.getElementById('fReportDept').value = me.dept || '생산기술관리부';
+        document.getElementById('fExecDept').value = me.dept || '생산기술관리부';
+        document.getElementById('fRecipient').value = '대표이사';
+        document.getElementById('fDeadline').value = '결재후';
+        document.getElementById('fRetention').value = '영구';
+        document.getElementById('fCcMode').value = '없음';
+        document.getElementById('ccPickerWrap').classList.add('hidden');
+        renderCcChips([]);
+
+        if (sourceDocForRedraft) {
+          const s = sourceDocForRedraft;
+          document.getElementById('composeModalTitle').textContent = `🔁 재기안 작성 (기존 ${s.docNo} 복사)`;
+          setDocTypeUI(s.docType || '품의서');
+          document.getElementById('fReportDept').value = s.reportDept || me.dept || '';
+          document.getElementById('fExecDept').value = s.execDept || s.reportDept || '';
+          document.getElementById('fCoopDept').value = s.coopDept || '';
+          document.getElementById('fTel').value = s.tel || '';
+          document.getElementById('fRecipient').value = s.recipient || '대표이사';
+          document.getElementById('fDeadline').value = s.deadline || '결재후';
+          document.getElementById('fRetention').value = s.retention || '영구';
+          document.getElementById('fCcMode').value = s.ccMode || '없음';
+          if (s.ccMode === '지정') {
+            document.getElementById('ccPickerWrap').classList.remove('hidden');
+            renderCcChips((s.ccList || []).map(c => c.empNo));
+          }
+          document.getElementById('fTitle').value = s.title || '';
+          const b = s.body || {};
+          document.getElementById('fIntro').value = b.intro || '';
+          document.getElementById('fBasis').value = b.basis || '';
+          document.getElementById('fPurpose').value = b.purpose || '';
+          document.getElementById('fSchedule').value = b.schedule || '';
+          document.getElementById('fMemo').value = b.memo || '';
+          if (b.useItemTable && Array.isArray(b.items) && b.items.length > 0) {
+            setAmountMode(true);
+            b.items.forEach(it => addItemRow(it));
+          } else {
+            setAmountMode(false);
+            document.getElementById('fTotalAmount').value = s.totalAmount || '';
+          }
+          const prevApprovers = (s.approvalLine || []).slice(1);
+          if (prevApprovers.length > 0) {
+            prevApprovers.forEach(ap => createApproverRow({ roleLabel: ap.roleLabel, empNo: ap.empNo }));
+          } else {
+            applyApproverPreset(2);
+          }
+          composeKeepAttachments = Array.isArray(s.attachments) ? s.attachments.slice() : [];
+        } else {
+          document.getElementById('composeModalTitle').textContent = '새 전자결재 작성';
+          setDocTypeUI('품의서');
+          setAmountMode(false);
+          applyApproverPreset(2);
+        }
+
+        renderComposeAttachments();
+        const modal = document.getElementById('composeModal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+
+      function closeComposeModal() {
+        const modal = document.getElementById('composeModal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+
+      // 파일 선택 처리
+      document.getElementById('fAttachments').addEventListener('change', async (e) => {
+        const files = Array.from(e.target.files || []);
+        for (const f of files) {
+          if (f.size > MAX_FILE_BYTES) {
+            showToast(`[${f.name}] 파일이 15MB를 초과하여 제외되었습니다.`, true);
+            continue;
+          }
+          const dataUrl = await new Promise((resolve, reject) => {
+            const r = new FileReader();
+            r.onload = () => resolve(r.result);
+            r.onerror = reject;
+            r.readAsDataURL(f);
+          });
+          composeNewFiles.push({
+            fileName: f.name,
+            mimeType: f.type || 'application/octet-stream',
+            sizeKB: Math.max(1, Math.round(f.size / 1024)),
+            base64Data: String(dataUrl || '')
+          });
+        }
+        e.target.value = '';
+        renderComposeAttachments();
+      });
+
+      // 상신 폼 제출
+      document.getElementById('composeForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const title = document.getElementById('fTitle').value.trim();
+        if (!title) { showToast('제목을 입력해 주세요.', true); return; }
+
+        const approvers = [];
+        document.querySelectorAll('#approverRows .approver-row').forEach(r => {
+          const sel = r.querySelector('.ap-emp');
+          const opt = sel.selectedOptions[0];
+          const empNo = sel.value.trim();
+          if (!empNo) return;
+          approvers.push({
+            empNo,
+            name: (opt && opt.dataset.name) || empNo,
+            dept: (opt && opt.dataset.dept) || '',
+            title: (opt && opt.dataset.title) || '',
+            roleLabel: r.querySelector('.ap-role').value.trim() || (opt && opt.dataset.title) || '결재'
+          });
+        });
+        if (approvers.length === 0) {
+          showToast('결재선에 최소 1명 이상의 결재자를 선택해 주세요.', true);
+          return;
+        }
+
+        const ccMode = document.getElementById('fCcMode').value;
+        const ccList = [];
+        if (ccMode === '지정') {
+          document.querySelectorAll('.cc-emp-chk:checked').forEach(chk => {
+            ccList.push({
+              empNo: chk.value,
+              name: chk.dataset.name || chk.value,
+              dept: chk.dataset.dept || '',
+              title: chk.dataset.title || ''
+            });
+          });
+        }
+
+        const items = [];
+        if (useItemTable) {
+          document.querySelectorAll('#itemRowsBody tr').forEach(tr => {
+            const itemName = tr.querySelector('.it-name').value.trim();
+            const quoteAmt = Number(tr.querySelector('.it-quote').value) || 0;
+            const negoAmt = Number(tr.querySelector('.it-nego').value) || 0;
+            if (!itemName && !quoteAmt && !negoAmt) return;
+            items.push({
+              costGroup: tr.querySelector('.it-group').value,
+              category: tr.querySelector('.it-cat').value.trim(),
+              itemName,
+              vendor: tr.querySelector('.it-vendor').value.trim(),
+              spec: '-',
+              qty: Number(tr.querySelector('.it-qty').value) || 1,
+              quoteAmt,
+              negoAmt,
+              note: tr.querySelector('.it-note').value.trim()
+            });
+          });
+        }
+
+        const record = {
+          docType: document.getElementById('fDocType').value,
+          docNo: document.getElementById('fDocNo').value.trim(),
+          reportDate: document.getElementById('fReportDate').value,
+          reportDept: document.getElementById('fReportDept').value.trim(),
+          execDept: document.getElementById('fExecDept').value.trim(),
+          coopDept: document.getElementById('fCoopDept').value.trim(),
+          tel: document.getElementById('fTel').value.trim(),
+          recipient: document.getElementById('fRecipient').value.trim() || '대표이사',
+          deadline: document.getElementById('fDeadline').value.trim() || '결재후',
+          retention: document.getElementById('fRetention').value,
+          ccMode,
+          ccList,
+          title,
+          drafterRoleLabel: document.getElementById('fDrafterRoleLabel').value.trim() || '담당',
+          approvers,
+          totalAmount: Number(document.getElementById('fTotalAmount').value) || 0,
+          body: {
+            intro: document.getElementById('fIntro').value.trim(),
+            basis: document.getElementById('fBasis').value.trim(),
+            purpose: document.getElementById('fPurpose').value.trim(),
+            schedule: document.getElementById('fSchedule').value.trim(),
+            memo: document.getElementById('fMemo').value.trim(),
+            useItemTable,
+            items
+          },
+          keepAttachments: composeKeepAttachments,
+          newFiles: composeNewFiles
+        };
+
+        const btn = document.getElementById('btnSubmitDoc');
+        btn.disabled = true;
+        btn.textContent = composeNewFiles.length > 0 ? '파일 업로드 및 상신 중...' : '결재 상신 중...';
+
+        if (isDemoMode) {
+          const fakeId = `APR-2026-${String(allDocs.length + 1).padStart(3, '0')}`;
+          const fakeNo = record.docNo || `생관2612-${String(allDocs.length + 1).padStart(2, '0')}`;
+          const line = [{ step: 0, roleLabel: record.drafterRoleLabel, empNo: currentUser.empNo, name: currentUser.name, status: '기안', actedAt: todayYmd().slice(2).replace(/-/g, '.') + ' 11:30', comment: '' }]
+            .concat(approvers.map((a, idx) => Object.assign({ step: idx + 1, status: '대기', actedAt: '', comment: '' }, a)));
+          const qTot = items.reduce((s, i) => s + i.quoteAmt, 0);
+          const nTot = items.reduce((s, i) => s + (i.negoAmt > 0 ? i.negoAmt : i.quoteAmt), 0);
+          allDocs.unshift({
+            docId: fakeId, docNo: fakeNo, docType: record.docType, status: '진행중',
+            title: record.title, reportDate: record.reportDate, reportDept: record.reportDept,
+            drafterEmpNo: currentUser.empNo, drafterName: currentUser.name, drafterTitle: currentUser.title || '',
+            tel: record.tel, execDept: record.execDept, coopDept: record.coopDept,
+            recipient: record.recipient, ccMode: record.ccMode, ccList: record.ccList,
+            deadline: record.deadline, retention: record.retention,
+            totalAmount: useItemTable && items.length ? nTot : record.totalAmount,
+            body: Object.assign({}, record.body, { quoteTotal: qTot, negoTotal: nTot }),
+            approvalLine: line, currentStep: 1,
+            currentApproverEmpNo: line[1].empNo, currentApproverName: line[1].name, currentApproverRole: line[1].roleLabel,
+            isMyTurn: String(line[1].empNo).toUpperCase() === String(currentUser.empNo).toUpperCase(),
+            isDrafter: true, isApprover: false, isCc: false,
+            attachments: composeNewFiles.map(f => ({ fileName: f.fileName, sizeKB: f.sizeKB })),
+            updatedAt: todayYmd() + ' 11:30:00'
+          });
+          btn.disabled = false;
+          btn.textContent = '📨 결재 상신하기';
+          closeComposeModal();
+          renderAll();
+          showToast(`[예시 모드] ${fakeNo} 상신 완료!`);
+          return;
+        }
+
+        try {
+          const res = await postGas({ type: 'approvalSave', record });
+          if (res && res.ok) {
+            closeComposeModal();
+            showToast(`[${res.docNo}] 결재가 상신되었습니다.`);
+            await loadData(false);
+            notifyParentBadge();
+          } else {
+            showToast((res && res.error) || '결재 상신에 실패했습니다.', true);
+          }
+        } catch (err) {
+          showToast('상신 중 통신 오류가 발생했습니다.', true);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = '📨 결재 상신하기';
+        }
+      });
+
+      // ==================== 이벤트 바인딩 ====================
+      document.getElementById('btnRefresh').addEventListener('click', () => loadData(false));
+      document.getElementById('btnNewDoc').addEventListener('click', () => openComposeModal(null));
+      document.getElementById('btnCloseCompose').addEventListener('click', closeComposeModal);
+      document.getElementById('btnCancelCompose').addEventListener('click', closeComposeModal);
+      document.getElementById('btnCloseDetail').addEventListener('click', closeDetailModal);
+      document.getElementById('btnAddApprover').addEventListener('click', () => createApproverRow(null));
+      document.getElementById('btnAddItemRow').addEventListener('click', () => addItemRow(null));
+      document.getElementById('btnModeSummary').addEventListener('click', () => setAmountMode(false));
+      document.getElementById('btnModeTable').addEventListener('click', () => setAmountMode(true));
+
+      document.getElementById('fCcMode').addEventListener('change', (e) => {
+        document.getElementById('ccPickerWrap').classList.toggle('hidden', e.target.value !== '지정');
+      });
+
+      document.getElementById('searchInput').addEventListener('input', (e) => {
+        searchTerm = e.target.value;
+        renderAll();
+      });
+
+      document.getElementById('btnApproveNow').addEventListener('click', () => handleApprovalAct('approve'));
+      document.getElementById('btnRejectNow').addEventListener('click', () => handleApprovalAct('reject'));
+      document.getElementById('btnWithdrawDoc').addEventListener('click', () => handleApprovalAct('withdraw'));
+      document.getElementById('btnDeleteDoc').addEventListener('click', handleDeleteDoc);
+      document.getElementById('btnRedraftDoc').addEventListener('click', () => {
+        const src = activeDoc;
+        closeDetailModal();
+        if (src) openComposeModal(src);
+      });
+      document.getElementById('btnPrintDoc').addEventListener('click', () => window.print());
+      document.getElementById('btnSavePdfNas').addEventListener('click', () => {
+        if (!activeDoc || !window.SewonPdf) return;
+        const safeTitle = String(activeDoc.title || '결재문서').replace(/[\\/:*?"<>|]/g, '_').slice(0, 40);
+        const yyyy = (activeDoc.reportDate || todayYmd()).slice(0, 4);
+        window.SewonPdf.saveElementAsPdf({
+          element: '#approvalPrintSheet',
+          fileName: `${activeDoc.docNo}_${activeDoc.docType}_${safeTitle}_${activeDoc.status}.pdf`,
+          orientation: 'portrait',
+          margin: [7, 7, 7, 7],
+          docKey: 'approval',
+          docDate: activeDoc.reportDate || todayYmd(),
+          category: '전자결재',
+          subFolder: `${yyyy}년`,
+          sourceMenu: 'approval',
+          sourceLabel: '전자결재 공식PDF',
+          memo: `[${activeDoc.docType} ${activeDoc.docNo}] ${activeDoc.title} (${activeDoc.status})`
+        });
+      });
+
+      document.addEventListener('click', (e) => {
+        const boxBtn = e.target.closest('[data-box]');
+        if (boxBtn) {
+          activeBox = boxBtn.dataset.box;
+          renderAll();
+          return;
+        }
+        const typeBtn = e.target.closest('[data-type-filter]');
+        if (typeBtn) {
+          activeTypeFilter = typeBtn.dataset.typeFilter;
+          renderAll();
+          return;
+        }
+        const dtBtn = e.target.closest('[data-doc-type]');
+        if (dtBtn) {
+          setDocTypeUI(dtBtn.dataset.docType);
+          return;
+        }
+        const preBtn = e.target.closest('[data-preset-steps]');
+        if (preBtn) {
+          applyApproverPreset(Number(preBtn.dataset.presetSteps));
+          return;
+        }
+        const openRow = e.target.closest('[data-open-doc]');
+        if (openRow) {
+          openDetailModal(openRow.dataset.openDoc);
+          return;
+        }
+        const rmKeep = e.target.closest('[data-rm-keep]');
+        if (rmKeep) {
+          composeKeepAttachments.splice(Number(rmKeep.dataset.rmKeep), 1);
+          renderComposeAttachments();
+          return;
+        }
+        const rmNew = e.target.closest('[data-rm-new]');
+        if (rmNew) {
+          composeNewFiles.splice(Number(rmNew.dataset.rmNew), 1);
+          renderComposeAttachments();
+          return;
+        }
+        const copyNas = e.target.closest('[data-copy-nas]');
+        if (copyNas) {
+          const unc = NAS_BASE + String(copyNas.dataset.copyNas || '').replace(/\//g, '\\');
+          navigator.clipboard.writeText(unc).then(() => {
+            showToast(`NAS 경로 복사됨: ${unc}`);
+          }).catch(() => {
+            prompt('아래 NAS 경로를 복사하세요:', unc);
+          });
+        }
+      });
+
+      // 부모 워크스페이스에서 상단 '결재 대기' 배지 클릭 시 대기함으로 즉시 전환
+      window.addEventListener('message', (e) => {
+        if (e && e.data && e.data.type === 'sewon:openApprovalPending') {
+          activeBox = 'pending';
+          renderAll();
+          loadData(true);
+        }
+      });
+
+      // URL 파라미터 ?box=pending 지원
+      const params = new URLSearchParams(window.location.search);
+      const startPending = params.get('box') === 'pending';
+      loadData(startPending);
+    })();
+  </script>
+</body>
+</html>

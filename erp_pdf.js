@@ -31,6 +31,7 @@
 
   function canSavePdf(sourceMenu) {
     if (!window.SEWON_AUTH) return true;
+    if (sourceMenu === 'approval') return !!window.SEWON_AUTH.getSession();
     if (window.SEWON_AUTH.canEdit('archive')) return true;
     if (sourceMenu === 'monthly_report') return window.SEWON_AUTH.canEdit('production');
     if (sourceMenu) return window.SEWON_AUTH.canEdit(sourceMenu);

@@ -54,6 +54,15 @@
       </div>
     </header>
 
+    <!-- 예외 단축근무 안내 배너 (해당 일자 지정 시 자동 표시) -->
+    <div id="shortWorkKioskBanner" class="hidden rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 text-white px-4 py-3 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <span class="px-2 py-0.5 rounded-lg bg-white/20 text-xs font-black shrink-0">⚡ 단축근무</span>
+        <span id="shortWorkKioskTitle" class="text-sm sm:text-base font-black">-</span>
+      </div>
+      <div id="shortWorkKioskDetail" class="text-xs sm:text-sm font-extrabold text-amber-50 tabular">-</div>
+    </div>
+
     <!-- 근무 상태 & 작업 시작/종료 바 -->
     <section class="bg-slate-900 text-white rounded-2xl p-4 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3">
       <div class="flex items-center gap-3">
@@ -363,6 +372,7 @@
       const STORAGE_PRESET = 'production_qr_kiosk_preset_v1';
       const STORAGE_SESSION = 'production_qr_kiosk_session_v1';
       const STORAGE_DOWNTIME = 'production_qr_kiosk_downtime_v2';
+      const STORAGE_SHORTWORK = 'sewon_kiosk_shortwork_v1';
 
       const PAD_PRESETS = {
         mct_23_24: {
@@ -740,9 +750,134 @@
           ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
       }
 
-      function detectShiftByTime() {
-        const h = new Date().getHours();
-        return (h >= 8 && h < 20) ? 'day' : 'night';
+      // ==================== 예외 단축근무일 동기화 & 교대/자동종료 판정 ====================
+      function formatYmdDate(d) {
+        return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+      }
+
+      function loadShortWorkCache() {
+        try {
+          const raw = JSON.parse(localStorage.getItem(STORAGE_SHORTWORK) || '{}');
+          return (raw && typeof raw === 'object') ? raw : {};
+        } catch (e) {
+          return {};
+        }
+      }
+
+      function saveShortWorkCache(byDate) {
+        try {
+          localStorage.setItem(STORAGE_SHORTWORK, JSON.stringify(byDate || {}));
+        } catch (e) {}
+      }
+
+      let shortWorkByDate = loadShortWorkCache();
+
+      function parseHhMm(str, fallbackMin) {
+        const m = String(str || '').trim().match(/^(\d{1,2}):(\d{2})$/);
+        if (!m) return fallbackMin;
+        return Number(m[1]) * 60 + Number(m[2]);
+      }
+
+      function getEffectiveShiftWorkDate(shiftKey, refDate) {
+        const d = refDate ? new Date(refDate.getTime()) : new Date();
+        if (shiftKey === 'night' && d.getHours() < 8) {
+          return new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1);
+        }
+        return d;
+      }
+
+      function getShortWorkRuleForDate(dateObj) {
+        const key = formatYmdDate(dateObj || new Date());
+        return (shortWorkByDate && shortWorkByDate[key]) ? shortWorkByDate[key] : null;
+      }
+
+      function isShortWorkDayApplied(rule) {
+        return !!(rule && (rule.scope === '주야단축' || rule.scope === '주간단축'));
+      }
+
+      function isShortWorkNightApplied(rule) {
+        return !!(rule && (rule.scope === '주야단축' || rule.scope === '야간단축'));
+      }
+
+      function getActiveShortWorkBannerInfo(refDate) {
+        const d = refDate ? new Date(refDate.getTime()) : new Date();
+        const todayRule = getShortWorkRuleForDate(d);
+        if (todayRule) return { rule: todayRule, isOvernight: false };
+        if (d.getHours() < 8) {
+          const yest = new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1);
+          const yestRule = getShortWorkRuleForDate(yest);
+          if (isShortWorkNightApplied(yestRule)) return { rule: yestRule, isOvernight: true };
+        }
+        return null;
+      }
+
+      function renderShortWorkBanner() {
+        const banner = document.getElementById('shortWorkKioskBanner');
+        const titleEl = document.getElementById('shortWorkKioskTitle');
+        const detailEl = document.getElementById('shortWorkKioskDetail');
+        if (!banner || !titleEl || !detailEl) return;
+
+        const info = getActiveShortWorkBannerInfo();
+        if (!info || !info.rule) {
+          banner.classList.add('hidden');
+          return;
+        }
+        const r = info.rule;
+        const de = r.dayEnd || '17:00';
+        const ne = r.nightEnd || '01:00';
+        const mHr = Number(r.manualHr) || 7.34;
+        const aHr = Number(r.autoHr) || 7.66;
+
+        if (currentLang === 'en') {
+          const scopeEn = r.scope === '주간단축' ? 'Day Short-Work' : (r.scope === '야간단축' ? 'Night Short-Work' : 'Day & Night Short-Work');
+          titleEl.textContent = `${scopeEn} Active (${r.date}${r.reason ? ' · ' + r.reason : ''})`;
+          detailEl.textContent = r.scope === '주간단축'
+            ? `Day 08:00~${de} · Std ${mHr}h / Auto ${aHr}h`
+            : (r.scope === '야간단축'
+              ? `Night 17:00~${ne} · Std ${mHr}h / Auto ${aHr}h`
+              : `Day 08:00~${de} · Night 17:00~${ne} · Std ${mHr}h / Auto ${aHr}h`);
+        } else if (currentLang === 'ru') {
+          const scopeRu = r.scope === '주간단축' ? 'Сокр. дневная смена' : (r.scope === '야간단축' ? 'Сокр. ночная смена' : 'Сокращённая смена (день/ночь)');
+          titleEl.textContent = `${scopeRu} (${r.date}${r.reason ? ' · ' + r.reason : ''})`;
+          detailEl.textContent = r.scope === '주간단축'
+            ? `День 08:00~${de} · Норма ${mHr}ч / Авто ${aHr}ч`
+            : (r.scope === '야간단축'
+              ? `Ночь 17:00~${ne} · Норма ${mHr}ч / Авто ${aHr}ч`
+              : `День 08:00~${de} · Ночь 17:00~${ne} · Норма ${mHr}ч / Авто ${aHr}ч`);
+        } else {
+          titleEl.textContent = `${r.scope || '주야단축'} 적용 중 (${r.date}${r.reason ? ' · ' + r.reason : ''})`;
+          detailEl.textContent = r.scope === '주간단축'
+            ? `주간 08:00~${de} · 표준 수동 ${mHr}h / 자동 ${aHr}h`
+            : (r.scope === '야간단축'
+              ? `야간 17:00~${ne} · 표준 수동 ${mHr}h / 자동 ${aHr}h`
+              : `주간 08:00~${de} · 야간 17:00~${ne} · 표준 수동 ${mHr}h / 자동 ${aHr}h`);
+        }
+        banner.classList.remove('hidden');
+      }
+
+      async function fetchShortWorkRules() {
+        if (!GOOGLE_SHEET_URL) return;
+        try {
+          const res = await fetch(GOOGLE_SHEET_URL + '?action=shortWorkList').then(r => r.json());
+          if (res && res.ok && res.byDate && typeof res.byDate === 'object') {
+            shortWorkByDate = res.byDate;
+            saveShortWorkCache(shortWorkByDate);
+            syncAutoShift();
+            renderShortWorkBanner();
+            renderWorkStatus();
+          }
+        } catch (e) {}
+      }
+
+      function detectShiftByTime(refDate) {
+        const d = refDate ? new Date(refDate.getTime()) : new Date();
+        const hm = d.getHours() * 60 + d.getMinutes();
+        const todayRule = getShortWorkRuleForDate(d);
+        let dayEndMin = (d.getDay() === 6) ? 17 * 60 : 20 * 60;
+        if (todayRule && (isShortWorkDayApplied(todayRule) || isShortWorkNightApplied(todayRule))) {
+          dayEndMin = parseHhMm(todayRule.dayEnd, 17 * 60);
+        }
+        return (hm >= 8 * 60 && hm < dayEndMin) ? 'day' : 'night';
       }
 
       function escapeHtml(str) {
@@ -1241,9 +1376,24 @@
 
         renderDowntimeBadge();
         syncSelectors();
+        renderShortWorkBanner();
         renderWorkStatus();
         updateLiveClock();
         renderLogs();
+      }
+
+      function getDynamicAutoEndRuleText() {
+        const t = I18N[currentLang] || I18N.ko;
+        const info = getActiveShortWorkBannerInfo();
+        if (info && info.rule) {
+          const r = info.rule;
+          const de = isShortWorkDayApplied(r) ? (r.dayEnd || '17:00') : '19:55';
+          const ne = isShortWorkNightApplied(r) ? (r.nightEnd || '01:00') : '07:55';
+          if (currentLang === 'en') return `Auto-end (Short-Work): Day ${de} / Night ${ne}`;
+          if (currentLang === 'ru') return `Авто-закрытие (Сокр.): День ${de} / Ночь ${ne}`;
+          return `자동 종료 기준 (단축근무): 주간 ${de} / 야간 ${ne}`;
+        }
+        return t.autoEndRule;
       }
 
       function renderWorkStatus() {
@@ -1252,14 +1402,15 @@
         const dot = document.getElementById('workStatusDot');
         const txt = document.getElementById('workStatusText');
         const detail = document.getElementById('workTimeDetail');
+        const ruleTxt = getDynamicAutoEndRuleText();
         if (session && session.startAt) {
           dot.className = 'w-3.5 h-3.5 rounded-full bg-emerald-400 animate-pulse';
           txt.textContent = t.running + ' (' + formatTeamLabel(session.team, currentLang) + ' / ' + (session.shiftKey === 'night' ? t.shiftNight : t.shiftDay) + ')';
-          detail.textContent = t.startedAt + session.startLabel + ' | ' + t.autoEndRule;
+          detail.textContent = t.startedAt + session.startLabel + ' | ' + ruleTxt;
         } else {
           dot.className = 'w-3.5 h-3.5 rounded-full bg-slate-400';
           txt.textContent = t.idle;
-          detail.textContent = t.autoEndRule;
+          detail.textContent = ruleTxt;
         }
       }
 
@@ -1412,10 +1563,18 @@
         const dayKey = getTodayKey();
         const shiftLabel = currentShift === 'night' ? '야간' : '주간';
 
-        // 요일/주야/설비구분(자동 vs 수동) 표준 가동시간(시간) 계산
+        const workDate = getEffectiveShiftWorkDate(currentShift, new Date());
+        const workDateYmd = formatYmdDate(workDate);
+
+        // 요일/주야/설비구분(자동 vs 수동) 표준 가동시간(시간) 계산 (예외 단축근무 최우선 적용)
         const getStandardHours = (machineName, shiftKey) => {
           const isAutoMachine = /^(자동[12]호기|WB_연마통합|연마[1-5]호기)$/.test(String(machineName || '').trim());
-          const dow = new Date().getDay(); // 0=일, 3=수, 6=토
+          const sw = getShortWorkRuleForDate(workDate);
+          const swApplies = (shiftKey === 'day' && isShortWorkDayApplied(sw)) || (shiftKey === 'night' && isShortWorkNightApplied(sw));
+          if (swApplies) {
+            return isAutoMachine ? (Number(sw.autoHr) || 7.66) : (Number(sw.manualHr) || 7.34);
+          }
+          const dow = workDate.getDay(); // 0=일, 3=수, 6=토
           if (dow === 6) return 7.34; // 토요일 맞교대: 주/야 모두 7.34h
           if (dow === 3 && shiftKey === 'day') return isAutoMachine ? 7.66 : 7.34; // 수요일 주간
           return isAutoMachine ? 10.17 : 9.83; // 평일 및 수요일 야간
@@ -1450,6 +1609,7 @@
           const row = {
             closedAt,
             dayKey,
+            workDateYmd,
             shiftKey: currentShift,
             shift: shiftLabel,
             group: preset.label,
@@ -1480,10 +1640,21 @@
         const session = loadSession();
         if (!session || !session.startAt) return;
         const now = new Date();
-        const dow = now.getDay(); // 6=토요일
         const hm = now.getHours() * 60 + now.getMinutes();
-        const isDayAuto = (session.shiftKey === 'day' && hm === (dow === 6 ? 17 * 60 : 19 * 60 + 55));
-        const isNightAuto = (session.shiftKey === 'night' && hm === (dow === 6 ? 1 * 60 : 7 * 60 + 55));
+
+        const workDate = getEffectiveShiftWorkDate(session.shiftKey, now);
+        const dow = workDate.getDay(); // 6=토요일
+        const sw = getShortWorkRuleForDate(workDate);
+
+        const dayTargetMin = isShortWorkDayApplied(sw)
+          ? parseHhMm(sw.dayEnd, 17 * 60)
+          : (dow === 6 ? 17 * 60 : 19 * 60 + 55);
+        const nightTargetMin = isShortWorkNightApplied(sw)
+          ? parseHhMm(sw.nightEnd, 1 * 60)
+          : (dow === 6 ? 1 * 60 : 7 * 60 + 55);
+
+        const isDayAuto = (session.shiftKey === 'day' && hm === dayTargetMin);
+        const isNightAuto = (session.shiftKey === 'night' && hm === nightTargetMin);
         if (isDayAuto || isNightAuto) {
           const elapsedMin = Math.max(1, Math.round((Date.now() - session.startAt) / 60000));
           const preset = PAD_PRESETS[currentPresetKey];
@@ -1494,7 +1665,9 @@
           )).filter(m => preset && preset.machines && preset.machines.includes(m));
           const targetMachines = todayLoggedMachines.length > 0 ? todayLoggedMachines : undefined;
           saveClosingRecord(elapsedMin, true, targetMachines);
-          showToast('교대 정각 기준 자동 종료되었습니다.');
+          showToast((sw && ((session.shiftKey === 'day' && isShortWorkDayApplied(sw)) || (session.shiftKey === 'night' && isShortWorkNightApplied(sw))))
+            ? '예외 단축근무 종료 시각 기준으로 자동 마감되었습니다.'
+            : '교대 정각 기준 자동 종료되었습니다.');
         }
       }
 
@@ -2088,6 +2261,8 @@
 
       applyLanguage('ko');
       renderDowntimeBadge();
+      fetchShortWorkRules();
+      setInterval(fetchShortWorkRules, 600000);
       // 페이지 로드 시 QR 입력칸 자동 커서 활성화
       const focusQrInput = () => {
         const qrEl = document.getElementById('qrInput');

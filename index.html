@@ -305,6 +305,10 @@
 
       <!-- 우측 빠른 액션 -->
       <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <button id="btnShortWorkModal" type="button" title="예외 단축근무일 지정 (현장 키오스크 자동 반영)" class="h-8 px-2.5 sm:px-3 rounded-lg border border-slate-200 bg-slate-50 hover:bg-amber-50 hover:border-amber-300 hover:text-amber-800 text-slate-600 text-xs font-extrabold inline-flex items-center gap-1.5 transition tabular">
+          <span id="hdrSwDot" class="hidden w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+          <span id="hdrSwText">⏱️ 단축근무</span>
+        </button>
         <button id="btnHeaderApprovalBadge" type="button" title="내 결재 대기 문서 바로가기" class="h-8 px-2.5 sm:px-3 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 text-xs font-extrabold inline-flex items-center gap-1.5 transition tabular">
           <span id="hdrAprDot" class="hidden w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span>
           <span id="hdrAprText">🔔 결재 0</span>
@@ -623,6 +627,83 @@
           </div>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- 예외 단축근무일 지정 모달 -->
+  <div id="shortWorkModal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg border border-slate-200 overflow-hidden max-h-[90vh] flex flex-col">
+      <div class="bg-gradient-to-r from-amber-500 to-orange-500 text-white px-5 py-3.5 flex items-center justify-between shrink-0">
+        <div>
+          <h3 class="text-sm font-black">⚡ 예외 단축근무일 지정</h3>
+          <p class="text-[11px] text-amber-50 font-semibold mt-0.5">지정한 날짜는 현장 QR 작업일보 키오스크(교대·자동종료·표준시간)에 자동 반영됩니다.</p>
+        </div>
+        <button id="btnCloseSwModal" type="button" class="text-white/80 hover:text-white text-xl font-black leading-none">&times;</button>
+      </div>
+
+      <div class="p-5 space-y-4 text-xs overflow-y-auto thin-scroll">
+        <div class="rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-[11px] text-amber-900 leading-relaxed">
+          <div class="font-black">📌 기본 단축근무 기준 (수요일 주간 기준 동일)</div>
+          <div class="font-semibold text-amber-800 mt-0.5 tabular">• 근무시간: 주간 08:00~17:00 / 야간 17:00~01:00 (자동교대 · 자동종료 적용)</div>
+          <div class="font-semibold text-amber-800 tabular">• 표준가동시간: 수동 설비 7.34h / 자동 설비(자동1·2, 연마) 7.66h</div>
+        </div>
+
+        <form id="shortWorkForm" class="space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label class="block font-extrabold text-slate-700 mb-1">적용 일자 *</label>
+              <input id="swDate" type="date" required
+                class="w-full border border-slate-300 rounded-xl px-3 py-2 font-black tabular focus:outline-none focus:border-amber-500" />
+            </div>
+            <div>
+              <label class="block font-extrabold text-slate-700 mb-1">적용 구분 *</label>
+              <select id="swScope"
+                class="w-full border border-slate-300 rounded-xl px-3 py-2 font-black bg-white focus:outline-none focus:border-amber-500">
+                <option value="주야단축">주야단축 (주간 08~17 · 야간 17~01)</option>
+                <option value="주간단축">주간단축 (주간 08~17만 단축)</option>
+                <option value="야간단축">야간단축 (야간 17~01만 단축)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block font-extrabold text-slate-700 mb-1">수동 설비 표준(h)</label>
+              <input id="swManualHr" type="number" step="0.01" min="1" max="12" value="7.34" required
+                class="w-full border border-slate-300 rounded-xl px-3 py-2 font-black tabular focus:outline-none focus:border-amber-500" />
+            </div>
+            <div>
+              <label class="block font-extrabold text-slate-700 mb-1">자동 설비 표준(h)</label>
+              <input id="swAutoHr" type="number" step="0.01" min="1" max="12" value="7.66" required
+                class="w-full border border-slate-300 rounded-xl px-3 py-2 font-black tabular focus:outline-none focus:border-amber-500" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block font-extrabold text-slate-700 mb-1">사유 / 메모</label>
+            <input id="swReason" type="text" placeholder="예: 연말 단축근무, 설 연휴 전일, 회사 행사"
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold focus:outline-none focus:border-amber-500" />
+          </div>
+
+          <div class="flex items-center justify-end gap-2 pt-1">
+            <button type="button" id="btnResetSwForm" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold transition">초기화</button>
+            <button type="submit" id="btnSaveSw" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-black shadow-sm transition">단축근무 저장</button>
+          </div>
+        </form>
+
+        <div class="border-t border-slate-200 pt-3.5 space-y-2">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-1.5">
+              <span class="font-black text-slate-800">📋 등록된 단축근무일</span>
+              <span id="swListCount" class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-black tabular">0건</span>
+            </div>
+            <span id="swSyncStatus" class="text-[10px] font-bold text-slate-400"></span>
+          </div>
+          <div id="swRuleList" class="space-y-2 max-h-56 overflow-y-auto thin-scroll pr-0.5">
+            <div class="text-center py-6 text-slate-400 font-bold">등록된 예외 단축근무일이 없습니다.</div>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -1246,6 +1327,7 @@
         openFromHash();
         fetchHomeSummary();
         loadSchedules();
+        loadShortWorkRules();
         fetchApprovalSummary();
         if (approvalPollTimer) clearInterval(approvalPollTimer);
         approvalPollTimer = setInterval(fetchApprovalSummary, 180000);
@@ -1334,6 +1416,9 @@
         const tok = window.SEWON_AUTH ? window.SEWON_AUTH.getToken() : '';
         if (approvalPollTimer) { clearInterval(approvalPollTimer); approvalPollTimer = null; }
         updateApprovalBadges(0);
+        shortWorkRules = [];
+        shortWorkByDate = {};
+        updateShortWorkHeaderBtn();
         if (window.SEWON_AUTH) window.SEWON_AUTH.clearSession();
         clearAllFrames();
         updateProfileUI(null);
@@ -1469,6 +1554,7 @@
       document.getElementById('btnRefreshHomeKpi').addEventListener('click', () => {
         fetchHomeSummary();
         loadSchedules();
+        loadShortWorkRules();
         fetchApprovalSummary();
       });
       document.getElementById('btnHeaderApprovalBadge').addEventListener('click', () => {
@@ -1524,14 +1610,51 @@
       let calSelectedYmd = todayYmdStr;
       let calCatFilter = 'all';
       let scheduleEvents = [];
+      let shortWorkRules = [];
+      let shortWorkByDate = {};
+
+      const SW_CAT_STYLE = { pill: 'bg-amber-100 text-amber-900 border-amber-300', dot: 'bg-amber-500' };
+
+      function formatSwTimeRange(sw) {
+        if (!sw) return '';
+        const de = sw.dayEnd || '17:00';
+        const ne = sw.nightEnd || '01:00';
+        if (sw.scope === '주간단축') return `주간 08:00~${de}`;
+        if (sw.scope === '야간단축') return `야간 17:00~${ne}`;
+        return `주간 08:00~${de} · 야간 17:00~${ne}`;
+      }
+
+      function makeShortWorkCalEvent(sw) {
+        const de = sw.dayEnd || '17:00';
+        const ne = sw.nightEnd || '01:00';
+        const shortTime = sw.scope === '주간단축' ? `08~${de}` : (sw.scope === '야간단축' ? `17~${ne}` : `08~${de}/${ne}`);
+        return {
+          id: '__SW__' + sw.date,
+          isShortWork: true,
+          swDate: sw.date,
+          category: '단축근무',
+          title: `⚡ ${sw.scope}${sw.reason ? ' · ' + sw.reason : ''}`,
+          startDate: sw.date,
+          endDate: sw.date,
+          time: shortTime,
+          memo: `${formatSwTimeRange(sw)}\n표준가동시간: 수동 ${sw.manualHr || 7.34}h / 자동 ${sw.autoHr || 7.66}h (현장 키오스크 자동 적용)`,
+          author: sw.author || '-'
+        };
+      }
 
       function getEventsOnDate(ymd, applyFilter) {
-        return scheduleEvents.filter(ev => {
-          if (applyFilter && calCatFilter !== 'all' && ev.category !== calCatFilter) return false;
+        const list = [];
+        const sw = shortWorkByDate[ymd];
+        if (sw && (!applyFilter || calCatFilter === 'all' || calCatFilter === '생산/설비')) {
+          list.push(makeShortWorkCalEvent(sw));
+        }
+        scheduleEvents.forEach(ev => {
+          if (applyFilter && calCatFilter !== 'all' && ev.category !== calCatFilter) return;
           const s = ev.startDate || '';
           const e = ev.endDate || s;
-          return s && ymd >= s && ymd <= e;
+          if (s && ymd >= s && ymd <= e) list.push(ev);
         });
+        return list;
       }
 
       function renderCalCatFilters() {
@@ -1583,6 +1706,11 @@
               : 'text-slate-300 font-bold');
 
           const badgeHtml = evs.slice(0, 3).map(ev => {
+            if (ev.isShortWork) {
+              return `<div data-sw-open="${escHtml(ev.swDate)}" title="${escHtml(ev.title + ' (' + ev.time + ')')}" class="px-1.5 py-0.5 rounded border text-[10px] font-black truncate cursor-pointer hover:opacity-80 ${SW_CAT_STYLE.pill}">
+                ${escHtml(ev.title)}
+              </div>`;
+            }
             const c = SCH_CAT_MAP[ev.category] || SCH_CAT_MAP['일반'];
             return `<div data-sch-edit="${escHtml(ev.id)}" title="${escHtml((ev.time ? ev.time + ' ' : '') + ev.title)}" class="px-1.5 py-0.5 rounded border text-[10px] font-extrabold truncate cursor-pointer hover:opacity-80 ${c.pill}">
               ${ev.time ? `<span class="opacity-75 mr-0.5">${escHtml(ev.time)}</span>` : ''}${escHtml(ev.title)}
@@ -1623,6 +1751,25 @@
           listEl.innerHTML = `<div class="text-center py-8 text-xs font-bold text-slate-400">등록된 일정이 없습니다.<br/><span class="text-[11px] font-medium">우측 상단 [+ 등록] 버튼으로 일정을 추가해 보세요.</span></div>`;
         } else {
           listEl.innerHTML = evs.map(ev => {
+            if (ev.isShortWork) {
+              return `
+                <div class="rounded-xl bg-amber-50/70 border border-amber-300 p-3 space-y-1.5 shadow-2xs">
+                  <div class="flex items-start justify-between gap-2">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                      <span class="px-1.5 py-0.5 rounded border text-[10px] font-black ${SW_CAT_STYLE.pill}">⚡ 단축근무</span>
+                      <span class="text-[11px] font-black text-amber-800 tabular">${escHtml(ev.time)}</span>
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0">
+                      <button type="button" data-sw-open="${escHtml(ev.swDate)}" class="px-2 py-0.5 rounded bg-white hover:bg-amber-100 border border-amber-200 text-amber-900 text-[10px] font-extrabold">수정</button>
+                      <button type="button" data-sw-del="${escHtml(ev.swDate)}" class="px-2 py-0.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 text-[10px] font-extrabold">삭제</button>
+                    </div>
+                  </div>
+                  <div class="text-xs font-black text-slate-900 break-words">${escHtml(ev.title)}</div>
+                  <div class="text-[11px] font-semibold text-amber-900 whitespace-pre-line break-words">${escHtml(ev.memo)}</div>
+                  <div class="text-[10px] font-bold text-slate-500">등록: ${escHtml(ev.author || '-')}</div>
+                </div>
+              `;
+            }
             const c = SCH_CAT_MAP[ev.category] || SCH_CAT_MAP['일반'];
             const editable = canEditSchedule(ev);
             const spanTxt = ev.endDate && ev.endDate !== ev.startDate ? `${ev.startDate} ~ ${ev.endDate}` : '';
@@ -1647,13 +1794,19 @@
           }).join('');
         }
 
-        // 다가오는 14일 일정
+        // 다가오는 14일 일정 (일반 일정 + 예외 단축근무 통합)
         const end14 = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 14);
         const end14Str = fmtYmd(end14);
-        const upcoming = scheduleEvents.filter(ev => {
+        const swUpcoming = shortWorkRules
+          .filter(sw => sw.date >= todayYmdStr && sw.date <= end14Str)
+          .map(makeShortWorkCalEvent);
+        const schUpcoming = scheduleEvents.filter(ev => {
           const e = ev.endDate || ev.startDate;
           return e >= todayYmdStr && ev.startDate <= end14Str;
-        }).slice(0, 12);
+        });
+        const upcoming = swUpcoming.concat(schUpcoming)
+          .sort((a, b) => String(a.startDate || '').localeCompare(String(b.startDate || '')))
+          .slice(0, 12);
 
         document.getElementById('calUpcomingCount').textContent = `${upcoming.length}건`;
         const upEl = document.getElementById('calUpcomingList');
@@ -1661,7 +1814,7 @@
           upEl.innerHTML = `<div class="text-center py-4 text-[11px] font-bold text-slate-400">향후 14일 내 예정된 일정이 없습니다.</div>`;
         } else {
           upEl.innerHTML = upcoming.map(ev => {
-            const c = SCH_CAT_MAP[ev.category] || SCH_CAT_MAP['일반'];
+            const c = ev.isShortWork ? SW_CAT_STYLE : (SCH_CAT_MAP[ev.category] || SCH_CAT_MAP['일반']);
             const shortDate = ev.startDate.slice(5).replace('-', '/');
             return `
               <button type="button" data-cal-jump="${escHtml(ev.startDate)}" class="w-full text-left flex items-center gap-2 px-2.5 py-1.5 rounded-xl hover:bg-slate-50 border border-transparent hover:border-slate-200 transition">
@@ -1865,6 +2018,18 @@
           openScheduleModal(calSelectedYmd, null);
           return;
         }
+        const swOpenBtn = e.target.closest('[data-sw-open]');
+        if (swOpenBtn) {
+          e.stopPropagation();
+          openShortWorkModal(swOpenBtn.dataset.swOpen);
+          return;
+        }
+        const swDelBtn = e.target.closest('[data-sw-del]');
+        if (swDelBtn) {
+          e.stopPropagation();
+          deleteShortWorkDate(swDelBtn.dataset.swDel);
+          return;
+        }
         const editBtn = e.target.closest('[data-sch-edit]');
         if (editBtn) {
           e.stopPropagation();
@@ -1907,6 +2072,206 @@
           calSelectedYmd = dayCell.dataset.calDay;
           renderCalendarAll();
           openScheduleModal(calSelectedYmd, null);
+        }
+      });
+
+      // ==================== 예외 단축근무일 설정 컨트롤러 ====================
+      const swModal = document.getElementById('shortWorkModal');
+
+      function applyShortWorkState(rules, byDate) {
+        shortWorkRules = Array.isArray(rules) ? rules : [];
+        if (byDate && typeof byDate === 'object') {
+          shortWorkByDate = byDate;
+        } else {
+          shortWorkByDate = {};
+          shortWorkRules.forEach(r => { if (r && r.date) shortWorkByDate[r.date] = r; });
+        }
+        updateShortWorkHeaderBtn();
+        renderShortWorkList();
+        renderCalendarAll();
+      }
+
+      function updateShortWorkHeaderBtn() {
+        const btn = document.getElementById('btnShortWorkModal');
+        const dot = document.getElementById('hdrSwDot');
+        const txt = document.getElementById('hdrSwText');
+        if (!btn || !dot || !txt) return;
+        const todayRule = shortWorkByDate[todayYmdStr];
+        if (todayRule) {
+          btn.className = 'h-8 px-2.5 sm:px-3 rounded-lg border border-amber-400 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-black inline-flex items-center gap-1.5 transition tabular shadow-xs';
+          dot.classList.remove('hidden');
+          txt.textContent = `⚡ 오늘 ${todayRule.scope}`;
+          btn.title = `${todayRule.date} ${todayRule.scope} (${formatSwTimeRange(todayRule)}) · 수동 ${todayRule.manualHr}h / 자동 ${todayRule.autoHr}h${todayRule.reason ? ' · ' + todayRule.reason : ''}`;
+        } else {
+          btn.className = 'h-8 px-2.5 sm:px-3 rounded-lg border border-slate-200 bg-slate-50 hover:bg-amber-50 hover:border-amber-300 hover:text-amber-800 text-slate-600 text-xs font-extrabold inline-flex items-center gap-1.5 transition tabular';
+          dot.classList.add('hidden');
+          txt.textContent = '⏱️ 단축근무';
+          btn.title = '예외 단축근무일 지정 (현장 키오스크 자동 반영)';
+        }
+      }
+
+      function fillShortWorkForm(dateYmd) {
+        const targetDate = dateYmd || todayYmdStr;
+        const existing = shortWorkByDate[targetDate];
+        document.getElementById('swDate').value = targetDate;
+        document.getElementById('swScope').value = existing ? (existing.scope || '주야단축') : '주야단축';
+        document.getElementById('swManualHr').value = existing ? (existing.manualHr || 7.34) : 7.34;
+        document.getElementById('swAutoHr').value = existing ? (existing.autoHr || 7.66) : 7.66;
+        document.getElementById('swReason').value = existing ? (existing.reason || '') : '';
+      }
+
+      function renderShortWorkList() {
+        const listEl = document.getElementById('swRuleList');
+        const cntEl = document.getElementById('swListCount');
+        if (!listEl || !cntEl) return;
+        cntEl.textContent = `${shortWorkRules.length}건`;
+        if (shortWorkRules.length === 0) {
+          listEl.innerHTML = `<div class="text-center py-6 text-slate-400 font-bold">등록된 예외 단축근무일이 없습니다.</div>`;
+          return;
+        }
+        listEl.innerHTML = shortWorkRules.map(r => {
+          const isToday = r.date === todayYmdStr;
+          const isFuture = r.date > todayYmdStr;
+          const dayBadge = isToday
+            ? '<span class="px-1.5 py-0.5 rounded bg-amber-500 text-white text-[10px] font-black">오늘 적용</span>'
+            : (isFuture ? '<span class="px-1.5 py-0.5 rounded bg-teal-100 text-teal-800 text-[10px] font-black">예정</span>'
+              : '<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 text-[10px] font-bold">지난 일정</span>');
+          return `
+            <div class="rounded-xl border ${isToday ? 'border-amber-300 bg-amber-50/70' : 'border-slate-200 bg-slate-50/60'} p-3 flex items-start justify-between gap-2.5">
+              <div class="min-w-0 space-y-1">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="text-xs font-black text-slate-900 tabular">${escHtml(r.date)}</span>
+                  ${dayBadge}
+                  <span class="px-1.5 py-0.5 rounded bg-white border border-amber-200 text-amber-800 text-[10px] font-black">${escHtml(r.scope || '주야단축')}</span>
+                </div>
+                <div class="text-[11px] font-bold text-slate-700 tabular">${escHtml(formatSwTimeRange(r))} · 수동 ${escHtml(r.manualHr || 7.34)}h / 자동 ${escHtml(r.autoHr || 7.66)}h</div>
+                <div class="text-[11px] font-semibold text-slate-500 truncate">${escHtml(r.reason || '사유 미입력')} <span class="text-[10px] text-slate-400">· ${escHtml(r.author || '-')}</span></div>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button type="button" data-sw-open="${escHtml(r.date)}" class="px-2 py-1 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-[11px] font-extrabold">수정</button>
+                <button type="button" data-sw-del="${escHtml(r.date)}" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-extrabold">삭제</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function openShortWorkModal(prefillDate) {
+        fillShortWorkForm(prefillDate || todayYmdStr);
+        renderShortWorkList();
+        swModal.classList.remove('hidden');
+        swModal.classList.add('flex');
+        loadShortWorkRules();
+      }
+
+      function closeShortWorkModal() {
+        swModal.classList.add('hidden');
+        swModal.classList.remove('flex');
+      }
+
+      async function loadShortWorkRules() {
+        const stEl = document.getElementById('swSyncStatus');
+        const applyRes = (res, meta) => {
+          applyShortWorkState(res.rules || [], res.byDate || {});
+          if (stEl) {
+            stEl.textContent = (meta && meta.fromCache)
+              ? `⚡ 빠른표시(${meta.ageLabel})`
+              : '시트 동기화 완료';
+          }
+        };
+        if (window.SEWON_CACHE) {
+          await window.SEWON_CACHE.swr(
+            'ws_short_work',
+            () => fetch(`${GOOGLE_SHEET_URL}?action=shortWorkList`).then(r => r.json()),
+            applyRes,
+            {
+              showPill: false,
+              validate: (r) => !!(r && r.ok && Array.isArray(r.rules)),
+              onStart: (hasCache) => { if (!hasCache && stEl) stEl.textContent = '조회 중...'; },
+              onError: (err, hasCache) => { if (!hasCache && stEl) stEl.textContent = '조회 실패'; }
+            }
+          );
+          return;
+        }
+        try {
+          if (stEl) stEl.textContent = '조회 중...';
+          const res = await fetch(`${GOOGLE_SHEET_URL}?action=shortWorkList`).then(r => r.json());
+          if (res && res.ok && Array.isArray(res.rules)) applyRes(res, { fromCache: false });
+        } catch (err) {
+          if (stEl) stEl.textContent = '조회 실패';
+        }
+      }
+
+      async function deleteShortWorkDate(dateStr) {
+        if (!dateStr) return;
+        if (!confirm(`[${dateStr}] 예외 단축근무 설정을 해제할까요?\n해제하면 해당 날짜는 일반 근무시간 기준으로 복귀합니다.`)) return;
+        const tok = window.SEWON_AUTH ? window.SEWON_AUTH.getToken() : '';
+        try {
+          const res = await authPost({ type: 'shortWorkDelete', token: tok, date: dateStr });
+          if (res && res.ok) {
+            applyShortWorkState(res.rules || [], res.byDate || {});
+            if (window.SEWON_CACHE) {
+              window.SEWON_CACHE.set('ws_short_work', { ok: true, rules: res.rules || [], byDate: res.byDate || {} });
+            }
+            showWsToast(`[${dateStr}] 단축근무 설정을 해제했습니다.`);
+          } else {
+            showWsToast((res && res.error) || '삭제에 실패했습니다.', true);
+          }
+        } catch (err) {
+          showWsToast('삭제 중 통신 오류가 발생했습니다.', true);
+        }
+      }
+
+      document.getElementById('btnShortWorkModal').addEventListener('click', () => openShortWorkModal(todayYmdStr));
+      document.getElementById('btnCloseSwModal').addEventListener('click', closeShortWorkModal);
+      swModal.addEventListener('click', (e) => { if (e.target === swModal) closeShortWorkModal(); });
+      document.getElementById('btnResetSwForm').addEventListener('click', () => {
+        document.getElementById('swDate').value = todayYmdStr;
+        document.getElementById('swScope').value = '주야단축';
+        document.getElementById('swManualHr').value = 7.34;
+        document.getElementById('swAutoHr').value = 7.66;
+        document.getElementById('swReason').value = '';
+      });
+      document.getElementById('swDate').addEventListener('change', (e) => {
+        const picked = e.target.value;
+        if (picked && shortWorkByDate[picked]) fillShortWorkForm(picked);
+      });
+
+      document.getElementById('shortWorkForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const tok = window.SEWON_AUTH ? window.SEWON_AUTH.getToken() : '';
+        const record = {
+          date: document.getElementById('swDate').value,
+          scope: document.getElementById('swScope').value || '주야단축',
+          dayEnd: '17:00',
+          nightEnd: '01:00',
+          manualHr: Number(document.getElementById('swManualHr').value) || 7.34,
+          autoHr: Number(document.getElementById('swAutoHr').value) || 7.66,
+          reason: document.getElementById('swReason').value.trim() || '단축근무'
+        };
+        if (!record.date) {
+          showWsToast('적용 일자를 선택해 주세요.', true);
+          return;
+        }
+        const btn = document.getElementById('btnSaveSw');
+        btn.disabled = true;
+        btn.textContent = '저장 중...';
+        try {
+          const res = await authPost({ type: 'shortWorkSave', token: tok, record });
+          if (res && res.ok) {
+            applyShortWorkState(res.rules || [], res.byDate || {});
+            if (window.SEWON_CACHE) {
+              window.SEWON_CACHE.set('ws_short_work', { ok: true, rules: res.rules || [], byDate: res.byDate || {} });
+            }
+            showWsToast(`[${record.date}] ${record.scope} 설정이 저장되었습니다. (현장 키오스크 자동 반영)`);
+          } else {
+            showWsToast((res && res.error) || '저장에 실패했습니다. Code.gs 새 버전 배포 상태를 확인해 주세요.', true);
+          }
+        } catch (err) {
+          showWsToast('저장 중 통신 오류가 발생했습니다.', true);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = '단축근무 저장';
         }
       });
 

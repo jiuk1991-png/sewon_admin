@@ -87,7 +87,7 @@
       padding: 4px 2px;
     }
     .doc-sheet table.apr-box .apr-role {
-      width: 68px;
+      width: 72px;
       height: 22px;
       background-color: #f8fafc;
       font-weight: 800;
@@ -95,7 +95,7 @@
       padding: 2px 3px;
     }
     .doc-sheet table.apr-box .apr-stamp-cell {
-      width: 68px;
+      width: 72px;
       height: 62px;
       padding: 3px 2px;
       position: relative;
@@ -108,11 +108,12 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      width: 56px;
+      width: 62px;
       height: 52px;
       border-radius: 10px;
       line-height: 1.1;
       user-select: none;
+      padding: 0 2px;
     }
     .e-stamp-approved {
       border: 2px solid #dc2626;
@@ -138,17 +139,24 @@
       border-bottom: 1px solid currentColor;
       padding: 0 4px 1px;
       margin-bottom: 2px;
+      white-space: nowrap;
     }
     .e-stamp .st-name {
       font-size: 11px;
       font-weight: 900;
-      letter-spacing: -0.02em;
+      letter-spacing: -0.04em;
+      white-space: nowrap;
+    }
+    .e-stamp .st-name.long-name {
+      font-size: 9px;
+      letter-spacing: -0.06em;
     }
     .e-stamp .st-date {
       font-size: 8px;
       font-weight: 800;
       margin-top: 2px;
       font-variant-numeric: tabular-nums;
+      white-space: nowrap;
     }
 
     .doc-item-table {
@@ -177,6 +185,9 @@
         background: #ffffff !important;
         margin: 0 !important;
         padding: 0 !important;
+        min-height: 0 !important;
+        height: auto !important;
+        overflow: visible !important;
         -webkit-print-color-adjust: exact !important;
         print-color-adjust: exact !important;
       }
@@ -189,6 +200,8 @@
         background: #ffffff !important;
         padding: 0 !important;
         margin: 0 !important;
+        min-height: 0 !important;
+        height: auto !important;
         display: block !important;
         overflow: visible !important;
       }
@@ -197,15 +210,22 @@
         border: none !important;
         max-width: none !important;
         width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
         max-height: none !important;
         overflow: visible !important;
         border-radius: 0 !important;
       }
       #detailModalBody {
         padding: 0 !important;
+        margin: 0 !important;
         overflow: visible !important;
         max-height: none !important;
         background: #ffffff !important;
+      }
+      #detailModalBody > * {
+        margin-top: 0 !important;
+        margin-bottom: 0 !important;
       }
       .no-print {
         display: none !important;
@@ -214,8 +234,14 @@
         border: none !important;
         box-shadow: none !important;
         max-width: none !important;
+        width: 100% !important;
         padding: 0 !important;
         margin: 0 !important;
+        page-break-inside: avoid;
+        break-inside: avoid;
+      }
+      .doc-body-box {
+        min-height: 360px !important;
       }
     }
   </style>
@@ -998,11 +1024,12 @@
       function renderStampCell(st, isCurrentStep) {
         if (!st) return '';
         const shortDate = String(st.actedAt || '').slice(0, 8); // yy.MM.dd
+        const nameCls = String(st.name || '').trim().length >= 4 ? 'st-name long-name' : 'st-name';
         if (st.status === '기안') {
           return `
             <div class="e-stamp e-stamp-draft">
               <span class="st-tag">기 안</span>
-              <span class="st-name">${esc(st.name)}</span>
+              <span class="${nameCls}">${esc(st.name)}</span>
               <span class="st-date">${esc(shortDate)}</span>
             </div>`;
         }
@@ -1010,7 +1037,7 @@
           return `
             <div class="e-stamp e-stamp-approved">
               <span class="st-tag">승 인</span>
-              <span class="st-name">${esc(st.name)}</span>
+              <span class="${nameCls}">${esc(st.name)}</span>
               <span class="st-date">${esc(shortDate)}</span>
             </div>`;
         }
@@ -1018,7 +1045,7 @@
           return `
             <div class="e-stamp e-stamp-rejected">
               <span class="st-tag">반 려</span>
-              <span class="st-name">${esc(st.name)}</span>
+              <span class="${nameCls}">${esc(st.name)}</span>
               <span class="st-date">${esc(shortDate)}</span>
             </div>`;
         }
@@ -1179,22 +1206,22 @@
             <!-- 메타 그리드 (SWS-201-08) -->
             <table class="form-grid">
               <colgroup>
-                <col style="width:12%;"/><col style="width:16%;"/>
                 <col style="width:11%;"/><col style="width:15%;"/>
-                <col style="width:11%;"/><col style="width:13%;"/>
-                <col style="width:11%;"/><col style="width:11%;"/>
+                <col style="width:9%;"/><col style="width:14%;"/>
+                <col style="width:10%;"/><col style="width:13%;"/>
+                <col style="width:10%;"/><col style="width:18%;"/>
               </colgroup>
               <tr>
-                <th>문서번호</th><td style="text-align:center;font-weight:800;" class="tabular">${esc(doc.docNo)}</td>
+                <th>문서번호</th><td style="text-align:center;font-weight:800;white-space:nowrap;" class="tabular">${esc(doc.docNo)}</td>
                 <th>통 제</th><td style="text-align:center;"></td>
                 <th>처리기한</th><td style="text-align:center;">${esc(doc.deadline || '결재후')}</td>
                 <th>보존년한</th><td style="text-align:center;font-weight:700;">${esc(doc.retention || '영구')}</td>
               </tr>
               <tr>
                 <th>보고부서</th><td style="text-align:center;font-weight:700;">${esc(doc.reportDept)}</td>
-                <th>보고일</th><td style="text-align:center;" class="tabular">${esc(doc.reportDate)}</td>
+                <th>보고일</th><td style="text-align:center;white-space:nowrap;" class="tabular">${esc(doc.reportDate)}</td>
                 <th>보고자</th><td style="text-align:center;font-weight:800;">${esc(doc.drafterName)}</td>
-                <th>T E L</th><td style="text-align:center;font-size:10.5px;" class="tabular">${esc(doc.tel || '-')}</td>
+                <th>T E L</th><td style="text-align:center;font-size:10.5px;white-space:nowrap;" class="tabular">${esc(doc.tel || '-')}</td>
               </tr>
               <tr>
                 <th>시행부서</th><td colspan="3" style="text-align:center;">${esc(doc.execDept || doc.reportDept)}</td>
@@ -1212,7 +1239,7 @@
             </table>
 
             <!-- 본문 영역 -->
-            <div style="border:1px solid #334155;border-top:none;padding:16px 14px 20px;min-height:460px;">
+            <div class="doc-body-box" style="border:1px solid #334155;border-top:none;padding:14px 14px 16px;min-height:420px;">
               ${body.intro ? `<div style="font-size:12px;line-height:1.7;margin-bottom:10px;white-space:pre-line;">${esc(body.intro)}</div>` : ''}
               <div style="text-align:center;font-weight:800;font-size:12px;letter-spacing:0.5em;margin:10px 0 14px;">- 다 음 -</div>
               ${sections.join('')}
@@ -1859,7 +1886,29 @@
         closeDetailModal();
         if (src) openComposeModal(src);
       });
-      document.getElementById('btnPrintDoc').addEventListener('click', () => window.print());
+      function applyPrintAutoFit() {
+        const sheet = document.getElementById('approvalPrintSheet');
+        if (!sheet) return;
+        sheet.style.zoom = '';
+        // A4 세로(297mm - 상하 여백 16mm = 281mm ≈ 1062px) 내 안전 높이 1005px 기준 자동 맞춤
+        const h = sheet.scrollHeight || sheet.getBoundingClientRect().height || 0;
+        if (h > 1005 && h < 1550) {
+          const scale = Math.max(0.68, Math.floor((995 / h) * 1000) / 1000);
+          sheet.style.zoom = String(scale);
+        }
+      }
+      function resetPrintAutoFit() {
+        const sheet = document.getElementById('approvalPrintSheet');
+        if (sheet) sheet.style.zoom = '';
+      }
+      window.addEventListener('beforeprint', applyPrintAutoFit);
+      window.addEventListener('afterprint', resetPrintAutoFit);
+
+      document.getElementById('btnPrintDoc').addEventListener('click', () => {
+        applyPrintAutoFit();
+        window.print();
+        setTimeout(resetPrintAutoFit, 500);
+      });
       document.getElementById('btnSavePdfNas').addEventListener('click', () => {
         if (!activeDoc || !window.SewonPdf) return;
         const safeTitle = String(activeDoc.title || '결재문서').replace(/[\\/:*?"<>|]/g, '_').slice(0, 40);
